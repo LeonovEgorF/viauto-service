@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мои записи — ВиАвто-Сервис</title>
+<link rel="stylesheet" href="ds.css">
+<style>
+.who{margin-top:16px;border:1px solid var(--line2);border-radius:12px;background:var(--s1);min-height:48px;padding:0 8px 0 16px;display:flex;align-items:center;gap:16px;font-size:14px;color:var(--t2)}
+.who .num{display:flex;align-items:center;gap:10px;color:var(--t1)}
+.who .num b{font-family:var(--mono);font-weight:500;font-size:14px}
+.who .sep{width:1px;height:20px;background:var(--line2)}
+.who .out{margin-left:auto;height:34px;padding:0 14px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;gap:8px;color:var(--t1);font-size:13px;background:var(--s2)}
+.who .out .i{width:15px;height:15px;color:var(--t2)}
+.titlebar{padding:28px 0 20px;display:flex;align-items:flex-end;gap:24px}
+.titlebar .hint{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--t3);padding-bottom:8px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.tabs span{height:40px;padding:0 16px;border-radius:8px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--t2);border:1px solid transparent}
+.tabs span em{font-style:normal;font-family:var(--mono);font-size:12px;color:var(--t3)}
+.tabs span.on{background:var(--s2);border-color:var(--line2);color:var(--t1)}
+.tabs span.on em{color:var(--acc)}
+.tabs span .i{width:16px;height:16px}
+.sec{padding-top:44px}
+.sec .sec-h{margin-bottom:20px}
+.sec .sec-h h2{font-size:28px}
+.g34 > div{display:flex;flex-direction:column}
+.g34 > div > .stor,.g34 > div > .disc{flex:1}
+.g2{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:stretch}
+
+/* active booking */
+.act{background:var(--s1);border:1px solid var(--line2);border-radius:16px;padding:24px 28px;display:flex;flex-direction:column}
+.act-top{display:flex;align-items:center;gap:12px}
+.act-top .id{margin-left:auto;font-family:var(--mono);font-size:13px;color:var(--t2)}
+.act-main{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:20px}
+.act-time{font-family:var(--disp);font-weight:500;font-size:56px;line-height:1;letter-spacing:.005em}
+.act-time span{color:var(--acc)}
+.act-date{font-size:14px;color:var(--t2);margin-top:8px}
+.act .price b{font-size:52px}
+.act .price span.byn{font-size:22px}
+.act-car{display:flex;align-items:center;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.act-car .nm{font-size:15px;font-weight:500;margin-right:4px}
+.act-addr{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--t2);margin-top:12px}
+.act-addr .i{color:var(--acc);width:16px;height:16px}
+.act-btns{display:flex;gap:8px;margin-top:20px;align-items:center;flex-wrap:wrap}
+.act-btns .route-btn{margin-right:auto}
+.act-btns .btn-sm{height:48px;padding:0 18px;border-radius:10px;font-size:15px}
+.act-btns .btn-sm.warn{color:var(--t2)}
+
+.hist{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:20px 24px;display:flex;flex-direction:column}
+.hist-h{display:flex;justify-content:space-between;font-size:15px;font-weight:500}
+.hist-h span{font-family:var(--mono);font-size:12px;color:var(--t3);font-weight:400}
+.hrow{padding:16px 0;border-top:1px solid var(--line);margin-top:14px}
+.hrow + .hrow{margin-top:0}
+.hrow .k{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--t3)}
+.hrow .t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:6px;font-size:14px}
+.hrow .t b{font-family:var(--mono);font-weight:500;font-size:14px;white-space:nowrap}
+.hrow .s{font-size:13px;color:var(--t2);margin-top:2px}
+.hrow .a{display:flex;gap:8px;margin-top:12px}
+.hrow .a .btn-sm{height:34px;font-size:13px;padding:0 12px}
+
+/* cars */
+.cars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.car{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.car-top{display:flex;align-items:center;gap:12px}
+.car-ic{width:44px;height:44px;border-radius:10px;border:1px solid var(--line2);background:var(--s2);display:flex;align-items:center;justify-content:center;color:var(--t2)}
+.car-ic .i{width:22px;height:22px}
+.car h3{font-family:var(--disp);font-weight:500;font-size:24px;line-height:1.1;letter-spacing:.01em}
+.car .sub{font-size:13px;color:var(--t3);margin-top:2px}
+.car .meta{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--t3);padding-top:12px;border-top:1px solid var(--line)}
+.car .meta b{color:var(--t1);font-weight:500}
+.tap{height:46px;border-radius:10px;border:1px solid rgba(236,237,238,.26);background:var(--s2);display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;font-weight:500;color:var(--t1)}
+.tap .i{color:var(--acc)}
+.car.add{border-style:dashed;border-color:var(--line2);background:transparent;align-items:center;justify-content:center;text-align:center;gap:10px;color:var(--t2)}
+.car.add .pl{width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;color:var(--t1)}
+.car.add div{display:flex;flex-direction:column;gap:2px}
+.car.add b{font-weight:500;color:var(--t1);font-size:15px}
+.car.add span{font-size:13px;color:var(--t3)}
+
+/* storage */
+.stor{background:var(--s1);border:1px solid var(--line2);border-radius:16px;padding:24px 28px;display:flex;flex-direction:column;gap:20px}
+.stor-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}
+.stor-top h3{font-family:var(--disp);font-weight:500;font-size:30px;line-height:1.1;letter-spacing:.005em}
+.stor-top .cfg{margin-top:12px}
+.cell{border:1px solid rgba(245,180,0,.55);border-radius:10px;padding:8px 16px 10px;background:var(--s2);text-align:center;min-width:104px}
+.cell small{display:block;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.cell b{font-family:var(--disp);font-weight:500;font-size:40px;line-height:1.1;color:var(--acc);letter-spacing:.03em}
+.photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ph{height:132px;border-radius:12px;border:1px solid var(--line2);background:var(--s2);position:relative;overflow:hidden}
+.ph svg.t{position:absolute;inset:0;width:100%;height:100%}
+.ph .cap{white-space:nowrap;position:absolute;left:10px;bottom:10px;height:24px;padding:0 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line2);font-family:var(--mono);font-size:11px;color:var(--t2);display:flex;align-items:center;gap:6px}
+.ph .cap .i{width:12px;height:12px;color:var(--t2)}
+.ph .no{position:absolute;right:10px;top:10px;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.paid{display:flex;flex-direction:column;gap:10px}
+.paid-r{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--t2)}
+.paid-r b{font-family:var(--mono);font-weight:500;color:var(--t1);font-size:14px}
+.bar{height:4px;border-radius:2px;background:var(--s3);position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:26%;background:var(--acc);border-radius:2px}
+.bar-l{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.stor .cta{height:56px}
+.stor .fine{margin-top:0;font-size:13px}
+
+/* discount */
+.disc{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:24px 28px;display:flex;flex-direction:column;gap:18px}
+.disc .big{font-family:var(--disp);font-weight:500;font-size:96px;line-height:.9;color:var(--acc)}
+.disc h3{font-size:17px;font-weight:500;margin-top:4px}
+.disc .kvs{border-top:1px solid var(--line)}
+.disc .kv{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--t2)}
+.disc .kv b{font-weight:500;color:var(--t1);text-align:right}
+.disc .kv b.mono{font-size:13px}
+.disc .ex{margin-top:auto}
+.disc .auto{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid rgba(93,187,122,.35);border-radius:10px;font-size:13px;color:var(--t1)}
+.disc .auto .i{color:var(--ok);width:16px;height:16px}
+
+@media (max-width:1024px){ .cars{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:600px){
+  .who{flex-wrap:wrap;padding:12px 12px 12px 14px;gap:6px 12px;font-size:13px}
+  .who .sep{display:none}
+  .who .num{width:100%;display:block;line-height:1.5}
+  .who .num .dot{display:inline-block;margin-right:10px;vertical-align:middle}
+  .who .auto-t{flex:1;min-width:0}
+  .who .out{margin-left:auto}
+  .titlebar{padding:20px 0 16px}
+  .titlebar .hint{display:none}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-bottom:12px}
+  .tabs span{height:44px;padding:0 12px;border-color:var(--line);font-size:13px}
+  .tabs span.on{border-color:var(--line2)}
+  .tabs span em{margin-left:auto}
+  .tabs span .i{display:none}
+  .sec{padding-top:32px}
+  .sec .sec-h h2{font-size:24px}
+  .g2{grid-template-columns:minmax(0,1fr);gap:12px}
+  .act{padding:18px 16px;border-radius:14px}
+  .act-main{flex-direction:column;align-items:flex-start;gap:14px}
+  .act-time{font-size:46px}
+  .act .price b{font-size:44px}
+  .act-btns{flex-direction:column;align-items:stretch}
+  .act-btns .route-btn{margin-right:0;justify-content:space-between;height:48px;padding:0 8px 0 16px;font-size:15px;border-radius:10px}
+  .act-btns .route-btn .go{width:32px;height:32px}
+  .act-btns .btn-sm{width:100%}
+  .act-btns .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hist{padding:16px;border-radius:14px}
+  .cars{grid-template-columns:minmax(0,1fr);gap:12px}
+  .car{padding:16px;border-radius:14px}
+  .car.add{flex-direction:row;text-align:left;justify-content:flex-start;padding:14px 16px}
+  .stor{padding:18px 16px;border-radius:14px;gap:16px}
+  .stor-top{flex-direction:column-reverse;gap:14px}
+  .stor-top .cell{align-self:flex-start;display:flex;align-items:center;gap:12px;padding:6px 14px}
+  .stor-top .cell small{font-size:12px}
+  .stor-top .cell b{font-size:32px}
+  .stor-top h3{font-size:26px}
+  .ph{height:104px}
+  .ph .cap{font-size:10px;padding:0 6px;left:8px;bottom:8px}
+  .ph .no{font-size:10px;right:8px;top:8px}
+  .disc{padding:20px 16px;border-radius:14px}
+  .disc .big{font-size:80px}
+  .disc .kv{flex-wrap:wrap;gap:4px 12px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="arr" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="nav" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="tg" viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.3M21 4l-3 16-6.5-5M21 4L9 13.3v5.2l2.5-3.5"/></symbol>
+    <symbol id="ph" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="usr" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="chk" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></symbol>
+    <pattern id="tread" width="22" height="56" patternUnits="userSpaceOnUse">
+      <polygon points="1,3 9,3 17,25 9,25" fill="#22272D"/>
+      <polygon points="9,31 17,31 9,53 1,53" fill="#22272D"/>
+    </pattern>
+    <pattern id="treadA" width="22" height="56" patternUnits="userSpaceOnUse">
+      <polygon points="1,3 9,3 17,25 9,25" fill="#F5B400"/>
+      <polygon points="9,31 17,31 9,53 1,53" fill="#F5B400"/>
+    </pattern>
+    <linearGradient id="fadeX" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".15" stop-color="#fff"/><stop offset=".85" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="fade"><rect width="100%" height="100%" fill="url(#fadeX)"/></mask>
+
+    <symbol id="cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="cam" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+    <symbol id="car" viewBox="0 0 24 24"><path d="M5 17H3v-3.5L5.5 9l1.5-3h10l1.5 3 2.5 4.5V17h-2M8 17h8"/><circle cx="6.5" cy="17" r="1.8"/><circle cx="17.5" cy="17" r="1.8"/></symbol>
+    <symbol id="rep" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></symbol>
+    <symbol id="rcp" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
+    <symbol id="thermo" viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 8v8"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="box3" viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </defs>
+</svg>
+<header>
+  <div class="wrap hdr">
+    <a class="logo" href="#">
+      <svg class="logo-mark" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.25" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><path d="M14 1.75v4M14 22.25v4M1.75 14h4M22.25 14h4" stroke="#F5B400" stroke-width="2"/></svg>
+      ВиАвто <small>сервис</small>
+    </a>
+    <nav><a href="#">Цены</a><a href="#">Услуги</a><a href="#">Хранение</a><a href="#">Юрлицам</a><a href="#">Отзывы</a><a href="#">Контакты</a></nav>
+    <div class="hdr-r">
+      <a class="phone" href="#">+375 (29) 106-74-11</a>
+      <a class="icon-btn only-m" href="#"><svg class="i"><use href="#ph"/></svg></a>
+      <a class="btn-ghost on" href="#"><svg class="i"><use href="#usr"/></svg>Мои записи</a>
+      <a class="icon-btn only-m" href="#"><svg class="i"><use href="#menu"/></svg></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="who">
+    <span class="num"><i class="dot"></i>Вы вошли по номеру <b>+375 29 614-••-82</b></span>
+    <span class="sep only-d"></span>
+    <span class="auto-t">Автоматический вход с этого устройства</span>
+    <a class="out" href="#"><svg class="i"><use href="#out"/></svg>Выйти</a>
+  </div>
+
+  <div class="titlebar">
+    <div>
+      <div class="eyebrow"><b>М</b>Личный кабинет · без пароля</div>
+      <h1>Мои записи</h1>
+    </div>
+    <span class="hint only-d">макет: четыре раздела показаны подряд</span>
+  </div>
+
+  <div class="tabs">
+    <span class="on"><svg class="i"><use href="#cal"/></svg>Мои записи<em>1</em></span>
+    <span><svg class="i"><use href="#car"/></svg>Мои машины<em>2</em></span>
+    <span><svg class="i"><use href="#box3"/></svg>Хранение шин<em>1</em></span>
+    <span><svg class="i"><use href="#tag"/></svg>Моя скидка<em>−7%</em></span>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="n">01</span><h2>Мои записи</h2></div>
+    <div class="g2">
+      <div class="act">
+        <div class="act-top"><span class="pill ok"><i class="dot"></i>Подтверждена</span><span class="id">#VA-4821</span></div>
+        <div class="act-main">
+          <div>
+            <div class="act-time">Сегодня, 14<span>:</span>30</div>
+            <div class="act-date">Пятница, 11 декабря · ~30 мин</div>
+          </div>
+          <div class="price"><span class="pwrap"><b>80</b><span class="byn">BYN</span></span></div>
+        </div>
+        <div class="act-car"><span class="nm">Geely Coolray</span><div class="cfg"><span>Легковая</span><span class="hl">R17</span><span>4 колеса</span></div></div>
+        <div class="act-addr"><svg class="i"><use href="#pin"/></svg>Минск, у ТЦ МОМО · въезд со стороны парковки ТЦ</div>
+        <div class="act-btns">
+          <a class="route-btn lg" href="#"><svg class="i"><use href="#nav"/></svg>Построить маршрут<span class="go"><svg class="i"><use href="#arr"/></svg></span></a>
+          <div class="pair" style="display:contents"><a class="btn-sm" href="#"><svg class="i"><use href="#rep"/></svg>Перенести</a><a class="btn-sm warn" href="#"><svg class="i"><use href="#x"/></svg>Отменить</a></div>
+        </div>
+      </div>
+      <div class="hist">
+        <div class="hist-h">История визитов<span>2 из 2</span></div>
+        <div class="hrow">
+          <div class="k"><span>Весна 2026</span><span>18.04.2026</span></div>
+          <div class="t"><span>Шиномонтаж · Geely Coolray</span><b>80 BYN</b></div>
+          <div class="s">Легковая · R17 · 4 колеса</div>
+          <div class="a"><a class="btn-sm" href="#"><svg class="i"><use href="#rcp"/></svg>Чек</a><a class="btn-sm" href="#"><svg class="i"><use href="#rep"/></svg>Повторить</a></div>
+        </div>
+        <div class="hrow">
+          <div class="k"><span>Осень 2025</span><span>21.10.2025</span></div>
+          <div class="t"><span>Шиномонтаж · VW Polo</span><b>70 BYN</b></div>
+          <div class="s">Легковая · R15 · 4 колеса</div>
+          <div class="a"><a class="btn-sm" href="#"><svg class="i"><use href="#rcp"/></svg>Чек</a><a class="btn-sm" href="#"><svg class="i"><use href="#rep"/></svg>Повторить</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="n">02</span><h2>Мои машины</h2></div>
+    <div class="cars">
+      <div class="car">
+        <div class="car-top"><span class="car-ic"><svg class="i"><use href="#car"/></svg></span><div><h3>Geely Coolray</h3><div class="sub">белый</div></div></div>
+        <div class="cfg"><span>Легковая</span><span class="hl">R17</span><span class="mute">215/60</span></div>
+        <div class="meta"><span>последний визит <b>18.04.2026</b></span><span><b>80 BYN</b></span></div>
+        <a class="tap" href="#"><svg class="i"><use href="#clock"/></svg>Записаться в 1 тап</a>
+      </div>
+      <div class="car">
+        <div class="car-top"><span class="car-ic"><svg class="i"><use href="#car"/></svg></span><div><h3>VW Polo</h3><div class="sub">серый</div></div></div>
+        <div class="cfg"><span>Легковая</span><span class="hl">R15</span><span class="mute">185/60</span></div>
+        <div class="meta"><span>последний визит <b>21.10.2025</b></span><span><b>70 BYN</b></span></div>
+        <a class="tap" href="#"><svg class="i"><use href="#clock"/></svg>Записаться в 1 тап</a>
+      </div>
+      <a class="car add" href="#"><span class="pl"><svg class="i"><use href="#plus"/></svg></span><div><b>Добавить авто</b><span>марка, тип и радиус — один раз</span></div></a>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="g2 g34">
+      <div>
+        <div class="sec-h"><span class="n">03</span><h2>Хранение шин</h2></div>
+        <div class="stor">
+          <div class="stor-top">
+            <div>
+              <h3>Michelin Primacy 4</h3>
+              <div class="cfg"><span class="hl" style="font-size:17px">215/60 R17</span><span>Лето</span><span>Без дисков</span><span>4 шт</span></div>
+            </div>
+            <div class="cell"><small>ячейка / бирка</small><b>B-14</b></div>
+          </div>
+          <div class="photos">
+            <div class="ph">
+              <svg class="t"><rect width="100%" height="100%" fill="url(#tread)" opacity=".9"/></svg>
+              <span class="no">фото 1 · боковина</span>
+              <span class="cap"><svg class="i"><use href="#cam"/></svg>приёмка 18.10.2026</span>
+            </div>
+            <div class="ph">
+              <svg class="t"><rect width="100%" height="100%" fill="url(#tread)" opacity=".9"/></svg>
+              <span class="no">фото 2 · протектор</span>
+              <span class="cap"><svg class="i"><use href="#cam"/></svg>приёмка 18.10.2026</span>
+            </div>
+          </div>
+          <div class="paid">
+            <div class="paid-r"><span>Оплачено до</span><b>15.05.2027</b></div>
+            <div class="bar"><i></i></div>
+            <div class="bar-l"><span>приёмка 18.10.2026</span><span>сезон 6 мес</span></div>
+          </div>
+          <div>
+            <a class="cta" href="#">Записаться на переобувку<svg class="i"><use href="#arr"/></svg></a>
+            <p class="fine" style="margin-top:12px"><svg class="i"><use href="#info"/></svg><span>Радиус R17 и ячейка B-14 подставятся мастеру автоматически</span></p>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="sec-h"><span class="n">04</span><h2>Моя скидка</h2></div>
+        <div class="disc">
+          <div>
+            <div class="big">−7%</div>
+            <h3>Постоянному клиенту</h3>
+          </div>
+          <div class="kvs">
+            <div class="kv"><span>Привязана к номеру</span><b class="mono">+375 29 614-••-82</b></div>
+            <div class="kv"><span>Действует на</span><b>сезонную переобувку<br>и хранение шин</b></div>
+            <div class="kv"><span>Как применяется</span><b>строкой в смете</b></div>
+          </div>
+          <div class="ex">
+            <div class="est-h"><span>Пример: переобувка R17</span><span>BYN</span></div>
+            <div class="est-row"><span>Комплекс шиномонтажа</span><span class="dots"></span><b>80</b></div>
+            <div class="est-row neg"><span>Скидка постоянного клиента</span><span class="q">−7%</span><span class="dots"></span><b>−5,60</b></div>
+            <div class="est-row tot"><span>Итого</span><span class="dots"></span><b>74,40</b></div>
+          </div>
+          <div class="auto"><svg class="i"><use href="#chk"/></svg>Применена автоматически, промокод не нужен</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  <div class="wrap ft">
+    <div class="brand">
+      <a class="logo" href="#"><svg class="logo-mark" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.25" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><path d="M14 1.75v4M14 22.25v4M1.75 14h4M22.25 14h4" stroke="#F5B400" stroke-width="2"/></svg>ВиАвто</a>
+      <p class="legal">ИП Самосейко Е.Л.<br>Шиномонтаж и хранение шин у ТЦ МОМО, Минск</p>
+    </div>
+    <div><h4>Разделы</h4><ul><li>Цены</li><li>Услуги</li><li>Хранение шин</li><li>Отзывы</li></ul></div>
+    <div><h4>Клиентам</h4><ul><li>Для юрлиц</li><li>Мои записи</li><li>Контакты</li></ul></div>
+    <div class="rs"><div class="resched">Уже записаны?<a href="#">Перенести или отменить<svg class="i"><use href="#arr"/></svg></a></div></div>
+  </div>
+</footer>
+</body>
+</html>

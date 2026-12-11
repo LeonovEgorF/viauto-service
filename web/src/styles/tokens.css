@@ -1,0 +1,18 @@
+/* Токены ВиАвто (вариант A «Тёмный премиум-гараж»), источник: design/ds.css */
+:root {
+  --bg: #0e1012;
+  --s1: #15181c;
+  --s2: #1b1f24;
+  --s3: #23282e;
+  --line: rgba(236, 237, 238, 0.08);
+  --line2: rgba(236, 237, 238, 0.14);
+  --t1: #ecedee;
+  --t2: #a4a9af;
+  --t3: #6f757c;
+  --acc: #f5b400;
+  --acc-ink: #121314;
+  --ok: #5dbb7a;
+  --disp: var(--font-oswald), 'Oswald', sans-serif;
+  --ui: var(--font-onest), 'Onest', sans-serif;
+  --mono: var(--font-mono), 'JetBrains Mono', monospace;
+}

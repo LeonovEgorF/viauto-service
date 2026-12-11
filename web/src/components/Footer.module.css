@@ -1,0 +1,116 @@
+/* Сгенерировано из design/index.html (утверждённый вариант A), правится вручную дальше */
+.only-m {
+  display: none;
+}
+span.only-d {
+  display: inline;
+}
+svg.i {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.footer {
+  margin-top: 96px;
+  border-top: 1px solid var(--line);
+  padding: 40px 0 48px;
+}
+.ft {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1.3fr;
+  gap: 32px;
+}
+.ft h4 {
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--t3);
+  font-weight: 400;
+  margin-bottom: 12px;
+}
+.ft ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--t2);
+}
+.ft .legal {
+  font-size: 13px;
+  color: var(--t3);
+  margin-top: 16px;
+  line-height: 1.6;
+}
+.resched {
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 14px;
+}
+.resched a {
+  color: var(--acc);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+@media (min-width: 601px) and (max-width: 1024px) {
+  .ft {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }
+}
+@media (max-width: 600px) {
+  .only-d {
+    display: none !important;
+  }
+  .only-m {
+    display: block;
+  }
+  span.only-m {
+    display: inline;
+  }
+  br.only-m {
+    display: inline;
+  }
+  .footer {
+    margin-top: 64px;
+    padding: 32px 0 40px;
+  }
+  .ft {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }
+  .ft .brand,
+  .ft .rs {
+    grid-column: 1/-1;
+  }
+}
+
+/* ручные дополнения */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--disp);
+  font-weight: 500;
+  font-size: 22px;
+  letter-spacing: 0.01em;
+}
+.logo-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.ft ul a:hover {
+  color: var(--t1);
+}
+.resched a .i {
+  width: 16px;
+  height: 16px;
+}

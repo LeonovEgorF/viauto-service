@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сезонное хранение шин в Минске у ТЦ МОМО — ВиАвто-Сервис</title>
+<link rel="stylesheet" href="ds.css">
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 440px;column-gap:40px;align-items:stretch;padding-top:24px}
+.hero .crumbs{margin-bottom:20px}
+.hero h1{font-size:52px;line-height:1.04}
+.hero .lead{max-width:560px}
+.hero-cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap;align-items:center}
+.hero-cta .btn-acc{height:48px}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);margin-top:36px;border:1px solid var(--line);border-radius:14px;background:var(--s1)}
+.fact{padding:14px 16px;border-left:1px solid var(--line);font-size:13px;color:var(--t2);line-height:1.35;display:flex;flex-direction:column;gap:10px}
+.fact:first-child{border-left:0}
+.fact .i{color:var(--acc);width:20px;height:20px}
+.fact b{display:block;color:var(--t1);font-weight:500;font-size:14px}
+.vis{position:relative;min-height:440px}
+.vis img{position:absolute;right:-40px;top:-30px;width:640px;max-width:none;-webkit-mask-image:radial-gradient(ellipse 38% 50% at 72% 46%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 38% 50% at 72% 46%,#000 62%,transparent 100%)}
+.tagc{position:absolute;left:0;right:0;bottom:0;background:var(--s1);border:1px solid var(--line2);border-radius:16px;padding:16px 20px;display:grid;grid-template-columns:auto 1fr;gap:4px 20px;align-items:center}
+.tagc .cellb{grid-row:1/3;border:1px solid rgba(245,180,0,.55);border-radius:10px;padding:6px 14px 8px;background:var(--s2);text-align:center}
+.tagc .cellb small{display:block;font-family:var(--mono);font-size:10px;color:var(--t3)}
+.tagc .cellb b{font-family:var(--disp);font-weight:500;font-size:34px;line-height:1.1;color:var(--acc);letter-spacing:.03em}
+.tagc .tt{font-size:15px;font-weight:500}
+.tagc .ts{font-family:var(--mono);font-size:12px;color:var(--t3);line-height:1.5}
+
+.tar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.tc{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column}
+.tc.feat{background:var(--s2);border-color:var(--line2)}
+.tc .k{font-family:var(--mono);font-size:12px;color:var(--t3)}
+.tc h3{font-size:19px;font-weight:500;margin-top:6px}
+.tc .sub{font-size:13px;color:var(--t2);margin-top:2px}
+.prow{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}
+.prow:first-of-type{margin-top:16px;border-top:1px solid var(--line)}
+.prow span{font-size:14px;color:var(--t2);padding-bottom:4px}
+.prow span small{display:block;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.prow b{font-family:var(--disp);font-weight:500;font-size:40px;line-height:1;color:var(--t1)}
+.prow b em{font-style:normal;font-size:18px;color:var(--acc);margin-left:6px}
+.prow.m b{font-size:28px;color:var(--t2)}
+.prow.m b em{font-size:14px}
+.tc .note{margin-top:auto;padding-top:14px;font-size:13px;color:var(--t3)}
+.cond{list-style:none;display:flex;flex-direction:column;margin-top:14px}
+.cond li{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line);font-size:14px;color:var(--t2);line-height:1.4}
+.cond li:first-child{border-top:0}
+.cond .i{color:var(--acc);width:16px;height:16px;margin-top:2px}
+.cond b{color:var(--t1);font-weight:500}
+.foot-n{margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--t3);display:flex;gap:8px}
+.foot-n i{font-style:normal;color:var(--acc)}
+
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;position:relative}
+.stp{border:1px solid var(--line);border-radius:16px;background:var(--bg);padding:22px;display:flex;flex-direction:column;min-height:236px}
+.stp .top{display:flex;justify-content:space-between;align-items:flex-start}
+.stp .top svg{width:32px;height:32px;fill:none;stroke:var(--t1);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.stp .num{font-family:var(--disp);font-weight:500;font-size:44px;line-height:1;color:var(--acc)}
+.stp h3{font-size:17px;font-weight:500;margin-top:22px;line-height:1.3}
+.stp p{font-size:14px;color:var(--t2);margin-top:8px;line-height:1.5}
+.stp .tm{margin-top:auto;padding-top:14px;font-family:var(--mono);font-size:12px;color:var(--t3)}
+
+.req{display:grid;grid-template-columns:minmax(0,1fr) 412px;gap:20px;align-items:start}
+.req .card{padding:24px}
+.req .blk + .blk{margin-top:20px}
+.req .seg{grid-template-columns:1fr 1fr}
+.req .seg > div{height:60px}
+.req .seg b{font-weight:500;color:var(--t1);display:block}
+.req .f2{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}
+.req .f2 .btn-acc{height:48px}
+.addon{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line2);border-radius:10px;background:var(--s2);font-size:14px;margin-top:12px}
+.addon .p{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--acc);white-space:nowrap}
+.addon small{display:block;font-family:var(--mono);font-size:11px;color:var(--t3)}
+.sum.req-s{padding:18px 20px}
+.sum.req-s .price b{font-size:52px}
+.sum.req-s .code{border:1px dashed var(--line2);border-radius:8px;padding:4px 10px;font-family:var(--mono);font-size:12px;color:var(--t1)}
+.sum.req-s .est-row.tot b{font-size:15px}
+.sum.req-s .cta{height:52px;margin-top:12px}
+
+.faqg{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fq{border:1px solid var(--line);border-radius:16px;background:var(--s1);padding:22px 24px}
+.fq .q{display:flex;gap:12px;font-size:16px;font-weight:500;line-height:1.35}
+.fq .q .i{color:var(--acc);margin-top:3px}
+.fq .a{font-size:14px;color:var(--t2);margin-top:10px;line-height:1.6;padding-left:30px}
+.rev3{display:grid;grid-template-columns:280px 1fr 1fr;gap:16px}
+
+@media (max-width:1024px){
+  .hero{grid-template-columns:minmax(0,1fr);row-gap:24px}
+  .vis{min-height:380px;max-width:520px}
+  .tar{grid-template-columns:1fr 1fr}
+  .steps{grid-template-columns:1fr 1fr}
+  .req{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:600px){
+  .hero{padding-top:12px;row-gap:20px}
+  .hero .crumbs{margin-bottom:14px;flex-wrap:wrap}
+  .hero h1{font-size:30px}
+  .hero-cta{flex-direction:column;align-items:stretch;margin-top:20px}
+  .hero-cta .btn-acc{width:100%;height:52px}
+  .hero-cta .route-btn.lg{justify-content:space-between;height:48px}
+  .facts{grid-template-columns:1fr 1fr;margin-top:24px}
+  .fact{padding:12px 14px;gap:8px}
+  .fact:nth-child(3){border-left:0}
+  .fact:nth-child(n+3){border-top:1px solid var(--line)}
+  .vis{min-height:0;display:flex;flex-direction:column;gap:12px}
+  .vis .ph-w{position:relative;height:210px;overflow:hidden;margin:0 -16px}
+  .vis img{position:absolute;right:auto;left:-70px;top:-36px;width:480px}
+  .tagc{position:static;padding:14px 16px;gap:2px 16px}
+  .tagc .cellb b{font-size:30px}
+  .tar{grid-template-columns:minmax(0,1fr);gap:12px}
+  .tc{padding:20px;border-radius:14px}
+  .steps{grid-template-columns:minmax(0,1fr);gap:10px}
+  .stp{min-height:0;padding:18px;border-radius:14px}
+  .stp h3{margin-top:14px}
+  .stp .tm{padding-top:10px}
+  .req{gap:12px}
+  .req .card{padding:16px}
+  .req .seg{grid-template-columns:minmax(0,1fr)}
+  .req .seg > div{height:56px}
+  .req .f2{grid-template-columns:minmax(0,1fr)}
+  .radii{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+  .faqg{grid-template-columns:minmax(0,1fr);gap:10px}
+  .fq{padding:18px 16px;border-radius:14px}
+  .fq .q{font-size:15px}
+  .rev3{display:flex;flex-direction:column;gap:12px}
+  .rate{padding:20px}
+  .rate .v{font-size:64px}
+  .rc{padding:20px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="arr" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="nav" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="tg" viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.3M21 4l-3 16-6.5-5M21 4L9 13.3v5.2l2.5-3.5"/></symbol>
+    <symbol id="ph" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="usr" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="chk" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></symbol>
+    <pattern id="tread" width="22" height="56" patternUnits="userSpaceOnUse">
+      <polygon points="1,3 9,3 17,25 9,25" fill="#22272D"/>
+      <polygon points="9,31 17,31 9,53 1,53" fill="#22272D"/>
+    </pattern>
+    <pattern id="treadA" width="22" height="56" patternUnits="userSpaceOnUse">
+      <polygon points="1,3 9,3 17,25 9,25" fill="#F5B400"/>
+      <polygon points="9,31 17,31 9,53 1,53" fill="#F5B400"/>
+    </pattern>
+    <linearGradient id="fadeX" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".15" stop-color="#fff"/><stop offset=".85" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="fade"><rect width="100%" height="100%" fill="url(#fadeX)"/></mask>
+
+    <symbol id="cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="cam" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+    <symbol id="car" viewBox="0 0 24 24"><path d="M5 17H3v-3.5L5.5 9l1.5-3h10l1.5 3 2.5 4.5V17h-2M8 17h8"/><circle cx="6.5" cy="17" r="1.8"/><circle cx="17.5" cy="17" r="1.8"/></symbol>
+    <symbol id="rep" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></symbol>
+    <symbol id="rcp" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
+    <symbol id="thermo" viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 8v8"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="box3" viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </defs>
+</svg>
+<header>
+  <div class="wrap hdr">
+    <a class="logo" href="#">
+      <svg class="logo-mark" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.25" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><path d="M14 1.75v4M14 22.25v4M1.75 14h4M22.25 14h4" stroke="#F5B400" stroke-width="2"/></svg>
+      ВиАвто <small>сервис</small>
+    </a>
+    <nav><a href="#">Цены</a><a href="#">Услуги</a><a href="#">Хранение</a><a href="#">Юрлицам</a><a href="#">Отзывы</a><a href="#">Контакты</a></nav>
+    <div class="hdr-r">
+      <a class="phone" href="#">+375 (29) 106-74-11</a>
+      <a class="icon-btn only-m" href="#"><svg class="i"><use href="#ph"/></svg></a>
+      <a class="btn-ghost" href="#"><svg class="i"><use href="#usr"/></svg>Мои записи</a>
+      <a class="icon-btn only-m" href="#"><svg class="i"><use href="#menu"/></svg></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <div class="crumbs"><a href="#">Главная</a><span>/</span><a href="#">Услуги</a><span>/</span><span style="color:var(--t2)">Хранение шин</span></div>
+      <div class="eyebrow"><b>М</b>Минск · ст. м. Могилёвская</div>
+      <h1>Сезонное хранение шин<br>в Минске у ТЦ МОМО</h1>
+      <p class="lead">Тёплый сухой склад, опись и фото комплекта при приёмке. Бирка с номером ячейки, акт на руки и выдача к вашему слоту на переобувку</p>
+      <div class="hero-cta">
+        <a class="btn-acc" href="#">Оставить заявку на хранение<svg class="i"><use href="#arr"/></svg></a>
+        <a class="route-btn lg" href="#"><svg class="i"><use href="#nav"/></svg>Построить маршрут<span class="go"><svg class="i"><use href="#arr"/></svg></span></a>
+      </div>
+      <div class="facts">
+        <div class="fact"><svg class="i"><use href="#thermo"/></svg><span><b>Тёплый склад</b>сухо, без перепадов</span></div>
+        <div class="fact"><svg class="i"><use href="#list"/></svg><span><b>Опись и акт</b>на каждый комплект</span></div>
+        <div class="fact"><svg class="i"><use href="#cam"/></svg><span><b>Фото при приёмке</b>в личном кабинете</span></div>
+        <div class="fact"><svg class="i"><use href="#tag"/></svg><span><b>Бирка с ячейкой</b>номер за вами весь сезон</span></div>
+      </div>
+    </div>
+    <div class="vis">
+      <div class="ph-w"><img src="img/a-wheel-lift.jpg" alt="Колесо с низкопрофильной шиной"></div>
+      <div class="tagc">
+        <div class="cellb"><small>ячейка</small><b>B-14</b></div>
+        <div class="tt">Michelin Primacy 4 · 215/60 R17</div>
+        <div class="ts">принято 18.10.2026 · оплачено до 15.05.2027</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="trace" aria-hidden="true"><svg><defs><pattern id="tr2" width="22" height="56" patternUnits="userSpaceOnUse"><polygon points="1,3 9,3 17,25 9,25" fill="#262B31"/><polygon points="9,31 17,31 9,53 1,53" fill="#262B31"/></pattern></defs><rect width="100%" height="100%" fill="url(#tr2)"/></svg></div>
+
+  <section style="padding-top:56px">
+    <div class="sec-h"><span class="n">01</span><h2>Тарифы и условия</h2><a class="more" href="#">Все цены<svg class="i"><use href="#arr"/></svg></a></div>
+    <div class="tar">
+      <div class="tc feat">
+        <div class="k">комплект 4 шт</div>
+        <h3>Шины без дисков</h3>
+        <div class="sub">резина на хранение, диски остаются у вас</div>
+        <div class="prow"><span>Сезон, 6 месяцев<small>выгоднее всего</small></span><b>80<em>BYN*</em></b></div>
+        <div class="prow m"><span>Помесячно</span><b>15<em>BYN/мес*</em></b></div>
+        <div class="note">+ пакеты для шин, 5 BYN, если нужны</div>
+      </div>
+      <div class="tc">
+        <div class="k">комплект 4 шт</div>
+        <h3>Колёса в сборе</h3>
+        <div class="sub">шины на дисках, готовы к установке</div>
+        <div class="prow"><span>Сезон, 6 месяцев<small>выгоднее всего</small></span><b>100<em>BYN*</em></b></div>
+        <div class="prow m"><span>Помесячно</span><b>20<em>BYN/мес*</em></b></div>
+        <div class="note">диски любого типа, литые и стальные</div>
+      </div>
+      <div class="tc">
+        <div class="k">что входит</div>
+        <h3>Условия хранения</h3>
+        <ul class="cond">
+          <li><svg class="i"><use href="#chk"/></svg><span><b>Опись и акт</b> при приёмке и при выдаче</span></li>
+          <li><svg class="i"><use href="#chk"/></svg><span><b>Фото комплекта</b> сразу в кабинете</span></li>
+          <li><svg class="i"><use href="#chk"/></svg><span><b>Бирка и ячейка</b> закреплены за вами</span></li>
+          <li><svg class="i"><use href="#chk"/></svg><span><b>Продление</b> помесячно после сезона</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="foot-n"><i>*</i>Тарифы примерные, будут сверены с владельцем перед запуском. Итоговая цена считается по фактическому составу комплекта</p>
+  </section>
+
+  <section>
+    <div class="sec-h"><span class="n">02</span><h2>Как проходит приёмка и выдача</h2></div>
+    <div class="steps">
+      <div class="stp">
+        <div class="top"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="6.5"/><path d="M9 5.5c2 2.5 2 5-.5 7M23 5.5c2 2.5 2 5-.5 7"/></svg><span class="num">1</span></div>
+        <h3>Мойка и осмотр</h3>
+        <p>Моем комплект, смотрим протектор, боковины и состояние дисков</p>
+        <div class="tm">при вас</div>
+      </div>
+      <div class="stp">
+        <div class="top"><svg viewBox="0 0 32 32"><path d="M5 11h5l2-3.5h8L22 11h5v14H5z"/><circle cx="16" cy="17.5" r="4.5"/></svg><span class="num">2</span></div>
+        <h3>Фотофиксация</h3>
+        <p>Снимаем каждое колесо, фото сразу попадают в личный кабинет</p>
+        <div class="tm">в кабинете «Хранение шин»</div>
+      </div>
+      <div class="stp">
+        <div class="top"><svg viewBox="0 0 32 32"><path d="M4 16V6h10l14 14-10 10z"/><circle cx="9.5" cy="11.5" r="1.6"/></svg><span class="num">3</span></div>
+        <h3>Бирка и акт</h3>
+        <p>Вешаем бирку с номером ячейки, на руки отдаём акт приёма с описью</p>
+        <div class="tm">ячейка, например B-14</div>
+      </div>
+      <div class="stp">
+        <div class="top"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M16 9v7l4.5 3"/></svg><span class="num">4</span></div>
+        <h3>Напоминание и выдача</h3>
+        <p>За 2 недели до конца сезона напомним и выдадим комплект к вашему слоту на переобувку</p>
+        <div class="tm">за 14 дней до конца сезона</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-h"><span class="n">03</span><h2>Расчёт и заявка</h2><a class="more" href="#">Только позвонить: +375 (29) 106-74-11<svg class="i"><use href="#arr"/></svg></a></div>
+    <div class="req">
+      <div class="card">
+        <div class="blk">
+          <div class="step-h"><span class="n">01</span><span class="l">Что хранить</span></div>
+          <div class="seg">
+            <div class="on"><span><b>Шины без дисков</b><small>80 BYN за сезон*</small></span><span class="radio"></span></div>
+            <div><span><b>Колёса в сборе</b><small>100 BYN за сезон*</small></span><span class="radio"></span></div>
+          </div>
+        </div>
+        <div class="blk">
+          <div class="step-h"><span class="n">02</span><span class="l">Радиус колёс</span><span class="r only-d">маркировка на боковине: 215/60 R17</span></div>
+          <div class="radii">
+            <div class="rad"><i>R</i>13</div><div class="rad"><i>R</i>14</div><div class="rad"><i>R</i>15</div><div class="rad"><i>R</i>16</div><div class="rad on"><i>R</i>17</div><div class="rad"><i>R</i>18</div><div class="rad"><i>R</i>19</div><div class="rad"><i>R</i>20</div><div class="rad"><i>R</i>21</div><div class="rad"><i>R</i>22</div>
+          </div>
+        </div>
+        <div class="blk">
+          <div class="step-h"><span class="n">03</span><span class="l">Срок</span></div>
+          <div class="seg">
+            <div class="on"><span><b>Сезон, 6 месяцев</b><small>до 15.05.2027</small></span><span class="radio"></span></div>
+            <div><span><b>Помесячно</b><small>продлевается каждый месяц</small></span><span class="radio"></span></div>
+          </div>
+          <div class="addon on"><span class="box on"><svg class="i"><use href="#chk"/></svg></span><span>Переобувка при сдаче на хранение<small>снимем комплект и сразу уберём на склад</small></span><span class="p">связка −5%</span></div>
+        </div>
+        <div class="blk">
+          <div class="step-h"><span class="n">04</span><span class="l">Куда перезвонить</span></div>
+          <div class="f2">
+            <div class="fld"><label>Телефон</label><input class="inp" style="font-family:var(--mono);font-size:14px" placeholder="+375 (__) ___-__-__" aria-label="Телефон"></div>
+            <a class="btn-acc" href="#" style="height:48px">Оставить заявку<svg class="i"><use href="#arr"/></svg></a>
+          </div>
+        </div>
+      </div>
+      <div class="sum req-s">
+        <div class="sum-top">
+          <div class="sum-k"><span>Связка: переобувка + хранение</span><span class="code">ХРАНЕНИЕ5</span></div>
+          <div class="cfg"><span>Без дисков</span><span class="hl">R17</span><span>Сезон</span></div>
+          <div class="price"><span class="pwrap"><b>152</b><span class="byn">BYN</span></span></div>
+        </div>
+        <div class="est">
+          <div class="est-h"><span>Смета</span><span>BYN</span></div>
+          <div class="est-row"><span>Хранение шин, сезон</span><span class="q">4 шт</span><span class="dots"></span><b>80</b></div>
+          <div class="est-row"><span>Шиномонтаж, легковая R17</span><span class="q">4 колеса</span><span class="dots"></span><b>80</b></div>
+          <div class="est-row neg"><span>Скидка на связку</span><span class="q">−5%</span><span class="dots"></span><b>−8</b></div>
+          <div class="est-row tot"><span>Итого</span><span class="dots"></span><b>152</b></div>
+        </div>
+        <a class="cta" href="#">Оставить заявку на хранение<svg class="i"><use href="#arr"/></svg></a>
+        <p class="fine"><svg class="i"><use href="#info"/></svg><span>Итоговая цена считается по фактическому радиусу и типу авто</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-h"><span class="n">04</span><h2>Частые вопросы</h2></div>
+    <div class="faqg">
+      <div class="fq"><div class="q"><svg class="i"><use href="#thermo"/></svg>Какая температура и влажность на складе?</div><div class="a">Склад отапливаемый и сухой, без сквозняков и протечек. Резина лежит на стеллажах, а не на бетоне. Температуру и влажность контролируем в течение всего сезона</div></div>
+      <div class="fq"><div class="q"><svg class="i"><use href="#clock"/></svg>Что будет, если я не заберу комплект вовремя?</div><div class="a">За 2 недели до конца сезона напомним в Telegram или SMS. После срока хранение можно продлить помесячно по тарифу, комплект никуда не денется. Если не выходите на связь, позвоним сами</div></div>
+      <div class="fq"><div class="q"><svg class="i"><use href="#box3"/></svg>Как забрать шины?</div><div class="a">Выберите время в «Моих записях» и нажмите «Записаться на переобувку». Номер ячейки и радиус подставятся мастеру автоматически, комплект будет готов к вашему слоту</div></div>
+      <div class="fq"><div class="q"><svg class="i"><use href="#list"/></svg>Выдаёте ли вы акт?</div><div class="a">Да. При приёмке выдаём акт с описью и номером ячейки, фото комплекта сохраняются в личном кабинете. При выдаче акт закрываем вместе с вами</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-h"><span class="n">05</span><h2>Отзывы про хранение</h2><a class="more" href="#">Все отзывы на Яндекс Картах<svg class="i"><use href="#arr"/></svg></a></div>
+    <div class="rev3">
+      <div class="rate">
+        <div class="v">5.0</div>
+        <div class="stars"><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg></div>
+        <p>188 отзывов на Яндекс Картах</p>
+      </div>
+      <div class="rc"><div class="who"><span class="av">ОМ</span><div><div class="nm">Ольга М.</div><div class="dt">октябрь 2026</div></div></div><div class="stars"><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg></div><p>Оставила летний комплект на хранение. Сфотографировали диски при мне, выдали бирку. Удобно, что рядом с МОМО</p></div>
+      <div class="rc"><div class="who"><span class="av">ВЛ</span><div><div class="nm">Виктор Л.</div><div class="dt">ноябрь 2026</div></div></div><div class="stars"><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg></div><p>Сдал лето при переобувке, фото комплекта сразу пришли в кабинет. Весной напомнят за две недели, это спокойнее, чем держать в гараже</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-h"><span class="n">06</span><h2>Как добраться</h2></div>
+        <div class="geo">
+      <div class="map">
+        <svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice">
+          <rect width="640" height="400" fill="#121417"/>
+          <g fill="#171A1E">
+            <rect x="24" y="24" width="150" height="110" rx="4"/><rect x="24" y="170" width="150" height="90" rx="4"/><rect x="24" y="296" width="150" height="90" rx="4"/>
+            <rect x="470" y="24" width="150" height="80" rx="4"/><rect x="470" y="300" width="70" height="86" rx="4"/><rect x="550" y="300" width="70" height="86" rx="4"/><rect x="230" y="300" width="96" height="86" rx="4"/><rect x="336" y="300" width="94" height="86" rx="4"/><rect x="470" y="170" width="60" height="60" rx="4"/>
+          </g>
+          <rect x="230" y="40" width="200" height="150" rx="6" fill="#1D2126" stroke="rgba(236,237,238,.14)"/>
+          <text x="330" y="112" text-anchor="middle" font-family="Oswald" font-size="22" fill="#A4A9AF">ТЦ МОМО</text>
+          <text x="330" y="134" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#6F757C">парковка ТЦ</text>
+          <g stroke="#23282E" stroke-width="18" fill="none"><path d="M0 152H640"/><path d="M200 0V400"/><path d="M450 0V400"/></g>
+          <g stroke="#2A3036" stroke-width="30" fill="none"><path d="M0 278H640"/></g>
+          <path d="M0 278H640" stroke="#121417" stroke-width="1" stroke-dasharray="10 10"/>
+          <text x="40" y="270" font-family="Onest" font-size="11" fill="#6F757C">проспект</text>
+          <circle cx="560" cy="248" r="13" fill="none" stroke="#A4A9AF" stroke-width="1.5"/><text x="560" y="253" text-anchor="middle" font-family="Onest" font-size="13" fill="#ECEDEE">М</text>
+          <text x="560" y="230" text-anchor="middle" font-family="Onest" font-size="11" fill="#6F757C">Могилёвская</text>
+          <rect x="232" y="212" width="120" height="40" rx="4" fill="#1D2126" stroke="#F5B400"/>
+          <text x="292" y="237" text-anchor="middle" font-family="Oswald" font-size="15" fill="#ECEDEE">ВиАвто</text>
+          <path d="M640 278H366c-10 0-14-6-14-14v-10" stroke="#F5B400" stroke-width="9" fill="none" stroke-dasharray="3 4" opacity=".9"/>
+          <path d="M346 254l6-8 6 8" stroke="#F5B400" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="372" y="254" font-family="JetBrains Mono" font-size="11" fill="#F5B400">въезд со стороны ТЦ</text>
+        </svg>
+      </div>
+      <div class="info">
+        <div class="addr">Минск, у ТЦ МОМО<span>Въезд со стороны парковки ТЦ, от ст. м. Могилёвская 5 минут пешком</span></div>
+        <div class="hours">
+          <div><span>Сезон: апр, май, окт, ноя</span><b>9:00–21:00</b></div>
+          <div><span>Обычное время</span><b>9:00–20:00</b></div>
+          <div><span>Телефон</span><b>+375 (29) 106-74-11</b></div>
+        </div>
+        <div class="contacts">
+          <a class="btn-acc" href="#"><svg class="i"><use href="#pin"/></svg>Построить маршрут</a>
+          <a class="btn-sec" href="#"><svg class="i"><use href="#tg"/></svg>Telegram-бот</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap ft">
+    <div class="brand">
+      <a class="logo" href="#"><svg class="logo-mark" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.25" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><path d="M14 1.75v4M14 22.25v4M1.75 14h4M22.25 14h4" stroke="#F5B400" stroke-width="2"/></svg>ВиАвто</a>
+      <p class="legal">ИП Самосейко Е.Л.<br>Шиномонтаж и хранение шин у ТЦ МОМО, Минск</p>
+    </div>
+    <div><h4>Разделы</h4><ul><li>Цены</li><li>Услуги</li><li>Хранение шин</li><li>Отзывы</li></ul></div>
+    <div><h4>Клиентам</h4><ul><li>Для юрлиц</li><li>Мои записи</li><li>Контакты</li></ul></div>
+    <div class="rs"><div class="resched">Уже записаны?<a href="#">Перенести или отменить<svg class="i"><use href="#arr"/></svg></a></div></div>
+  </div>
+</footer>
+</body>
+</html>

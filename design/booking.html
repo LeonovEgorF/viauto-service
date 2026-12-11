@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Онлайн-запись на шиномонтаж — ВиАвто-Сервис</title>
+<link rel="stylesheet" href="ds.css">
+<style>
+.top{padding:20px 0 0}
+.titlebar{padding:12px 0 24px}
+.titlebar h1{font-size:44px}
+.book{display:grid;grid-template-columns:minmax(0,1fr) 412px;grid-template-rows:auto auto auto auto 1fr;column-gap:20px;row-gap:16px;align-items:start}
+.book > .st1{grid-column:1;grid-row:1}
+.book > .st2{grid-column:1;grid-row:2}
+.book > .rule{grid-column:1;grid-row:3}
+.book > .submit{grid-column:1;grid-row:4}
+.book > aside{grid-column:2;grid-row:1/6;position:sticky;top:84px}
+.days{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:8px}
+.day{height:70px;border:1px solid var(--line);border-radius:10px;background:var(--s2);padding:10px 14px;display:flex;flex-direction:column;justify-content:space-between;color:var(--t2)}
+.day small{font-family:var(--mono);font-size:11px;color:var(--t3)}
+.day b{font-family:var(--disp);font-weight:500;font-size:22px;line-height:1;color:var(--t1);letter-spacing:.01em}
+.day b span{font-family:var(--ui);font-weight:400;font-size:13px;color:var(--t2);margin-left:6px;letter-spacing:0}
+.day.on{background:var(--s3);border-color:var(--acc)}
+.day.on small{color:var(--acc)}
+.day.cal{flex-direction:row;align-items:center;gap:10px;justify-content:center;padding:0 18px;color:var(--t1);font-size:14px;background:var(--s1);border-color:var(--line2)}
+.day.cal .i{color:var(--t2)}
+.slots{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:16px}
+.sl{height:46px;border:1px solid var(--line2);border-radius:8px;background:var(--s2);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:15px;color:var(--t1)}
+.sl.busy{border:1px dashed var(--line);background:transparent;color:var(--t3);text-decoration:line-through;text-decoration-color:rgba(236,237,238,.3)}
+.sl.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:500}
+.legend{display:flex;gap:20px;align-items:center;margin-top:14px;font-size:12px;color:var(--t3);font-family:var(--mono)}
+.legend span{display:flex;align-items:center;gap:8px}
+.legend i{width:12px;height:12px;border-radius:3px;border:1px solid var(--line2);background:var(--s2)}
+.legend i.a{background:var(--acc);border-color:var(--acc)}
+.legend i.b{border-style:dashed;background:transparent}
+.legend .cnt{margin-left:auto}
+.noq{display:flex;gap:12px;align-items:flex-start;margin-top:16px;padding:12px 14px;border-left:2px solid var(--acc);border-radius:0 10px 10px 0;background:var(--s2);font-size:14px;line-height:1.45}
+.noq .i{color:var(--acc);margin-top:2px}
+.noq b{font-weight:500}
+.noq span{color:var(--t2)}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fgrid .full{grid-column:1/-1}
+.ch{margin-top:18px}
+.ch .seg{grid-template-columns:1fr 1fr;margin-top:6px}
+.ch .seg > div{padding:14px;height:68px}
+.ch .seg .i{width:20px;height:20px}
+.ch .seg b{font-weight:500;color:var(--t1);display:block}
+.rule{padding:18px 24px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;background:var(--s1);border:1px solid var(--line2);border-radius:16px}
+.rule .ic{width:36px;height:36px;border-radius:10px;background:var(--s2);border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;color:var(--acc)}
+.rule h3{font-size:15px;font-weight:500}
+.rule p{font-size:14px;color:var(--t2);margin-top:6px;line-height:1.55}
+.rule p b{color:var(--t1);font-weight:500;font-family:var(--mono);font-size:13px}
+.rule .today{margin-top:12px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--t1);padding-top:12px;border-top:1px solid var(--line)}
+.rule .today .i{color:var(--ok)}
+.submit{display:flex;flex-direction:column;gap:10px}
+.submit .cta{height:60px;font-size:17px}
+.submit small{font-size:12px;color:var(--t3);line-height:1.5;text-align:center}
+aside .slot.sel{height:auto;padding:10px 12px;align-items:flex-start;flex-direction:column;gap:4px;margin-top:10px}
+aside .sel-row{display:flex;align-items:center;gap:8px;width:100%}
+aside .sel-row .i{color:var(--acc)}
+aside .sel b.big{font-family:var(--disp);font-weight:500;font-size:22px;line-height:1.1;color:var(--t1);letter-spacing:.01em}
+aside .kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--t2);padding:10px 0 0}
+aside .kv b{font-weight:500;color:var(--t1);text-align:right}
+aside .back{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--t2);padding:0 2px}
+aside .back a{color:var(--t1);display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line2)}
+
+/* confirmation preview */
+.pv-label{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;color:var(--t3);margin-bottom:14px}
+.pv-label i{flex:1;border-top:1px dashed var(--line2)}
+.ok-card{background:var(--s1);border:1px solid var(--line2);border-radius:16px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden}
+.ok-l{padding:28px 32px;border-right:1px solid var(--line)}
+.ok-r{padding:28px 32px;display:flex;flex-direction:column;gap:12px;background:var(--s1)}
+.ok-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ok-top .id{font-family:var(--mono);font-size:13px;color:var(--t2);margin-left:auto}
+.ok-time{font-family:var(--disp);font-weight:500;font-size:64px;line-height:1;margin-top:22px;letter-spacing:.005em}
+.ok-time span{color:var(--acc)}
+.ok-date{font-size:15px;color:var(--t2);margin-top:8px}
+.ok-addr{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);display:flex;gap:12px}
+.ok-addr .i{color:var(--acc);margin-top:3px}
+.ok-addr b{display:block;font-weight:500;font-size:15px}
+.ok-addr span{font-size:13px;color:var(--t2)}
+.ok-sum{display:flex;justify-content:space-between;align-items:center}
+.ok-sum .price b{font-size:40px}
+.ok-sum .price span.byn{font-size:18px}
+.ok-note{font-size:13px;color:var(--t2);line-height:1.5;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--s2)}
+.ok-note b{color:var(--t1);font-weight:500}
+.ok-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:auto}
+.ok-actions .route-btn{grid-column:1/-1;justify-content:space-between;height:48px;padding:0 8px 0 18px;font-size:15px;border-radius:10px}
+.ok-actions .route-btn .go{width:32px;height:32px;border-radius:8px}
+.ok-actions .btn-sm{height:42px}
+.ok-actions .btn-sm.wide{grid-column:1/-1}
+
+@media (max-width:600px){
+  .top{padding-top:12px}
+  .titlebar{padding:8px 0 16px}
+  .titlebar h1{font-size:28px}
+  .book{display:flex;flex-direction:column;gap:12px}
+  .book > *{min-width:0;width:100%}
+  .days,.slots{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .book > aside{position:static;order:3}
+  .book > .st1{order:1}.book > .st2{order:2}.book > .rule{order:4}.book > .submit{order:5}
+  .days{gap:6px}
+  .day{height:64px;padding:8px 8px}
+  .day b{font-size:17px;white-space:nowrap}
+  .day small{font-size:10px;white-space:nowrap;overflow:hidden}
+  .day b span{display:none}
+  .day.cal{grid-column:1/-1;height:44px}
+  .slots{gap:6px}
+  .sl{height:44px;font-size:14px}
+  .legend{flex-wrap:wrap;gap:8px 16px}
+  .legend .cnt{margin-left:0;width:100%}
+  .fgrid{grid-template-columns:1fr}
+  .ch .seg{grid-template-columns:1fr}
+  .ch .seg > div{height:auto;min-height:60px}
+  .rule{padding:16px;grid-template-columns:1fr}
+  .rule .ic{display:none}
+  .submit .cta{height:56px}
+  .ok-card{grid-template-columns:minmax(0,1fr)}
+  .ok-l{padding:20px 16px;border-right:0;border-bottom:1px solid var(--line)}
+  .ok-r{padding:16px}
+  .ok-time{font-size:56px;margin-top:18px}
+  .ok-top .id{margin-left:0;width:100%}
+  .ok-actions{grid-template-columns:minmax(0,1fr)}
+  .ok-actions .route-btn{padding:0 8px 0 14px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="arr" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="nav" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="tg" viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.3M21 4l-3 16-6.5-5M21 4L9 13.3v5.2l2.5-3.5"/></symbol>
+    <symbol id="ph" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="usr" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="chk" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></symbol>
+    <pattern id="tread" width="22" height="56" patternUnits="userSpaceOnUse">
+      <polygon points="1,3 9,3 17,25 9,25" fill="#22272D"/>
+      <polygon points="9,31 17,31 9,53 1,53" fill="#22272D"/>
+    </pattern>
+    <pattern id="treadA" width="22" height="56" patternUnits="userSpaceOnUse">
+      <polygon points="1,3 9,3 17,25 9,25" fill="#F5B400"/>
+      <polygon points="9,31 17,31 9,53 1,53" fill="#F5B400"/>
+    </pattern>
+    <linearGradient id="fadeX" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".15" stop-color="#fff"/><stop offset=".85" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="fade"><rect width="100%" height="100%" fill="url(#fadeX)"/></mask>
+
+    <symbol id="cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="cam" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+    <symbol id="car" viewBox="0 0 24 24"><path d="M5 17H3v-3.5L5.5 9l1.5-3h10l1.5 3 2.5 4.5V17h-2M8 17h8"/><circle cx="6.5" cy="17" r="1.8"/><circle cx="17.5" cy="17" r="1.8"/></symbol>
+    <symbol id="rep" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></symbol>
+    <symbol id="rcp" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
+    <symbol id="thermo" viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 8v8"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="box3" viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </defs>
+</svg>
+<header>
+  <div class="wrap hdr">
+    <a class="logo" href="#">
+      <svg class="logo-mark" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.25" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><path d="M14 1.75v4M14 22.25v4M1.75 14h4M22.25 14h4" stroke="#F5B400" stroke-width="2"/></svg>
+      ВиАвто <small>сервис</small>
+    </a>
+    <nav><a href="#">Цены</a><a href="#">Услуги</a><a href="#">Хранение</a><a href="#">Юрлицам</a><a href="#">Отзывы</a><a href="#">Контакты</a></nav>
+    <div class="hdr-r">
+      <a class="phone" href="#">+375 (29) 106-74-11</a>
+      <a class="icon-btn only-m" href="#"><svg class="i"><use href="#ph"/></svg></a>
+      <a class="btn-ghost" href="#"><svg class="i"><use href="#usr"/></svg>Мои записи</a>
+      <a class="icon-btn only-m" href="#"><svg class="i"><use href="#menu"/></svg></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="top"><a class="crumb" href="#"><svg class="i"><use href="#arr"/></svg>Вернуться к калькулятору</a></div>
+  <div class="titlebar">
+    <div class="eyebrow"><b>М</b>Минск · ст. м. Могилёвская · онлайн-запись</div>
+    <h1>Запись на шиномонтаж</h1>
+  </div>
+
+  <div class="book">
+    <div class="card st1">
+      <div class="step-h"><span class="n">01</span><span class="l">Дата и время</span><span class="r only-d">Минск, UTC+3</span></div>
+      <div class="days">
+        <div class="day on"><small>Сегодня</small><b>11 дек<span>Пт</span></b></div>
+        <div class="day"><small>Завтра</small><b>12 дек<span>Сб</span></b></div>
+        <div class="day"><small>Вс</small><b>13 дек</b></div>
+        <div class="day"><small>Пн</small><b>14 дек</b></div>
+        <div class="day cal"><svg class="i"><use href="#cal"/></svg>Календарь</div>
+      </div>
+      <div class="slots">
+        <div class="sl">13:00</div><div class="sl busy">13:30</div><div class="sl">14:00</div><div class="sl on">14:30</div><div class="sl">15:00</div><div class="sl">15:30</div>
+        <div class="sl">16:00</div><div class="sl busy">16:30</div><div class="sl">17:00</div><div class="sl">17:30</div><div class="sl busy">18:00</div><div class="sl">18:30</div>
+      </div>
+      <div class="legend"><span><i></i>свободно</span><span><i class="a"></i>выбрано</span><span><i class="b"></i>занято</span><span class="cnt">свободно 9 из 12 окон</span></div>
+      <div class="noq"><svg class="i"><use href="#clock"/></svg><div><b>По записи — без живой очереди.</b> <span>Заезжаете ровно ко времени, мастер уже ждёт</span></div></div>
+    </div>
+
+    <div class="card st2">
+      <div class="step-h"><span class="n">02</span><span class="l">Контакты</span><span class="r only-d">2 поля обязательны</span></div>
+      <div class="fgrid">
+        <div class="fld"><label>Имя</label><input class="inp" value="Андрей" aria-label="Имя"></div>
+        <div class="fld"><label>Телефон</label><input class="inp focus" style="font-family:var(--mono);font-size:14px" placeholder="+375 (__) ___-__-__" aria-label="Телефон"></div>
+        <div class="fld full"><label>Авто <em>необязательно</em></label><input class="inp" value="Geely Coolray / белый" aria-label="Авто"></div>
+      </div>
+      <div class="ch">
+        <div class="fld"><label>Куда прислать напоминание</label></div>
+        <div class="seg">
+          <div class="on"><svg class="i"><use href="#tg"/></svg><span><b>Telegram</b><small>рекомендуем · бесплатно</small></span><span class="radio"></span></div>
+          <div><svg class="i"><use href="#ph"/></svg><span><b>SMS</b><small>на номер телефона</small></span><span class="radio"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rule">
+      <div class="ic"><svg class="i"><use href="#info"/></svg></div>
+      <div>
+        <h3>Как подтверждается запись</h3>
+        <p>Напомним накануне в <b>18:00</b> — подтвердите визит до <b>21:00</b>, иначе слот уйдёт в лист ожидания.</p>
+        <div class="today"><svg class="i"><use href="#chk"/></svg>На сегодня подтверждение не требуется</div>
+      </div>
+    </div>
+
+    <div class="submit">
+      <a class="cta" href="#">Подтвердить запись<svg class="i"><use href="#arr"/></svg></a>
+      <small>Нажимая кнопку, вы соглашаетесь с обработкой персональных данных</small>
+    </div>
+
+    <aside>
+      <div class="sum">
+        <div class="sum-top">
+          <div class="sum-k"><span>Комплекс: шиномонтаж</span><span class="time">~30 мин</span></div>
+          <div class="cfg"><span>Легковая</span><span class="hl">R17</span><span>4 колеса</span></div>
+          <div class="price"><span class="pwrap"><b>80</b><span class="byn">BYN</span></span></div>
+        </div>
+        <div class="est">
+          <div class="est-h"><span>Смета</span><span>BYN</span></div>
+          <div class="est-row"><span>Снятие и установка</span><span class="q">4 × 5</span><span class="dots"></span><b>20</b></div>
+          <div class="est-row"><span>Монтаж и демонтаж шин</span><span class="q">4 × 7,50</span><span class="dots"></span><b>30</b></div>
+          <div class="est-row"><span>Балансировка</span><span class="q">4 × 7,50</span><span class="dots"></span><b>30</b></div>
+        </div>
+        <div class="promo"><div><svg class="i" style="margin-right:8px"><use href="#tag"/></svg>Промокод</div><a href="#">Применить</a></div>
+        <div class="slot sel">
+          <span class="sel-row"><svg class="i"><use href="#clock"/></svg><span>Выбранное время</span></span>
+          <b class="big">Сегодня, 14:30</b>
+        </div>
+        <div class="kv"><span>Напоминание</span><b>Telegram</b></div>
+        <div class="kv" style="padding-top:6px"><span>Адрес</span><b>у ТЦ МОМО, Минск</b></div>
+        <p class="fine"><svg class="i"><use href="#info"/></svg><span>Итоговая цена считается по фактическому радиусу и типу авто</span></p>
+        <div class="back"><span>Другой радиус или допы?</span><a href="#">Изменить расчёт<svg class="i" style="width:14px;height:14px"><use href="#arr"/></svg></a></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="trace" aria-hidden="true"><svg><defs><pattern id="tr2" width="22" height="56" patternUnits="userSpaceOnUse"><polygon points="1,3 9,3 17,25 9,25" fill="#262B31"/><polygon points="9,31 17,31 9,53 1,53" fill="#262B31"/></pattern></defs><rect width="100%" height="100%" fill="url(#tr2)"/></svg></div>
+
+  <section style="padding-top:48px">
+    <div class="sec-h"><span class="n">после</span><h2>Запись подтверждена</h2><span class="tag only-d">состояние 2 · после «Подтвердить запись»</span></div>
+    <div class="ok-card">
+      <div class="ok-l">
+        <div class="ok-top"><span class="pill ok"><i class="dot"></i>Запись подтверждена</span><span class="id">#VA-4821</span></div>
+        <div class="ok-time">14<span>:</span>30</div>
+        <div class="ok-date">Сегодня, пятница 11 декабря · ~30 мин</div>
+        <div class="ok-addr"><svg class="i"><use href="#pin"/></svg><div><b>Минск, у ТЦ МОМО</b><span>Въезд со стороны парковки ТЦ, от ст. м. Могилёвская 5 минут пешком</span></div></div>
+      </div>
+      <div class="ok-r">
+        <div class="ok-sum">
+          <div class="cfg"><span>Легковая</span><span class="hl">R17</span><span>4 колеса</span></div>
+          <div class="price"><span class="pwrap"><b>80</b><span class="byn">BYN</span></span></div>
+        </div>
+        <div class="ok-note"><b>Без очереди:</b> заезжайте ровно к 14:30. На сегодня подтверждение не требуется, напоминание придёт в Telegram</div>
+        <div class="ok-actions">
+          <a class="route-btn" href="#"><span style="display:flex;align-items:center;gap:10px"><svg class="i"><use href="#nav"/></svg>Построить маршрут</span><span class="go"><svg class="i"><use href="#arr"/></svg></span></a>
+          <a class="btn-sm" href="#"><svg class="i"><use href="#cal"/></svg>В календарь</a>
+          <a class="btn-sm warn" href="#"><svg class="i"><use href="#rep"/></svg>Перенести / отменить</a>
+          <a class="btn-sm wide" href="#"><svg class="i"><use href="#usr"/></svg>Открыть в «Моих записях»</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap ft">
+    <div class="brand">
+      <a class="logo" href="#"><svg class="logo-mark" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.25" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="none" stroke="#ECEDEE" stroke-width="1.5"/><path d="M14 1.75v4M14 22.25v4M1.75 14h4M22.25 14h4" stroke="#F5B400" stroke-width="2"/></svg>ВиАвто</a>
+      <p class="legal">ИП Самосейко Е.Л.<br>Шиномонтаж и хранение шин у ТЦ МОМО, Минск</p>
+    </div>
+    <div><h4>Разделы</h4><ul><li>Цены</li><li>Услуги</li><li>Хранение шин</li><li>Отзывы</li></ul></div>
+    <div><h4>Клиентам</h4><ul><li>Для юрлиц</li><li>Мои записи</li><li>Контакты</li></ul></div>
+    <div class="rs"><div class="resched">Уже записаны?<a href="#">Перенести или отменить<svg class="i"><use href="#arr"/></svg></a></div></div>
+  </div>
+</footer>
+</body>
+</html>

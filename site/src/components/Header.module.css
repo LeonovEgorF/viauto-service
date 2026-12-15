@@ -1,0 +1,206 @@
+/* Сгенерировано из design/index.html (утверждённый вариант A), правится вручную дальше */
+.only-m {
+  display: none;
+}
+span.only-d {
+  display: inline;
+}
+svg.i {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.hdr {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--disp);
+  font-weight: 500;
+  font-size: 22px;
+  letter-spacing: 0.01em;
+}
+.logo-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.logo small {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--t3);
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-top: 3px;
+}
+.nav {
+  display: flex;
+  gap: 28px;
+  font-size: 14px;
+  color: var(--t2);
+}
+.nav a:first-child {
+  color: var(--t1);
+}
+.hdr-r {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.phone {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--t1);
+}
+.btn-ghost {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--t1);
+  background: var(--s1);
+}
+@media (min-width: 601px) and (max-width: 1024px) {
+  .hdr {
+    gap: 20px;
+  }
+  .nav {
+    gap: 16px;
+    font-size: 13px;
+  }
+  .hdr-r {
+    gap: 14px;
+  }
+  .phone {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .btn-ghost {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .hdr .phone {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .only-d {
+    display: none !important;
+  }
+  .only-m {
+    display: block;
+  }
+  .hdr {
+    height: 56px;
+    gap: 12px;
+  }
+  .nav,
+  .phone {
+    display: none;
+  }
+  .logo {
+    font-size: 20px;
+  }
+  .logo small {
+    display: none;
+  }
+  .hdr-r {
+    gap: 8px;
+  }
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--s1);
+  }
+  .btn-ghost {
+    height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  span.only-m {
+    display: inline;
+  }
+  br.only-m {
+    display: inline;
+  }
+}
+
+/* ручные дополнения */
+.icon-btn {
+  display: none;
+  color: var(--t1);
+}
+.nav a:hover,
+.nav a.on {
+  color: var(--t1);
+}
+.nav a:first-child {
+  color: var(--t2);
+}
+.nav a.on:first-child {
+  color: var(--t1);
+}
+.btn-ghost .i {
+  width: 16px;
+  height: 16px;
+}
+.icon-btn .i {
+  width: 18px;
+  height: 18px;
+}
+.menu {
+  display: none;
+}
+@media (max-width: 600px) {
+  .icon-btn {
+    display: flex;
+  }
+  .menu {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--line);
+    padding: 8px 16px 16px;
+    background: var(--bg);
+  }
+  .menu a {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    font-size: 15px;
+    color: var(--t1);
+  }
+  .menu a:last-child {
+    border-bottom: 0;
+    color: var(--acc);
+    font-family: var(--mono);
+  }
+}

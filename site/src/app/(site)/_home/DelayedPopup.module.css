@@ -1,0 +1,75 @@
+.pop {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 30;
+  width: 340px;
+  background: var(--s1);
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  padding: 18px 20px 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--t2);
+}
+.x:hover {
+  background: var(--s2);
+  color: var(--t1);
+}
+.i {
+  width: 16px;
+  height: 16px;
+}
+.k {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--acc);
+}
+.h {
+  font-family: var(--disp);
+  font-weight: 500;
+  font-size: 22px;
+  line-height: 1.15;
+  margin: 6px 32px 8px 0;
+}
+.t {
+  font-size: 13px;
+  color: var(--t2);
+  line-height: 1.45;
+}
+.t b {
+  color: var(--t1);
+  font-weight: 500;
+}
+.cta {
+  margin-top: 14px;
+  height: 42px;
+  width: 100%;
+  border-radius: 10px;
+  background: var(--acc);
+  color: var(--acc-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .pop {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+  }
+}

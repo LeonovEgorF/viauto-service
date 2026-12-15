@@ -1,0 +1,27 @@
+/** Разделы админки из плана, пункт 4.1. Содержание будет следующими пунктами этапа 5. */
+export const ADMIN_SECTIONS = [
+  { slug: 'smeny', title: 'Смены', short: 'Смены' },
+  { slug: 'grafik', title: 'График', short: 'График' },
+  { slug: 'brigady', title: 'Бригады', short: 'Бригады' },
+  { slug: 'kassa', title: 'Касса', short: 'Касса' },
+  { slug: 'metriki', title: 'Метрики', short: 'Метрики' },
+  { slug: 'sklad', title: 'Склад', short: 'Склад' },
+  { slug: 'nepoladki', title: 'Технические неполадки', short: 'Неполадки' },
+  { slug: 'klienty', title: 'Клиенты', short: 'Клиенты' },
+  { slug: 'promo', title: 'Промо', short: 'Промо' },
+  { slug: 'nastroyki', title: 'Настройки', short: 'Настройки' },
+] as const;
+
+export type AdminSectionSlug = (typeof ADMIN_SECTIONS)[number]['slug'];
+
+/** Подписи для крупных кнопок в мобильном меню «Ещё». */
+export const MORE_HINTS: Record<string, string> = {
+  grafik: 'часы и бригадир',
+  brigady: 'сотрудники',
+  metriki: 'только чтение',
+  klienty: 'история',
+  promo: 'коды',
+  nepoladki: 'техсигналы',
+  sklad: 'скоро',
+  nastroyki: 'сервис',
+};

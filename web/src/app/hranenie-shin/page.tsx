@@ -120,7 +120,7 @@ export default function StoragePage() {
         crumb="Хранение шин"
         titleLines={['Сезонное хранение шин', 'в Минске у ТЦ МОМО']}
         lead="Тёплый сухой склад, опись и фото комплекта при приёмке. Бирка с номером ячейки, акт на руки и выдача к вашему слоту на переобувку"
-        ctaLabel="Оставить заявку на хранение"
+        ctaLabel="Записаться на сдачу"
         ctaHref="#request"
         facts={[
           { icon: 'thermo', title: 'Тёплый склад', text: 'сухо, без перепадов' },
@@ -225,7 +225,7 @@ export default function StoragePage() {
 
       <Section
         n="03"
-        title="Расчёт и заявка"
+        title="Запись на сдачу шин"
         id="request"
         more={
           <a href={CONTACTS.phoneHref}>

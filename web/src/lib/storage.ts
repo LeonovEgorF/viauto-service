@@ -123,8 +123,6 @@ export function subscribeStorage(cb: () => void): () => void {
 
 export interface Session {
   phone: string | null;
-  /** Клиент сам нажал «Выйти»: автоматически больше не входим */
-  loggedOut?: boolean;
 }
 
 export function loadSession(): Session {

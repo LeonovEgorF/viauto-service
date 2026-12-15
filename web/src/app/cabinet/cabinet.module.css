@@ -408,6 +408,11 @@
 .stor-top .cfg {
   margin-top: 12px;
 }
+.stor-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .cell {
   border: 1px solid rgba(245, 180, 0, 0.55);
   border-radius: 10px;

@@ -329,6 +329,11 @@
 .req .f2 .btn-acc {
   height: 48px;
 }
+.req .drop-submit {
+  margin-top: 16px;
+  height: 48px;
+  width: 100%;
+}
 .addon {
   display: flex;
   align-items: center;

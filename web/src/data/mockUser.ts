@@ -4,7 +4,6 @@ import type { CalculatorState, SavedCar, StorageSet } from '@/types/viauto';
 export const MOCK_USER = {
   name: 'Андрей',
   phone: '+375296140082',
-  discountPercent: 7,
 };
 
 export const MOCK_CARS: SavedCar[] = [

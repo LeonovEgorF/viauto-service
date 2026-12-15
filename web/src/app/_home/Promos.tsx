@@ -35,8 +35,8 @@ export function Promos() {
           </span>
           <span className={cls('pc-h')}>Переобувка + хранение</span>
           <span className={cls('pc-t')}>
-            Переобуваем и сразу забираем снятый комплект на склад. Фото колёс при приёмке, ячейка за
-            вами до следующего сезона
+            Переобуваем и сразу забираем снятый комплект на склад. В кабинете видно, что шины
+            приняты и оплата прошла
           </span>
           <span className={cls('meta')}>
             <span>на весь комплекс</span>
@@ -54,19 +54,6 @@ export function Promos() {
           <span className={cls('meta')}>
             <span>литые и стальные</span>
             <span>код СЕТ10</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          className={cls('pc', isActive('ПОСТОЯННЫЙ7') && 'picked')}
-          onClick={() => applyPromoFromCard('ПОСТОЯННЫЙ7')}
-        >
-          <span className={cls('big')}>−7%</span>
-          <span className={cls('pc-h')}>Сезонная скидка постоянным</span>
-          <span className={cls('pc-t')}>Узнаём по номеру телефона, скидка видна в кабинете</span>
-          <span className={cls('meta')}>
-            <span>со второго визита</span>
-            <span>код ПОСТОЯННЫЙ7</span>
           </span>
         </button>
       </div>

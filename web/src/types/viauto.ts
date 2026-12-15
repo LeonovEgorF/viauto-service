@@ -4,7 +4,7 @@ export type Radius = 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22;
 
 export type AddonId = 'puncture' | 'alloyRepair' | 'steelRolling' | 'storage' | 'bags';
 
-export type PromoCodeId = 'ХРАНЕНИЕ5' | 'ПОСТОЯННЫЙ7' | 'СЕТ10';
+export type PromoCodeId = 'ХРАНЕНИЕ5' | 'СЕТ10';
 
 export interface CalculatorState {
   carType: CarType;

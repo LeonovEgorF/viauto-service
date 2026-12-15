@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { AddonId, Booking, CalculatorState, CarType, Radius } from '@/types/viauto';
+import type { AddonId, Booking, CalculatorState, CarType, Radius, SavedCar } from '@/types/viauto';
 import {
   CAR_TYPES,
   DEFAULT_STATE,
@@ -13,6 +13,7 @@ import {
   normalizePromo,
 } from '@/data/pricing';
 import { CONTACTS } from '@/data/contacts';
+import { MOCK_CARS } from '@/data/mockUser';
 import {
   getDays,
   getSlots,
@@ -28,6 +29,7 @@ import {
   findBooking,
   getActiveBookings,
   loadCalc,
+  loadCars,
   newBookingId,
   saveBooking,
   saveCalc,
@@ -71,7 +73,7 @@ export function BookingClient() {
 function BookingFlow({ params }: { params: URLSearchParams }) {
   const router = useRouter();
   const rescheduleId = params.get('reschedule');
-  const storageCell = params.get('storageCell') ?? undefined;
+  const presetTitle = params.get('carTitle');
 
   const [now, setNow] = useState<Date | null>(null);
   const [calc, setCalc] = useState<CalculatorState>(DEFAULT_STATE);
@@ -81,7 +83,10 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
   const [slot, setSlot] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [car, setCar] = useState(params.get('carTitle') ?? '');
+  const [garage, setGarage] = useState<SavedCar[]>(MOCK_CARS);
+  const [carId, setCarId] = useState(
+    () => MOCK_CARS.find((c) => c.title === presetTitle)?.id ?? MOCK_CARS[0]?.id ?? '',
+  );
   const [channel, setChannel] = useState<Channel>('telegram');
   const [promoInput, setPromoInput] = useState('');
   const [errors, setErrors] = useState<Errors>({});
@@ -94,16 +99,39 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
     setNow(current);
     const fromQuery = readCalcFromQuery(params);
     const existing = rescheduleId ? findBooking(rescheduleId) : null;
+    const saved = loadCars();
+    let list = saved.length ? saved : MOCK_CARS;
     if (existing) {
       setOriginal(existing);
       setCalc(existing.calc);
       setName(existing.clientName);
       setPhone(formatPhone(existing.phone));
-      setCar(existing.carTitle ?? '');
       setChannel(existing.channel);
+      if (
+        existing.carTitle &&
+        !list.some((c) => c.id === existing.carId || c.title === existing.carTitle)
+      ) {
+        list = [
+          {
+            id: existing.carId ?? `car-${existing.id}`,
+            title: existing.carTitle,
+            carType: existing.calc.carType,
+            radius: existing.calc.radius,
+          },
+          ...list,
+        ];
+      }
+      const match =
+        list.find((c) => c.id === existing.carId) ??
+        list.find((c) => c.title === existing.carTitle) ??
+        list[0];
+      setCarId(match?.id ?? '');
     } else {
       setCalc(fromQuery ?? loadCalc());
+      const match = list.find((c) => c.title === presetTitle) ?? list[0];
+      setCarId(match?.id ?? '');
     }
+    setGarage(list);
     setTaken(
       new Set(
         getActiveBookings()
@@ -111,7 +139,7 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
           .map((b) => b.startsAt),
       ),
     );
-  }, [params, rescheduleId]);
+  }, [params, presetTitle, rescheduleId]);
 
   const days = useMemo(() => (now ? getDays(now, TOTAL_DAYS) : []), [now]);
   const slotsByDay = useMemo(() => {
@@ -134,7 +162,9 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
   const freeCount = daySlots.filter((s) => s.free).length;
   const visibleDays = days.slice(dayPage * DAYS_PER_PAGE, dayPage * DAYS_PER_PAGE + DAYS_PER_PAGE);
   const slotLabel = slot && now ? slotShortLabel(slot, now) : 'выберите время';
-  const needsConfirm = slot && now ? needsConfirmation(slot, now) : true;
+  const selectedCar = garage.find((c) => c.id === carId) ?? null;
+  const slotNeedsLink = Boolean(slot && now && needsConfirmation(slot, now));
+  const needsConfirm = original ? original.status !== 'confirmed' : slot ? slotNeedsLink : true;
 
   const pickDay = (d: Day) => {
     setDayKey(d.key);
@@ -158,19 +188,24 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
     setErrors(next);
     if (Object.keys(next).length || !slot || !now) return;
 
+    const kept =
+      original && (original.status === 'pending' || original.status === 'confirmed')
+        ? original.status
+        : null;
     const booking: Booking = {
       id: original?.id ?? newBookingId(),
       startsAt: slot,
       slotLabel: slotShortLabel(slot, now),
       calc,
       total: estimate.total,
-      status: 'confirmed',
+      status: kept ?? (needsConfirmation(slot, now) ? 'pending' : 'confirmed'),
       clientName: name.trim(),
       phone: digits,
-      carTitle: car.trim() || undefined,
+      carId: selectedCar?.id,
+      carTitle: selectedCar?.title,
       channel,
       minutes: estimate.minutes,
-      storageCell: storageCell ?? original?.storageCell,
+      storageCell: original?.storageCell,
       createdAt: original?.createdAt ?? new Date().toISOString(),
     };
     if (!saveBooking(booking)) {
@@ -200,7 +235,9 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
           {done
             ? original
               ? 'Запись перенесена'
-              : 'Запись подтверждена'
+              : done.status === 'confirmed'
+                ? 'Запись подтверждена'
+                : 'Запись ждёт подтверждения'
             : original
               ? `Перенос записи #${original.id}`
               : 'Запись на шиномонтаж'}
@@ -211,6 +248,7 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
         <Confirmed
           booking={done}
           now={now}
+          moved={Boolean(original)}
           onReschedule={() => router.push(`/zapis?reschedule=${done.id}`)}
         />
       ) : (
@@ -334,16 +372,20 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
                 {errors.phone && <p className={cls('err')}>{errors.phone}</p>}
               </div>
               <div className={cls('fld', 'full')}>
-                <label htmlFor="b-car">
-                  Авто <em>необязательно</em>
-                </label>
-                <input
+                <label htmlFor="b-car">Авто</label>
+                <select
                   id="b-car"
                   className={cls('inp')}
-                  value={car}
-                  placeholder="Марка, модель или цвет"
-                  onChange={(e) => setCar(e.target.value)}
-                />
+                  value={selectedCar?.id ?? ''}
+                  onChange={(e) => setCarId(e.target.value)}
+                >
+                  {garage.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                      {c.color ? `, ${c.color}` : ''} · R{c.radius}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
             <div className={cls('ch')}>
@@ -390,14 +432,18 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
             <div>
               <h3>Как подтверждается запись</h3>
               <p>
-                Напомним накануне в <b>18:00</b> — подтвердите визит до <b>21:00</b>, иначе слот
-                уйдёт в лист ожидания.
+                Если до слота час или больше, пришлём ссылку в Telegram или SMS. Подтвердите её в
+                течение часа после записи. Если до слота меньше часа, запись сразу подтверждена.
               </p>
               <div className={cls('today', needsConfirm && 'later')}>
                 <Icon name={needsConfirm ? 'clock' : 'chk'} className={cls('i')} />
-                {needsConfirm
-                  ? 'Для выбранного дня ждём подтверждения накануне'
-                  : 'На это время подтверждение не требуется'}
+                {original
+                  ? needsConfirm
+                    ? 'После переноса запись по-прежнему ждёт подтверждения'
+                    : 'После переноса запись остаётся подтверждённой'
+                  : needsConfirm
+                    ? 'На выбранное время пришлём ссылку: подтвердите её в течение часа'
+                    : 'До слота меньше часа: запись сразу подтверждена'}
               </div>
             </div>
           </div>
@@ -490,16 +536,10 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
                 <span>Напоминание</span>
                 <b>{channel === 'telegram' ? 'Telegram' : 'SMS'}</b>
               </div>
-              {car.trim() && (
+              {selectedCar && (
                 <div className={cls('kv', 'tight')}>
                   <span>Авто</span>
-                  <b>{car.trim()}</b>
-                </div>
-              )}
-              {storageCell && (
-                <div className={cls('kv', 'tight')}>
-                  <span>Колёса со склада</span>
-                  <b>ячейка {storageCell}</b>
+                  <b>{selectedCar.title}</b>
                 </div>
               )}
               <div className={cls('kv', 'tight')}>
@@ -525,36 +565,42 @@ function BookingFlow({ params }: { params: URLSearchParams }) {
   );
 }
 
-/** Запись на сегодня или сделанная после 18:00 на завтра подтверждения не требует (решение 11.12). */
+/** Ссылка нужна, если до начала слота час или больше. Меньше часа — запись сразу подтверждена. */
 function needsConfirmation(startsAt: string, now: Date): boolean {
-  if (isToday(startsAt, now)) return false;
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const isTomorrow = isToday(startsAt, tomorrow);
-  return !(isTomorrow && now.getHours() >= 18);
+  return new Date(startsAt).getTime() - now.getTime() >= 60 * 60 * 1000;
 }
 
 function Confirmed({
   booking,
   now,
+  moved,
   onReschedule,
 }: {
   booking: Booking;
   now: Date;
+  moved: boolean;
   onReschedule: () => void;
 }) {
   const [hh, mm] = slotTime(booking.startsAt);
   const today = isToday(booking.startsAt, now);
-  const confirmNeeded = needsConfirmation(booking.startsAt, now);
+  const waiting = booking.status !== 'confirmed';
   const dayWord = slotShortLabel(booking.startsAt, now).split(',')[0];
   const channel = booking.channel === 'telegram' ? 'Telegram' : 'SMS';
+  const nextStep = waiting
+    ? moved
+      ? `Запись перенесена и по-прежнему ждёт подтверждения. Откройте ${channel} и нажмите ссылку.`
+      : `Запись ждёт подтверждения. Откройте ${channel} и нажмите ссылку. На это есть один час.`
+    : moved
+      ? 'Запись перенесена и остаётся подтверждённой.'
+      : 'Запись подтверждена: до слота меньше часа, ссылка не нужна.';
 
   return (
     <div className={cls('ok-card')} aria-live="polite">
       <div className={cls('ok-l')}>
         <div className={cls('ok-top')}>
-          <span className={cls('pill', 'ok')}>
+          <span className={cls('pill', !waiting && 'ok')}>
             <i className={cls('dot')} />
-            Запись подтверждена
+            {waiting ? 'Ждёт подтверждения' : 'Запись подтверждена'}
           </span>
           <span className={cls('id')}>#{booking.id}</span>
         </div>
@@ -589,18 +635,25 @@ function Confirmed({
           </div>
         </div>
         <div className={cls('ok-note')}>
-          <b>Без очереди:</b> заезжайте ровно к {hh}:{mm}.{' '}
-          {confirmNeeded
-            ? `Накануне в 18:00 придёт напоминание в ${channel}: подтвердите визит до 21:00.`
-            : `Подтверждение не требуется, напоминание придёт в ${channel}.`}
-          {booking.storageCell && (
-            <>
-              {' '}
-              Колёса из ячейки <b>{booking.storageCell}</b> подготовим к приезду.
-            </>
-          )}
+          <b>Без очереди:</b> заезжайте ровно к {hh}:{mm}. {nextStep}
         </div>
         <div className={cls('ok-actions')}>
+          {waiting && booking.channel === 'telegram' && (
+            <a
+              className={cls('route-btn')}
+              href={CONTACTS.telegram}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className={cls('rb-in')}>
+                <Icon name="tg" className={cls('i')} />
+                Открыть Telegram
+              </span>
+              <span className={cls('go')}>
+                <Icon name="arr" className={cls('i')} />
+              </span>
+            </a>
+          )}
           <a
             className={cls('route-btn')}
             href={CONTACTS.routeHref}

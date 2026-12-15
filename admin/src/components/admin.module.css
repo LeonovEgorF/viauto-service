@@ -1236,3 +1236,342 @@
     background: var(--s2);
   }
 }
+
+/* ---------- настройки сервиса (шаг 2 этапа 5) ---------- */
+
+.setTabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.setTab,
+.setTabOn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line2);
+  color: var(--t2);
+  font-size: 14px;
+}
+
+.setTabOn {
+  background: var(--s3);
+  border-color: var(--line2);
+  color: var(--t1);
+  font-weight: 500;
+  box-shadow: inset 0 -2px 0 var(--acc);
+}
+
+.setWrap {
+  padding: 22px 28px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1040px;
+}
+
+.setStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.setCard {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.setCardHead h2 {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.setCardHead p {
+  color: var(--t2);
+  font-size: 13px;
+  margin-top: 3px;
+}
+
+.setGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px 16px;
+}
+
+.setGrid > *,
+.setPair > * {
+  min-width: 0;
+}
+
+.setGrid .input,
+.setPair .input,
+.setGrid .setArea,
+.setPair .setArea {
+  width: 100%;
+  min-width: 0;
+}
+
+.setPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.setArea {
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  padding: 11px 14px;
+  color: var(--t1);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+  min-height: 48px;
+}
+
+.setArea:focus {
+  border-color: var(--acc);
+  outline: none;
+}
+
+.setHint {
+  font-size: 12px;
+  color: var(--t3);
+  line-height: 1.4;
+}
+
+.setReq {
+  color: var(--acc);
+}
+
+.setNote {
+  background: var(--s2);
+  border: 1px dashed var(--line2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.setWarn {
+  background: rgba(245, 180, 0, 0.08);
+  border: 1px solid rgba(245, 180, 0, 0.35);
+  color: var(--t1);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.setBookings {
+  margin: 8px 0 0 18px;
+  color: var(--t2);
+  font-size: 13px;
+}
+
+.setLate {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.setRules {
+  margin: 22px 0 0 18px;
+  color: var(--t2);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setActions {
+  display: flex;
+}
+
+.setActions .button {
+  min-width: 220px;
+}
+
+.setTableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.setTable {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 760px;
+}
+
+.setTable th,
+.setTable td {
+  padding: 6px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+}
+
+.setTable thead th {
+  color: var(--t2);
+  font-size: 12px;
+  padding: 10px 6px;
+  background: var(--s2);
+}
+
+.setTable tbody th {
+  text-align: left;
+  padding-left: 12px;
+  white-space: nowrap;
+  font-size: 14px;
+  position: sticky;
+  left: 0;
+  background: var(--s1);
+}
+
+.setTable tbody tr:last-child th,
+.setTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.setCell {
+  width: 64px;
+  height: 40px;
+  text-align: center;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  color: var(--t1);
+  font-size: 15px;
+}
+
+.setCell:focus {
+  border-color: var(--acc);
+  outline: none;
+}
+
+.setExtras {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setExtra {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) 1fr 1fr 0.7fr auto;
+  gap: 12px;
+  align-items: end;
+  padding: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.setExtra > * {
+  min-width: 0;
+}
+
+.setExtra .input {
+  width: 100%;
+  min-width: 0;
+  background: var(--s1);
+  height: 44px;
+}
+
+.setCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  font-size: 14px;
+  color: var(--t2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.setCheck input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--s1);
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+}
+
+.setCheck input::before {
+  content: '';
+  width: 10px;
+  height: 6px;
+  border-left: 2px solid var(--acc-ink);
+  border-bottom: 2px solid var(--acc-ink);
+  transform: rotate(-45deg) translate(1px, -1px) scale(0);
+}
+
+.setCheck input:checked {
+  background: var(--acc);
+  border-color: var(--acc);
+}
+
+.setCheck input:checked::before {
+  transform: rotate(-45deg) translate(1px, -1px) scale(1);
+}
+
+.setCheck input:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .setWrap {
+    padding: 14px 16px 28px;
+  }
+
+  .setTabs {
+    margin-top: 12px;
+  }
+
+  .setTab,
+  .setTabOn {
+    flex: 1;
+  }
+
+  .setCard {
+    padding: 16px 14px;
+    border-radius: 14px;
+  }
+
+  .setGrid,
+  .setLate {
+    grid-template-columns: 1fr;
+  }
+
+  .setRules {
+    margin-top: 0;
+  }
+
+  .setActions .button {
+    width: 100%;
+  }
+
+  .setExtra {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .setExtraName {
+    grid-column: 1 / -1;
+  }
+}

@@ -21,10 +21,17 @@ async function secret(): Promise<string> {
   if (cachedSecret) return cachedSecret;
   try {
     cachedSecret = (await fs.readFile(SECRET_FILE, 'utf8')).trim();
+    return cachedSecret;
   } catch {
-    cachedSecret = randomBytes(32).toString('hex');
+    // нет файла
+  }
+  cachedSecret = randomBytes(32).toString('hex');
+  try {
     await fs.mkdir(path.dirname(SECRET_FILE), { recursive: true });
     await fs.writeFile(SECRET_FILE, cachedSecret, { mode: 0o600 });
+  } catch {
+    // На Vercel без ADMIN_SESSION_SECRET диск только для чтения.
+    // Секрет остаётся в памяти процесса; после холодного старта cookie станут недействительны.
   }
   return cachedSecret;
 }

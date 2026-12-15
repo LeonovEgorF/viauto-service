@@ -770,7 +770,7 @@ svg.i {
 }
 .promos {
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr;
+  grid-template-columns: 1.5fr 1fr;
   gap: 16px;
 }
 .pc {
@@ -1304,7 +1304,7 @@ tr.on td:first-child {
     grid-template-columns: 1fr 1fr;
   }
   .pc.feat {
-    grid-column: 1/-1;
+    grid-column: auto;
     min-height: 0;
   }
   .svc {

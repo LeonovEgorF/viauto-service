@@ -97,7 +97,7 @@ export const ADDONS: Addon[] = [
   {
     id: 'storage',
     title: 'Хранение шин',
-    note: 'сезон, ячейка и фото',
+    note: 'сезон',
     price: 80,
     isFrom: true,
     minutes: 5,
@@ -121,13 +121,6 @@ export const PROMO_CODES: PromoCode[] = [
     appliesTo: 'all',
     requiresAddon: ['storage'],
     hint: 'Код работает вместе с хранением шин',
-  },
-  {
-    code: 'ПОСТОЯННЫЙ7',
-    percent: 7,
-    title: 'Сезонная скидка постоянным',
-    appliesTo: 'all',
-    hint: 'Со второго визита',
   },
   {
     code: 'СЕТ10',

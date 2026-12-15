@@ -79,17 +79,26 @@ async function readJson<T>(file: string, fallback: () => T): Promise<T> {
     return JSON.parse(await fs.readFile(file, 'utf8')) as T;
   } catch {
     const value = fallback();
-    await fs.mkdir(LOCAL_DIR, { recursive: true });
-    await fs.writeFile(file, JSON.stringify(value, null, 2));
+    try {
+      await fs.mkdir(LOCAL_DIR, { recursive: true });
+      await fs.writeFile(file, JSON.stringify(value, null, 2));
+    } catch {
+      // На Vercel без ключей базы диск только для чтения: держим данные в памяти процесса.
+    }
     return value;
   }
 }
 
 async function writeJson(file: string, value: unknown) {
-  await fs.mkdir(LOCAL_DIR, { recursive: true });
-  const tmp = file + '.tmp';
-  await fs.writeFile(tmp, JSON.stringify(value, null, 2));
-  await fs.rename(tmp, file);
+  try {
+    await fs.mkdir(LOCAL_DIR, { recursive: true });
+    const tmp = file + '.tmp';
+    await fs.writeFile(tmp, JSON.stringify(value, null, 2));
+    await fs.rename(tmp, file);
+  } catch {
+    // Локальный режим на read-only ФС: запись невозможна.
+    throw new Error('Локальное хранилище недоступно для записи. Задайте SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY.');
+  }
 }
 
 function seedEmployees(): Employee[] {
@@ -177,24 +186,73 @@ export async function updateEmployee(
 
 /**
  * Ссылки восстановления пароля.
- * В Supabase для них пока нет полей (нужны токен и срок действия), поэтому и в режиме
- * Supabase токены хранятся в локальном файле. Это временно, до добавления полей в базу.
+ * В режиме Supabase: поля password_reset_token_hash и password_reset_expires_at в employees.
+ * В локальном режиме: файл .admin-local/reset-tokens.json.
  */
 export async function saveResetToken(t: ResetToken): Promise<void> {
+  if (storeMode() === 'supabase') {
+    await sb('employees?id=' + eq(String(t.employee_id)), {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        password_reset_token_hash: t.token_hash,
+        password_reset_expires_at: new Date(t.expires_at).toISOString(),
+      }),
+    });
+    return;
+  }
   const list = (await localTokens()).filter((x) => x.expires_at > Date.now() && !x.used);
   list.push(t);
   await writeJson(TOKENS_FILE, list);
 }
 
 export async function findResetToken(tokenHash: string): Promise<ResetToken | null> {
+  if (storeMode() === 'supabase') {
+    const res = await sb(
+      'employees?select=id,password_reset_token_hash,password_reset_expires_at&password_reset_token_hash=' +
+        eq(tokenHash),
+    );
+    const rows = (await res.json()) as Array<{
+      id: number;
+      password_reset_token_hash: string | null;
+      password_reset_expires_at: string | null;
+    }>;
+    const row = rows[0];
+    if (!row?.password_reset_token_hash || !row.password_reset_expires_at) return null;
+    const expires = Date.parse(row.password_reset_expires_at);
+    if (!Number.isFinite(expires) || expires < Date.now()) return null;
+    return {
+      token_hash: row.password_reset_token_hash,
+      employee_id: row.id,
+      expires_at: expires,
+      used: false,
+    };
+  }
   const list = await localTokens();
   return list.find((x) => x.token_hash === tokenHash) ?? null;
 }
 
 export async function markResetTokenUsed(tokenHash: string): Promise<void> {
+  if (storeMode() === 'supabase') {
+    const found = await findResetToken(tokenHash);
+    if (!found) return;
+    await sb('employees?id=' + eq(String(found.employee_id)), {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        password_reset_token_hash: null,
+        password_reset_expires_at: null,
+      }),
+    });
+    return;
+  }
   const list = await localTokens();
   await writeJson(
     TOKENS_FILE,
-    list.map((x) => (x.token_hash === tokenHash || x.employee_id === list.find((y) => y.token_hash === tokenHash)?.employee_id ? { ...x, used: true } : x)),
+    list.map((x) =>
+      x.token_hash === tokenHash || x.employee_id === list.find((y) => y.token_hash === tokenHash)?.employee_id
+        ? { ...x, used: true }
+        : x,
+    ),
   );
 }

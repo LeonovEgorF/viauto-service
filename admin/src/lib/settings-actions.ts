@@ -1,0 +1,347 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { currentAdmin } from './session';
+import { ADMIN_ROLES } from './store';
+import {
+  CAR_TYPES,
+  RADII,
+  addPrices,
+  applyPendingSlotIfDue,
+  getCurrentPrices,
+  getExtras,
+  getPendingSlot,
+  getSettings,
+  insertExtra,
+  openBookingsBetween,
+  saveSettings,
+  updateExtra,
+  type BookingRef,
+} from './settings-store';
+
+/**
+ * Действия раздела «Настройки». Менять настройки могут владелец, администратор и суперадмин:
+ * права администратора пока такие же, как у владельца (план 1.3), мастер в админку не входит.
+ */
+
+export interface SettingsState {
+  error?: string;
+  message?: string;
+  warnings?: string[];
+  bookings?: Array<{ when: string; who: string }>;
+  /** Введённые значения: возвращаются при ошибке, чтобы форма не очищалась. */
+  values?: Record<string, string>;
+  /** Номер ответа: по нему форма пересоздаётся с возвращёнными значениями. */
+  n?: number;
+}
+
+const TZ = 'Europe/Minsk';
+
+async function requireAdmin() {
+  const me = await currentAdmin();
+  if (!me || !ADMIN_ROLES.includes(me.role)) redirect('/vhod');
+  return me;
+}
+
+const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
+
+let counter = 0;
+
+/** Все поля формы как строки. Неотмеченной галочки в FormData нет. */
+function formValues(fd: FormData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) if (typeof v === 'string' && !k.startsWith('$ACTION')) out[k] = v;
+  return out;
+}
+
+/** При ошибке вернуть введённое. При успехе форма показывает сохранённые данные из базы. */
+function done(fd: FormData, state: SettingsState): SettingsState {
+  counter += 1;
+  return state.error ? { ...state, values: formValues(fd), n: counter } : { ...state, n: counter };
+}
+
+function parseMoney(raw: string): number | null {
+  const s = raw.replace(/\s/g, '').replace(',', '.');
+  if (!s) return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
+  return Number(s);
+}
+
+function parseIntStrict(raw: string): number | null {
+  if (!raw) return null;
+  if (!/^\d+$/.test(raw)) return NaN;
+  return Number(raw);
+}
+
+function parseCoord(raw: string): number | null {
+  const s = raw.replace(',', '.');
+  if (!s) return null;
+  if (!/^-?\d+(\.\d+)?$/.test(s)) return NaN;
+  return Number(s);
+}
+
+/* ---------- время по Минску ---------- */
+
+function minskParts(d: Date) {
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    weekday: 'short',
+  });
+  const p: Record<string, string> = {};
+  for (const x of f.formatToParts(d)) p[x.type] = x.value;
+  return p;
+}
+
+/** Смещение Минска от UTC в минутах на момент d. */
+function minskOffset(d: Date) {
+  const p = minskParts(d);
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  return Math.round((asUtc - Math.floor(d.getTime() / 60000) * 60000) / 60000);
+}
+
+/** Момент по минскому календарю. */
+function minskDate(y: number, m: number, day: number, h = 0, min = 0) {
+  const guess = new Date(Date.UTC(y, m - 1, day, h, min));
+  return new Date(guess.getTime() - minskOffset(guess) * 60000);
+}
+
+const WEEKDAYS: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+
+/** Начало следующей недели (понедельник 00:00 по Минску). */
+function nextMonday(now: Date) {
+  const p = minskParts(now);
+  const wd = WEEKDAYS[p.weekday] ?? 1;
+  const base = new Date(Date.UTC(+p.year, +p.month - 1, +p.day + (8 - wd)));
+  return minskDate(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate());
+}
+
+function fmtWhen(iso: string) {
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone: TZ,
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
+function fmtDate(d: Date) {
+  return new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, day: 'numeric', month: 'long' }).format(d);
+}
+
+function bookingList(rows: BookingRef[]) {
+  return rows.map((b) => ({
+    when: fmtWhen(b.slot_at),
+    who: [b.client_name, b.car_brand].filter(Boolean).join(', ') || 'запись №' + b.id,
+  }));
+}
+
+/* ---------- настройки сервиса и поздняя отмена ---------- */
+
+export async function saveServiceSettingsAction(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
+  await requireAdmin();
+  await applyPendingSlotIfDue();
+  const prev = await getSettings();
+  const pending = await getPendingSlot();
+
+  const service_name = str(fd, 'service_name');
+  const h1 = str(fd, 'h1');
+  const contacts = str(fd, 'contacts');
+  const address = str(fd, 'address');
+  const route = str(fd, 'route');
+  const legal_info = str(fd, 'legal_info');
+  const work_hours = str(fd, 'work_hours');
+  const lat = parseCoord(str(fd, 'latitude'));
+  const lng = parseCoord(str(fd, 'longitude'));
+  const posts = parseIntStrict(str(fd, 'posts_count'));
+  const slot = parseIntStrict(str(fd, 'slot_minutes'));
+  const late = parseIntStrict(str(fd, 'late_cancel_minutes'));
+
+  const missing: string[] = [];
+  if (!service_name) missing.push('название');
+  if (!contacts) missing.push('контакты');
+  if (!address) missing.push('адрес');
+  if (!work_hours) missing.push('часы работы');
+  if (lat === null) missing.push('широта');
+  if (lng === null) missing.push('долгота');
+  if (posts === null) missing.push('число постов');
+  if (late === null) missing.push('поздняя отмена');
+  if (missing.length) return done(fd, { error: 'Заполните обязательные поля: ' + missing.join(', ') + '.' });
+
+  if (Number.isNaN(lat) || lat! < -90 || lat! > 90) return done(fd, { error: 'Широта должна быть числом от -90 до 90.' });
+  if (Number.isNaN(lng) || lng! < -180 || lng! > 180) return done(fd, { error: 'Долгота должна быть числом от -180 до 180.' });
+  if (Number.isNaN(posts) || posts! < 1 || posts! > 20) return done(fd, { error: 'Число постов должно быть целым от 1 до 20.' });
+  const slotMinutes = slot === null ? (prev?.slot_minutes ?? 30) : slot;
+  if (Number.isNaN(slotMinutes) || slotMinutes < 5 || slotMinutes > 240)
+    return done(fd, { error: 'Длительность слота должна быть целым числом минут от 5 до 240.' });
+  if (Number.isNaN(late) || late! < 0 || late! > 1440)
+    return done(fd, { error: 'Поздняя отмена задаётся целым числом минут от 0 до 1440.' });
+
+  const now = new Date();
+  const warnings: string[] = [];
+  let bookings: SettingsState['bookings'];
+
+  // Длительность слота (план 4.1): если на текущей неделе есть записи, новая длительность со следующей недели.
+  let slotToStore = slotMinutes;
+  let newPending: { minutes: number; from: string } | null = pending;
+  const currentSlot = prev?.slot_minutes ?? 30;
+  const shownSlot = pending ? pending.minutes : currentSlot;
+  if (slotMinutes !== shownSlot) {
+    const monday = nextMonday(now);
+    const week = prev ? await openBookingsBetween(now, monday) : [];
+    if (week.length > 0) {
+      slotToStore = currentSlot;
+      newPending = { minutes: slotMinutes, from: monday.toISOString() };
+      warnings.push(
+        'На текущую неделю записи ещё есть (' +
+          week.length +
+          '). Рекомендуем доработать эту неделю в текущем режиме: слот ' +
+          currentSlot +
+          ' мин. Новая длительность ' +
+          slotMinutes +
+          ' мин начнёт действовать с ' +
+          fmtDate(monday) +
+          ', со следующей недели. Уже созданные записи не меняются.',
+      );
+      bookings = bookingList(week);
+    } else {
+      newPending = null;
+    }
+  } else if (pending && slotMinutes === pending.minutes) {
+    // оставили отложенное значение без изменений
+  } else if (pending) {
+    // вернули текущую длительность: отложенное изменение отменяется
+    newPending = null;
+  }
+
+  await saveSettings({
+    service_name,
+    h1,
+    contacts,
+    address,
+    route,
+    legal_info,
+    work_hours,
+    latitude: lat,
+    longitude: lng,
+    posts_count: posts,
+    late_cancel_minutes: late,
+    slot_minutes: slotToStore,
+    pending_slot: newPending,
+  });
+
+  if (prev && prev.work_hours !== work_hours) {
+    const future = await openBookingsBetween(now, null);
+    if (future.length > 0) {
+      warnings.push(
+        'Часы работы изменены. Уже созданные записи сами не отменяются. Ниже будущие открытые записи: проверьте, какие из них попали вне новых часов, и решите, что с ними делать.',
+      );
+      bookings = bookingList(future);
+    }
+  }
+  if (prev && prev.posts_count !== posts) {
+    warnings.push('Число постов изменено. Уже созданные записи не меняются, новая настройка действует для новых записей.');
+  }
+  if (prev && (prev.latitude !== lat || prev.longitude !== lng)) {
+    warnings.push('Координаты изменены. Радиус 1 км для отметки мастера теперь считается от новых координат.');
+  }
+
+  revalidatePath('/nastroyki');
+  return done(fd, { message: 'Настройки сохранены.', warnings, bookings });
+}
+
+/* ---------- цены ---------- */
+
+export async function savePricesAction(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
+  await requireAdmin();
+  const current = await getCurrentPrices();
+  const types: string[] = [...CAR_TYPES];
+  for (const c of current) if (!types.includes(c.car_type)) types.push(c.car_type);
+  const radii: string[] = [...RADII];
+  for (const c of current) if (!radii.includes(c.radius)) radii.push(c.radius);
+
+  const changed: Array<{ car_type: string; radius: string; amount: number }> = [];
+  for (const t of types) {
+    for (const r of radii) {
+      const raw = str(fd, 'price__' + t + '__' + r);
+      const v = parseMoney(raw);
+      if (Number.isNaN(v)) return done(fd, { error: 'Цена «' + t + ', R' + r + '» должна быть числом, например 80 или 80,50.' });
+      const old = current.find((c) => c.car_type === t && c.radius === r);
+      if (v === null) {
+        if (old) return done(fd, { error: 'Цена «' + t + ', R' + r + '» не может быть пустой.' });
+        continue;
+      }
+      if (!old || old.amount !== v) changed.push({ car_type: t, radius: r, amount: v });
+    }
+  }
+  if (changed.length === 0) return done(fd, { message: 'Цены не изменились.' });
+  await addPrices(changed);
+  revalidatePath('/nastroyki');
+  return done(fd, {
+    message:
+      'Сохранено цен: ' +
+      changed.length +
+      '. Новые цены действуют только для карточек, созданных после изменения. Уже созданные карточки сохраняют свои цены.',
+  });
+}
+
+/* ---------- допы ---------- */
+
+export async function saveExtrasAction(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
+  await requireAdmin();
+  const extras = await getExtras();
+  const updates: Array<{ id: number; name: string; price: number; price_from: boolean; duration_slots: number | null; sort_order: number }> = [];
+
+  for (const e of extras) {
+    const name = str(fd, 'name__' + e.id);
+    const price = parseMoney(str(fd, 'price__' + e.id));
+    const dur = parseIntStrict(str(fd, 'dur__' + e.id));
+    const order = parseIntStrict(str(fd, 'order__' + e.id));
+    const from = fd.get('from__' + e.id) === 'on';
+    if (!name) return done(fd, { error: 'У допа «' + e.name + '» не заполнено название.' });
+    if (price === null || Number.isNaN(price)) return done(fd, { error: 'Цена допа «' + name + '» должна быть числом.' });
+    if (Number.isNaN(dur) || (dur !== null && dur < 1)) return done(fd, { error: 'Слоты допа «' + name + '»: целое число от 1 или пусто.' });
+    if (order === null || Number.isNaN(order)) return done(fd, { error: 'Порядок допа «' + name + '» должен быть целым числом.' });
+    if (name !== e.name || price !== e.price || from !== e.price_from || dur !== e.duration_slots || order !== e.sort_order) {
+      updates.push({ id: e.id, name, price, price_from: from, duration_slots: dur, sort_order: order });
+    }
+  }
+
+  const newName = str(fd, 'new_name');
+  let created = false;
+  if (newName) {
+    const price = parseMoney(str(fd, 'new_price'));
+    const dur = parseIntStrict(str(fd, 'new_dur'));
+    if (price === null || Number.isNaN(price)) return done(fd, { error: 'Цена нового допа должна быть числом.' });
+    if (Number.isNaN(dur) || (dur !== null && dur < 1)) return done(fd, { error: 'Слоты нового допа: целое число от 1 или пусто.' });
+    const maxOrder = extras.reduce((m, e) => Math.max(m, e.sort_order), 0);
+    await insertExtra({
+      name: newName,
+      price,
+      price_from: fd.get('new_from') === 'on',
+      duration_slots: dur,
+      sort_order: maxOrder + 1,
+    });
+    created = true;
+  }
+
+  for (const u of updates) {
+    const { id, ...patch } = u;
+    await updateExtra(id, patch);
+  }
+  if (!created && updates.length === 0) return done(fd, { message: 'Допы не изменились.' });
+  revalidatePath('/nastroyki');
+  return done(fd, {
+    message:
+      (created ? 'Доп добавлен. ' : '') +
+      (updates.length ? 'Изменено допов: ' + updates.length + '. ' : '') +
+      'Новые цены допов действуют для карточек, созданных после изменения.',
+  });
+}

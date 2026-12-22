@@ -40,13 +40,21 @@ export interface PriceCell {
   valid_from: string;
 }
 
+export type PriceUnit = 'set' | 'wheel';
+
 export interface Extra {
   id: number;
   name: string;
   price: number;
   price_from: boolean;
+  price_unit: PriceUnit;
   duration_slots: number | null;
   sort_order: number;
+  is_active: boolean;
+}
+
+export function parsePriceUnit(v: unknown): PriceUnit {
+  return v === 'wheel' ? 'wheel' : 'set';
 }
 
 export interface BookingRef {
@@ -330,18 +338,31 @@ export async function addPrices(cells: Array<{ car_type: string; radius: string;
 
 export async function getExtras(): Promise<Extra[]> {
   if (storeMode() === 'supabase') {
-    const res = await sb('extras?select=id,name,price,price_from,duration_slots,sort_order&order=sort_order.asc,id.asc');
+    const res = await sb(
+      'extras?select=id,name,price,price_from,price_unit,duration_slots,sort_order,is_active&order=is_active.desc,sort_order.asc,id.asc',
+    );
     return ((await res.json()) as Array<Record<string, unknown>>).map((r) => ({
       id: Number(r.id),
       name: String(r.name),
       price: Number(r.price),
       price_from: Boolean(r.price_from),
+      price_unit: parsePriceUnit(r.price_unit),
       duration_slots: num(r.duration_slots),
       sort_order: Number(r.sort_order ?? 0),
+      is_active: r.is_active !== false,
     }));
   }
   const d = await readLocal();
-  return [...d.extras].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+  return [...d.extras]
+    .map((e) => ({
+      ...e,
+      is_active: e.is_active !== false,
+      price_unit: parsePriceUnit(e.price_unit),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.is_active) - Number(a.is_active) || a.sort_order - b.sort_order || a.id - b.id,
+    );
 }
 
 export async function updateExtra(id: number, patch: Omit<Extra, 'id'>): Promise<void> {
@@ -358,6 +379,20 @@ export async function updateExtra(id: number, patch: Omit<Extra, 'id'>): Promise
   await writeLocal(d);
 }
 
+export async function setExtraActive(id: number, isActive: boolean): Promise<void> {
+  if (storeMode() === 'supabase') {
+    await sb('extras?id=eq.' + id, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ is_active: isActive }),
+    });
+    return;
+  }
+  const d = await readLocal();
+  d.extras = d.extras.map((e) => (e.id === id ? { ...e, is_active: isActive } : e));
+  await writeLocal(d);
+}
+
 export async function insertExtra(e: Omit<Extra, 'id'>): Promise<void> {
   if (storeMode() === 'supabase') {
     await sb('extras', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(e) });
@@ -366,6 +401,41 @@ export async function insertExtra(e: Omit<Extra, 'id'>): Promise<void> {
   const d = await readLocal();
   d.extras.push({ ...e, id: d.nextExtraId++ });
   await writeLocal(d);
+}
+
+export async function deleteExtra(
+  id: number,
+): Promise<{ ok: true } | { ok: false; code?: string }> {
+  if (storeMode() === 'supabase') {
+    const url = process.env.SUPABASE_URL!.replace(/\/$/, '') + '/rest/v1/extras?id=eq.' + id;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+    const res = await fetch(url, {
+      method: 'DELETE',
+      cache: 'no-store',
+      headers: {
+        apikey: key,
+        Authorization: 'Bearer ' + key,
+        Prefer: 'return=minimal',
+      },
+    });
+    if (res.ok) return { ok: true };
+    const text = await res.text();
+    let code: string | undefined;
+    try {
+      const parsed = JSON.parse(text) as { code?: string };
+      code = parsed.code;
+    } catch {
+      // не JSON
+    }
+    if (code === '23503' || text.includes('23503') || /foreign key/i.test(text)) {
+      return { ok: false, code: '23503' };
+    }
+    return { ok: false, code };
+  }
+  const d = await readLocal();
+  d.extras = d.extras.filter((e) => e.id !== id);
+  await writeLocal(d);
+  return { ok: true };
 }
 
 /* ---------- записи для предупреждений из 4.1 ---------- */

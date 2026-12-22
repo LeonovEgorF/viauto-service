@@ -70,6 +70,32 @@ const paths: Record<string, ReactNode> = {
       <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6" />
     </>
   ),
+  site: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M4 12h16" />
+      <path d="M12 4a12 12 0 0 1 0 16M12 4a12 12 0 0 0 0 16" />
+    </>
+  ),
+  price: (
+    <>
+      <path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h7l7.5 7.5-8 8z" />
+      <circle cx="8.5" cy="8.5" r="1.3" />
+    </>
+  ),
+  extras: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v8M8 12h8" />
+    </>
+  ),
+  external: (
+    <>
+      <path d="M14 5h5v5" />
+      <path d="M19 5 11 13" />
+      <path d="M17 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V9A1.5 1.5 0 0 1 6.5 7.5H11" />
+    </>
+  ),
   eshche: (
     <>
       <path d="M5 7h14M5 12h14M5 17h14" />

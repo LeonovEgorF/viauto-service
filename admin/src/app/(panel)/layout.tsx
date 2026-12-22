@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { AdminNav } from '@/components/AdminNav';
 import { AdminMobileNav } from '@/components/AdminMobileNav';
+import { ToastProvider } from '@/components/ToastProvider';
 import { logoutAction } from '@/lib/actions';
 import { currentAdmin } from '@/lib/session';
 import { storeMode } from '@/lib/store';
@@ -32,7 +33,9 @@ export default async function AdminPanelLayout({ children }: { children: React.R
       <div className={styles.main}>
         <div className={styles.scroll}>
           {storeMode() === 'local' && <p className={styles.modeChip} title="Данные сотрудников тестовые, база не подключена">Тестовый режим</p>}
-          <main className={styles.content}>{children}</main>
+          <main className={styles.content}>
+            <ToastProvider>{children}</ToastProvider>
+          </main>
         </div>
         <AdminMobileNav />
       </div>

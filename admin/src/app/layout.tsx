@@ -18,20 +18,31 @@ const onest = Onest({
 
 export const metadata: Metadata = {
   title: 'Админка | ВиАвто-Сервис',
+  description: 'Админ-панель шиномонтажа ВиАвто-Сервис',
   robots: { index: false, follow: false },
+  appleWebApp: {
+    capable: true,
+    title: 'ВиАвто',
+    statusBarStyle: 'black',
+  },
+  icons: {
+    icon: '/icons/icon-192.png',
+    apple: '/icons/apple-touch-icon.png',
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0E1012',
+  themeColor: '#0f1216',
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export const dynamic = 'force-dynamic';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" className={`${oswald.variable} ${onest.variable}`}>
+    <html lang="ru" className={[oswald.variable, onest.variable].join(' ')}>
       <body>{children}</body>
     </html>
   );

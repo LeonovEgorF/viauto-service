@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test": "node --import ./scripts/register-ts.mjs --test src/lib/__tests__/*.test.ts"
   },
   "dependencies": {
     "next": "^15.5.29",

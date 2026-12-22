@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: 'ВиАвто',
-    statusBarStyle: 'black',
+    statusBarStyle: 'black-translucent',
   },
   icons: {
     icon: '/icons/icon-192.png',

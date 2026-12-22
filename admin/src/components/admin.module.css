@@ -4984,18 +4984,26 @@
 /* === PWA safe-area === */
 @media (max-width: 900px) {
   .shell {
-    /* statusBarStyle: black — контент ниже статус-бара; на всякий случай учитываем inset */
+    /* фиксируем каркас на весь физический экран, чтобы в iOS PWA не было чёрной полосы под таб-баром */
+    position: fixed;
+    inset: 0;
+    height: auto;
     padding-top: env(safe-area-inset-top);
   }
 
   .scroll {
-    /* чуть больше воздуха снизу над таб-баром */
     padding-bottom: 4px;
   }
 
   .bnav {
-    height: calc(64px + env(safe-area-inset-bottom));
-    padding: 0 8px env(safe-area-inset-bottom);
+    height: auto;
+    padding: 6px 8px max(10px, env(safe-area-inset-bottom));
+  }
+
+  .bnavItem,
+  .bnavItemOn {
+    min-height: 46px;
+    padding: 2px 0;
   }
 
   .pmStickyBar {

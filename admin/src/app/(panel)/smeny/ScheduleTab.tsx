@@ -535,7 +535,6 @@ export function ScheduleTab({
     if (entry !== null) return true;
     if (isoDate === todayDate) {
       if (activeShift && activeShift.work_date === isoDate) return true;
-      if (history.some((s) => s.work_date === isoDate)) return true;
     }
     return false;
   }
@@ -607,12 +606,14 @@ export function ScheduleTab({
     if (initialSelectedDay < todayDate) {
       const hasPlan = Boolean(entriesMap[initialSelectedDay]);
       const hasFact = factByDate.has(initialSelectedDay);
+      onMonthDayUrlChange(initialMonth, null);
       if (!hasPlan && !hasFact) return;
       setOpenDay(initialSelectedDay);
       return;
     }
     hydrateDayEditor(initialSelectedDay);
     setOpenDay(initialSelectedDay);
+    onMonthDayUrlChange(initialMonth, null);
   }, []);
 
   const monthLoadReqRef = useRef(0);
@@ -2087,6 +2088,25 @@ export function ScheduleTab({
             )}
           </div>
         )}
+        {isoDate === todayDate && dayHistory.length > 0 && (
+          <div className={styles.dayDrawerTodayFact}>
+            <span>
+              Сегодня проведено: {dayHistory.length} см. · {formatHours(dayHistoryHours)}
+            </span>
+            {onOpenHistoryShift && (
+              <button
+                type="button"
+                className={styles.dayDrawerTextLink}
+                onClick={() => {
+                  closeEditor();
+                  onOpenHistoryShift(dayHistory[0]?.id ?? null);
+                }}
+              >
+                В историю →
+              </button>
+            )}
+          </div>
+        )}
         {stoOffHint && dayMode === 'none' && (
           <div className={styles.stoOffHint}>
             По настройкам СТО это выходной, но можно назначить смену
@@ -2210,26 +2230,6 @@ export function ScheduleTab({
               </div>
             )}
           </section>
-        )}
-
-        {isoDate === todayDate && dayHistory.length > 0 && (
-          <div className={styles.dayDrawerTodayFact}>
-            <span>
-              Сегодня проведено: {dayHistory.length} см. · {formatHours(dayHistoryHours)}
-            </span>
-            {onOpenHistoryShift && (
-              <button
-                type="button"
-                className={styles.dayDrawerTextLink}
-                onClick={() => {
-                  closeEditor();
-                  onOpenHistoryShift(dayHistory[0]?.id ?? null);
-                }}
-              >
-                В историю →
-              </button>
-            )}
-          </div>
         )}
 
       </div>
@@ -2736,8 +2736,7 @@ export function ScheduleTab({
     const isToday = isoDate === todayDate;
     const hasLiveToday =
       isToday && Boolean(activeShift && activeShift.work_date === isoDate);
-    const hasOverview =
-      entry !== null || hasLiveToday || (isToday && shiftsForDay.length > 0);
+    const hasOverview = entry !== null || hasLiveToday;
     const showOverview = !isPast && drawerPanel === 'overview' && hasOverview;
     const showManual = !isPast && drawerPanel === 'manual';
     const showNote = !isPast && drawerPanel === 'note' && hasOverview;

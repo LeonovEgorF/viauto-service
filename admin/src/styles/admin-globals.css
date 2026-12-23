@@ -45,3 +45,31 @@ button {
     font-size: 14px;
   }
 }
+
+/* Единый тонкий тёмный скроллбар по всей админке (в палитре admin-tokens.css) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(236, 237, 238, 0.16) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(236, 237, 238, 0.16);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 180, 0, 0.45);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}

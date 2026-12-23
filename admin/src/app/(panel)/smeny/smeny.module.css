@@ -7046,3 +7046,3604 @@
   color: rgba(148, 163, 184, 0.72);
   padding: 2px 2px 0;
 }
+
+/* ==========================================================================
+   ActiveShiftBoard (обновлённый пульт текущей смены — строго в admin-tokens.css)
+   ========================================================================== */
+
+.asbWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------- Hero-плашка текущей смены ---------- */
+
+.asbHero {
+  background:
+    radial-gradient(ellipse 68% 58% at 50% -24%, rgba(245, 180, 0, 0.055), transparent 72%),
+    var(--s1);
+  border: 1px solid var(--line2);
+  border-radius: 16px;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.asbHeroTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 20px;
+  flex-wrap: wrap;
+}
+
+.asbHeroLead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 360px;
+}
+
+.asbHeroEyebrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.asbStatusPillLive,
+.asbStatusPillPause {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.asbStatusPillLive {
+  background: rgba(93, 187, 122, 0.12);
+  border: 1px solid rgba(93, 187, 122, 0.3);
+  color: var(--ok);
+}
+
+.asbStatusPillPause {
+  background: rgba(245, 180, 0, 0.12);
+  border: 1px solid rgba(245, 180, 0, 0.34);
+  color: var(--acc);
+}
+
+.asbStatusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.asbBrigadeTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.asbOpenedAt {
+  font-size: 13px;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.asbHeroTitleRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+
+.asbTimer {
+  font-family: var(--disp);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: 0.01em;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+}
+
+.asbBrigadierLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--t2);
+  min-width: 0;
+}
+
+.asbBrigadierStar {
+  color: var(--acc);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.asbBrigadierLabel {
+  color: var(--t3);
+}
+
+.asbBrigadierName {
+  color: var(--t1);
+  font-weight: 600;
+}
+
+.asbHeroActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.asbPrimaryBtn,
+.asbSecondaryBtn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-family: var(--ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.asbPrimaryBtn {
+  background: var(--acc);
+  border: 1px solid var(--acc);
+  color: var(--acc-ink);
+}
+
+.asbPrimaryBtn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.asbPrimaryBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.asbSecondaryBtn {
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+}
+
+.asbSecondaryBtn:hover:not(:disabled) {
+  background: var(--s3);
+  border-color: rgba(236, 237, 238, 0.22);
+}
+
+.asbSecondaryBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- 4-колоночная KPI-полоса внутри Hero ---------- */
+
+.asbKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.asbKpiCell {
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.asbKpiLabel {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--t3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.asbKpiVal,
+.asbKpiValMuted {
+  font-family: var(--disp);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.asbKpiVal {
+  color: var(--t1);
+}
+
+.asbKpiValMuted {
+  color: var(--t3);
+}
+
+.asbKpiSub {
+  font-size: 12px;
+  color: var(--t2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Основная 2-колоночная сетка ---------- */
+
+.asbGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.95fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.asbSideCol {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.asbPanel {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.asbPanelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.asbPanelTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--t1);
+  line-height: 1.25;
+}
+
+.asbPanelSub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--t3);
+  line-height: 1.35;
+}
+
+.asbCountPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  color: var(--t2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ---------- Сетка карточек мастеров ---------- */
+
+.asbMemberGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.asbMemberCard {
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  transition: border-color 0.15s ease;
+}
+
+.asbMemberCardPaused {
+  border-color: rgba(245, 180, 0, 0.36);
+}
+
+.asbMemberCardFinished {
+  opacity: 0.72;
+}
+
+.asbMemberTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.asbMemberIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.asbMemberText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.asbMemberName {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--t1);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asbMemberMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.asbBrigBadge {
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.asbMemberSince {
+  font-variant-numeric: tabular-nums;
+}
+
+.asbStateWork,
+.asbStatePause,
+.asbStateDone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.asbStateWork {
+  background: rgba(93, 187, 122, 0.1);
+  border: 1px solid rgba(93, 187, 122, 0.24);
+  color: var(--ok);
+}
+
+.asbStatePause {
+  background: rgba(245, 180, 0, 0.12);
+  border: 1px solid rgba(245, 180, 0, 0.34);
+  color: var(--acc);
+}
+
+.asbStateDone {
+  background: var(--s3);
+  border: 1px solid var(--line);
+  color: var(--t3);
+}
+
+.asbStateDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.asbTimeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.asbTimeBox {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.asbTimeLabel {
+  font-size: 11px;
+  color: var(--t3);
+}
+
+.asbTimeVal,
+.asbTimeValAcc,
+.asbTimeValMuted {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.asbTimeVal {
+  color: var(--t1);
+}
+
+.asbTimeValAcc {
+  color: var(--acc);
+}
+
+.asbTimeValMuted {
+  color: var(--t2);
+}
+
+.asbMemberActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.asbPauseBtn,
+.asbResumeBtn {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.asbPauseBtn {
+  background: var(--s3);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+}
+
+.asbPauseBtn:hover:not(:disabled) {
+  background: #2b3138;
+  border-color: rgba(236, 237, 238, 0.22);
+}
+
+.asbResumeBtn {
+  background: rgba(245, 180, 0, 0.14);
+  border: 1px solid rgba(245, 180, 0, 0.42);
+  color: var(--acc);
+}
+
+.asbResumeBtn:hover:not(:disabled) {
+  background: rgba(245, 180, 0, 0.22);
+  border-color: rgba(245, 180, 0, 0.6);
+}
+
+.asbPauseBtn:disabled,
+.asbResumeBtn:disabled {
+  cursor: wait;
+  opacity: 0.85;
+}
+
+.asbSpinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.8px solid currentColor;
+  border-right-color: transparent;
+  animation: asbSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes asbSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.asbMoreWrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.asbMoreBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  color: var(--t2);
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.asbMoreBtn:hover:not(:disabled) {
+  background: var(--s3);
+  border-color: var(--line2);
+  color: var(--t1);
+}
+
+.asbDropdown {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-width: 196px;
+  background: var(--s1);
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.asbDropdownItem {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.asbDropdownItem:hover:not(:disabled) {
+  background: var(--s2);
+}
+
+.asbDropdownItem:disabled {
+  color: var(--t3);
+  cursor: not-allowed;
+}
+
+.asbFinishedFoot {
+  font-size: 12px;
+  color: var(--t3);
+  padding-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Пунктирный слот добавления мастера в сетке */
+
+.asbAddSlot {
+  min-height: 158px;
+  border-radius: 14px;
+  border: 1px dashed var(--line2);
+  background: transparent;
+  color: var(--t2);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.asbAddSlot:hover {
+  border-color: rgba(245, 180, 0, 0.48);
+  background: rgba(245, 180, 0, 0.04);
+  color: var(--t1);
+}
+
+.asbAddSlotPlus {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--acc);
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.asbAddSlotTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--t1);
+}
+
+.asbAddSlotSub {
+  font-size: 12px;
+  color: var(--t3);
+}
+
+/* ---------- Правая колонка: Лента смены ---------- */
+
+.asbEmptyTimeline {
+  margin: 0;
+  font-size: 13px;
+  color: var(--t3);
+}
+
+.asbTimeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.asbTimelineItem {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.asbTimelineItem:first-child {
+  padding-top: 2px;
+}
+
+.asbTimelineItem:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.asbTimelineDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+  background: var(--t3);
+}
+
+.asbTimelineDot[data-tone='ok'] {
+  background: var(--ok);
+}
+
+.asbTimelineDot[data-tone='acc'] {
+  background: var(--acc);
+}
+
+.asbTimelineBody {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.asbTimelineTitle {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--t1);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.asbTimelineDetail {
+  font-size: 12px;
+  color: var(--t3);
+  line-height: 1.35;
+}
+
+.asbTimelineTime {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* ---------- Модалки (Добавить мастера / Закрыть смену) ---------- */
+
+.asbModalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.asbModalBackdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(8, 10, 12, 0.72);
+  cursor: pointer;
+}
+
+.asbModal {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 460px;
+  max-height: min(84vh, 620px);
+  background: var(--s1);
+  border: 1px solid var(--line2);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.56);
+}
+
+.asbModalHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.asbModalTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--t1);
+}
+
+.asbModalSub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--t2);
+  line-height: 1.4;
+}
+
+.asbModalClose {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--s2);
+  color: var(--t2);
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.asbModalClose:hover {
+  background: var(--s3);
+  color: var(--t1);
+}
+
+.asbFieldLabel {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--t2);
+  margin-bottom: -6px;
+}
+
+.asbSearchInput {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 14px;
+  outline: none;
+}
+
+.asbSearchInput:focus {
+  border-color: var(--acc);
+}
+
+.asbModalEmpty {
+  padding: 20px 14px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  text-align: center;
+  font-size: 13px;
+  color: var(--t3);
+}
+
+.asbCandList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  max-height: 340px;
+  padding-right: 2px;
+}
+
+.asbCandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+}
+
+.asbCandInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.asbCandText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.asbCandName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asbCandMeta {
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.asbCandAddBtn {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 180, 0, 0.36);
+  background: rgba(245, 180, 0, 0.12);
+  color: var(--acc);
+  font-family: var(--ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.asbCandAddBtn:hover:not(:disabled) {
+  background: rgba(245, 180, 0, 0.22);
+}
+
+.asbCandAddBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.asbModalFoot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+/* ---------- Адаптив: Планшет и Мобила ---------- */
+
+@media (max-width: 1120px) {
+  .asbKpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .asbGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .asbHero {
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .asbHeroTop {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .asbHeroLead {
+    flex: 0 0 auto;
+  }
+
+  .asbTimer {
+    font-size: 26px;
+  }
+
+  .asbHeroActions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .asbPrimaryBtn,
+  .asbSecondaryBtn {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .asbKpiGrid {
+    gap: 8px;
+    padding-top: 14px;
+  }
+
+  .asbKpiCell {
+    padding: 10px 12px;
+  }
+
+  .asbKpiVal,
+  .asbKpiValMuted {
+    font-size: 19px;
+  }
+
+  .asbPanel {
+    padding: 15px 14px;
+  }
+
+  .asbMemberGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .asbAddSlot {
+    min-height: 92px;
+  }
+
+  .asbPauseBtn,
+  .asbResumeBtn {
+    min-height: 42px;
+  }
+
+  .asbMoreBtn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .asbModalOverlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .asbModal {
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .asbModalFoot {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+/* ==========================================================================
+   OpenShiftPane (пульт «Открыть смену» + 2 спокойных второстепенных блока)
+   ========================================================================== */
+
+.ospHeroMain {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 72% 52% at 24% -18%, rgba(245, 180, 0, 0.085), transparent 68%),
+    var(--s1);
+  border: 1px solid var(--line2);
+  border-radius: 18px;
+  padding: 20px 24px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  box-shadow:
+    0 20px 46px -28px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(245, 180, 0, 0.16);
+}
+
+.ospHeroMain::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24px;
+  right: 24px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 180, 0, 0.55) 35%,
+    rgba(245, 180, 0, 0.25) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.ospStatusPillIdle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.ospStatusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--t2);
+  flex-shrink: 0;
+}
+
+.ospHeroTitleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ospHeroTitle {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  color: var(--t1);
+}
+
+.ospHeroDayMeta {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ospDaySummaryPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.ospDaySummaryText {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ospDaySummaryMuted {
+  font-size: 13px;
+  color: var(--t3);
+}
+
+/* ---------- Маркеры шагов (01 / 02) ---------- */
+
+.ospStepBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ospStepLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--t2);
+}
+
+.ospStepNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(245, 180, 0, 0.14);
+  border: 1px solid rgba(245, 180, 0, 0.32);
+  color: var(--acc);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- Стек мини-аватаров (26px с перекрытием) ---------- */
+
+.ospAvatarStack {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ospMiniAvatar,
+.ospMiniAvatarExtra {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--s2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ospMiniAvatar {
+  background: var(--s3);
+  color: var(--t1);
+}
+
+.ospMiniAvatarExtra {
+  background: var(--s1);
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ospMiniAvatar + .ospMiniAvatar,
+.ospMiniAvatar + .ospMiniAvatarExtra {
+  margin-left: -7px;
+}
+
+.ospMiniAvatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ---------- Шаг 01: Живые карточки выбора команд ---------- */
+
+.ospChoiceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.ospChoiceCard,
+.ospChoiceCardOn,
+.ospChoiceCardManual,
+.ospChoiceCardManualOn {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 9px;
+  min-height: 108px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  text-align: left;
+  font-family: var(--ui);
+  cursor: pointer;
+  min-width: 0;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ospChoiceCard {
+  background: var(--s2);
+  border: 1px solid var(--line);
+}
+
+.ospChoiceCard:hover {
+  transform: translateY(-2px);
+  background: var(--s3);
+  border-color: var(--line2);
+}
+
+.ospChoiceCardOn {
+  background: rgba(245, 180, 0, 0.07);
+  border: 1.5px solid rgba(245, 180, 0, 0.72);
+  box-shadow: 0 10px 26px -16px rgba(245, 180, 0, 0.45);
+}
+
+.ospChoiceCardOn:hover {
+  transform: translateY(-2px);
+}
+
+.ospChoiceCardManual {
+  background: rgba(27, 31, 36, 0.45);
+  border: 1px dashed var(--line2);
+}
+
+.ospChoiceCardManual:hover {
+  transform: translateY(-2px);
+  background: var(--s2);
+  border-color: rgba(245, 180, 0, 0.45);
+}
+
+.ospChoiceCardManualOn {
+  background: rgba(245, 180, 0, 0.07);
+  border: 1.5px solid rgba(245, 180, 0, 0.72);
+  box-shadow: 0 10px 26px -16px rgba(245, 180, 0, 0.45);
+}
+
+.ospChoiceCardManualOn:hover {
+  transform: translateY(-2px);
+}
+
+.ospChoiceTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ospChoiceMid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ospChoiceFoot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.ospRadio,
+.ospRadioOn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ospRadio {
+  border: 1.5px solid var(--line2);
+  background: var(--s1);
+  color: transparent;
+}
+
+.ospRadioOn {
+  border: 1.5px solid var(--acc);
+  background: var(--acc);
+  color: var(--acc-ink);
+}
+
+.ospManualIcon,
+.ospManualIconOn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ospManualIcon {
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t2);
+}
+
+.ospManualIconOn {
+  background: rgba(245, 180, 0, 0.16);
+  border: 1px solid rgba(245, 180, 0, 0.45);
+  color: var(--acc);
+}
+
+.ospChoicePlanTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.14);
+  border: 1px solid rgba(245, 180, 0, 0.34);
+  color: var(--acc);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.ospChoiceCount {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ospChoiceName {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--t1);
+  line-height: 1.25;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ospChoiceMeta {
+  font-size: 12.5px;
+  color: var(--t2);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ospChoiceWarnBadge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.12);
+  border: 1px solid rgba(245, 180, 0, 0.34);
+  color: var(--acc);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* ---------- Шаг 02: Состав выбранной команды ---------- */
+
+.ospRosterSection {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+
+.ospRosterHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+
+.ospRosterHeadLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ospRosterCountPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  color: var(--t2);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ospRosterHintWarn {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.12);
+  border: 1px solid rgba(245, 180, 0, 0.34);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--acc);
+}
+
+.ospRosterTools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ospEditToggleBtn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ospEditToggleBtn:hover {
+  background: var(--s3);
+  border-color: rgba(236, 237, 238, 0.24);
+}
+
+/* Предпросмотр готовой команды */
+.ospPreviewGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ospPreviewCard,
+.ospPreviewCardBrig {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px 9px 10px;
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.ospPreviewCard {
+  background: var(--s2);
+  border: 1px solid var(--line);
+}
+
+.ospPreviewCardBrig {
+  background: rgba(245, 180, 0, 0.08);
+  border: 1px solid rgba(245, 180, 0, 0.4);
+}
+
+.ospPreviewText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ospPreviewName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--t1);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.ospPreviewRole {
+  font-size: 11.5px;
+  color: var(--t3);
+  text-transform: capitalize;
+}
+
+.ospPreviewBrigBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.16);
+  border: 1px solid rgba(245, 180, 0, 0.36);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--acc);
+  white-space: nowrap;
+}
+
+/* Поиск и тактильная 3-колоночная сетка карточек мастеров */
+.ospSearchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 240px;
+  max-width: 100%;
+}
+
+.ospSearchInput {
+  width: 100%;
+  height: 36px;
+  padding: 0 30px 0 12px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 160ms ease;
+}
+
+.ospSearchInput::placeholder {
+  color: var(--t3);
+}
+
+.ospSearchInput:focus {
+  border-color: rgba(245, 180, 0, 0.55);
+}
+
+.ospSearchClear {
+  position: absolute;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--t3);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ospSearchClear:hover {
+  color: var(--t1);
+  background: var(--s3);
+}
+
+.ospMemberGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.ospEmpCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  min-width: 0;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ospEmpCard:hover {
+  transform: translateY(-1px);
+  border-color: var(--line2);
+}
+
+.ospEmpCardOn {
+  background: rgba(236, 237, 238, 0.045);
+  border-color: var(--line2);
+}
+
+.ospEmpCardBrig {
+  background: rgba(245, 180, 0, 0.075);
+  border-color: rgba(245, 180, 0, 0.52);
+  box-shadow: 0 8px 20px -16px rgba(245, 180, 0, 0.45);
+}
+
+.ospEmpPickBtn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ospEmpInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ospEmpName {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--t2);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ospEmpCardOn .ospEmpName,
+.ospEmpCardBrig .ospEmpName {
+  color: var(--t1);
+  font-weight: 600;
+}
+
+.ospEmpRole {
+  font-size: 11px;
+  color: var(--t3);
+  line-height: 1.2;
+  text-transform: capitalize;
+}
+
+.ospEmpRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.ospStarBtn,
+.ospStarBtnOn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-family: var(--ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.ospStarBtn {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  color: var(--t3);
+}
+
+.ospStarBtn:hover {
+  background: var(--s3);
+  border-color: rgba(245, 180, 0, 0.42);
+  color: var(--acc);
+}
+
+.ospStarBtnOn {
+  background: rgba(245, 180, 0, 0.16);
+  border: 1px solid rgba(245, 180, 0, 0.46);
+  color: var(--acc);
+  font-size: 11.5px;
+}
+
+.ospStarLabel {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ospCheck,
+.ospCheckOn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ospCheck {
+  background: var(--s1);
+  border: 1.5px solid var(--line2);
+  color: transparent;
+}
+
+.ospCheck:hover {
+  border-color: rgba(245, 180, 0, 0.45);
+}
+
+.ospCheckOn {
+  background: var(--acc);
+  border: 1.5px solid var(--acc);
+  color: var(--acc-ink);
+}
+
+.ospEmptySearch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px dashed var(--line2);
+  color: var(--t3);
+  font-size: 13px;
+}
+
+.ospErrorBar {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(245, 180, 0, 0.1);
+  border: 1px solid rgba(245, 180, 0, 0.34);
+  color: var(--t1);
+  font-size: 13px;
+}
+
+/* ---------- Выразительная панель запуска (футер главного блока) ---------- */
+
+.ospLaunchBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  flex-wrap: wrap;
+}
+
+.ospLaunchLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.ospLaunchStatus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ospStatusReady {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--t2);
+  line-height: 1.35;
+}
+
+.ospStatusReady strong {
+  color: var(--t1);
+  font-weight: 600;
+}
+
+.ospReadyDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  flex-shrink: 0;
+}
+
+.ospStatusNeedBrig {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.ospNeedBrigPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.14);
+  border: 1px solid rgba(245, 180, 0, 0.4);
+  color: var(--acc);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ospNeedBrigCount {
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.ospFootSummary {
+  font-size: 13.5px;
+  color: var(--t3);
+  line-height: 1.35;
+}
+
+.ospClearLink {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  color: var(--t3);
+  font-family: var(--ui);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.ospClearLink:hover:not(:disabled) {
+  color: var(--t1);
+}
+
+.ospClearLink:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ospLaunchPrimaryBtn {
+  min-height: 44px;
+  padding: 0 24px;
+  border-radius: 11px;
+  background: var(--acc);
+  border: 1px solid var(--acc);
+  color: var(--acc-ink);
+  font-family: var(--ui);
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 8px 24px -6px rgba(245, 180, 0, 0.45);
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    opacity 140ms ease;
+}
+
+.ospLaunchPrimaryBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -6px rgba(245, 180, 0, 0.56);
+}
+
+.ospLaunchPrimaryBtn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.ospLaunchPrimaryBtn:disabled {
+  opacity: 0.42;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* ---------- Второстепенные спокойные 2 колонки ---------- */
+
+.ospBottomGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.ospSecondaryPanel {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ospTextLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--acc);
+  font-family: var(--ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ospTextLink:hover {
+  opacity: 0.85;
+}
+
+.ospPlanBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ospPlanHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ospPlanBrigade {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--t1);
+}
+
+.ospPlanBrigadier {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.ospPlanWarn {
+  color: var(--acc);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.ospPlanChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ospPlanChip,
+.ospPlanChipBrig {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+
+.ospPlanChip {
+  background: var(--s2);
+  border: 1px solid var(--line);
+  color: var(--t2);
+}
+
+.ospPlanChipBrig {
+  background: rgba(245, 180, 0, 0.1);
+  border: 1px solid rgba(245, 180, 0, 0.3);
+  color: var(--t1);
+  font-weight: 500;
+}
+
+.ospPlanChipStar {
+  color: var(--acc);
+  font-size: 11.5px;
+}
+
+.ospPlanNote {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--t2);
+  line-height: 1.4;
+}
+
+.ospPlanStub,
+.ospCalmStub {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 20px 16px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px dashed var(--line2);
+}
+
+.ospPlanStubTitle,
+.ospCalmStubTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+  line-height: 1.3;
+}
+
+.ospPlanStubDesc,
+.ospCalmStubDesc {
+  margin: 0;
+  max-width: 280px;
+  font-size: 12.5px;
+  color: var(--t3);
+  line-height: 1.45;
+}
+
+.ospPlanStubBtn {
+  margin-top: 6px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: rgba(245, 180, 0, 0.1);
+  border: 1px solid rgba(245, 180, 0, 0.36);
+  color: var(--acc);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ospPlanStubBtn:hover {
+  background: rgba(245, 180, 0, 0.18);
+  border-color: rgba(245, 180, 0, 0.56);
+}
+
+.ospClosedList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ospClosedItem {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ospClosedItem:hover {
+  background: var(--s3);
+  border-color: var(--line2);
+}
+
+.ospClosedTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ospClosedBrigade {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ospClosedHours {
+  font-family: var(--disp);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ospClosedMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 7px;
+  font-size: 12px;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Адаптив OpenShiftPane: Планшет и Мобила ---------- */
+
+@media (max-width: 1179px) {
+  .ospMemberGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .ospBottomGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .ospHeroMain {
+    padding: 18px 16px 16px;
+    gap: 18px;
+  }
+
+  .ospHeroTitle {
+    font-size: 24px;
+  }
+
+  .ospHeroDayMeta {
+    width: 100%;
+  }
+
+  .ospDaySummaryPill {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ospChoiceGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .ospChoiceCard,
+  .ospChoiceCardOn,
+  .ospChoiceCardManual,
+  .ospChoiceCardManualOn {
+    min-height: 104px;
+    padding: 13px 14px;
+  }
+
+  .ospRosterHead {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ospRosterTools {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ospSearchWrap {
+    width: 100%;
+  }
+
+  .ospSearchInput {
+    height: 40px;
+  }
+
+  .ospEditToggleBtn {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .ospMemberGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ospEmpCard {
+    min-height: 48px;
+    padding: 10px 12px;
+  }
+
+  .ospStarBtn,
+  .ospStarBtnOn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 10px;
+  }
+
+  .ospCheck,
+  .ospCheckOn {
+    width: 22px;
+    height: 22px;
+  }
+
+  .ospLaunchBar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+  }
+
+  .ospLaunchLeft {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+  }
+
+  .ospLaunchPrimaryBtn {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .ospSecondaryPanel {
+    padding: 15px 14px;
+  }
+
+  .ospPlanStub,
+  .ospCalmStub {
+    padding: 18px 14px;
+  }
+
+  .ospPlanStubBtn {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* ---------- Плавный swap-режим при наличии плана на сегодня ---------- */
+
+@keyframes ospSwapIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ospSwapIn {
+  animation: ospSwapIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ospSwapIn {
+    animation: none;
+  }
+}
+
+.ospHeroDayMeta {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ospHeroRightStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ospPlanHeroSub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--t2);
+  line-height: 1.35;
+}
+
+.ospPlanHeroSub strong {
+  color: var(--t1);
+  font-weight: 600;
+}
+
+.ospPlanHeroBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ospReturnPlanBtn {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  background: rgba(245, 180, 0, 0.1);
+  border: 1px solid rgba(245, 180, 0, 0.36);
+  color: var(--acc);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.ospReturnPlanBtn:hover {
+  background: rgba(245, 180, 0, 0.18);
+  border-color: rgba(245, 180, 0, 0.56);
+}
+
+.ospPlanFoldActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  margin-top: 2px;
+}
+
+.ospPlanFoldLaunchBtn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--acc);
+  border: 1px solid var(--acc);
+  color: var(--acc-ink);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+
+.ospPlanFoldLaunchBtn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.ospPlanFoldLaunchBtn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .ospHeroRightStack {
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .ospReturnPlanBtn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .ospPlanFoldActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ospPlanFoldLaunchBtn {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* ==========================================================================
+   ActiveShiftBoard — фирменный тёплый акцент #f5b400 + чистый графит
+   ========================================================================== */
+
+.asbHero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 72% 52% at 24% -18%, rgba(245, 180, 0, 0.085), transparent 68%),
+    var(--s1);
+  border: 1px solid var(--line2);
+  border-radius: 18px;
+  padding: 22px 24px 20px;
+  gap: 18px;
+  box-shadow:
+    0 20px 46px -28px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(245, 180, 0, 0.16);
+}
+
+.asbHero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24px;
+  right: 24px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 180, 0, 0.55) 35%,
+    rgba(245, 180, 0, 0.25) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.asbHeroAllPaused {
+  background:
+    radial-gradient(ellipse 72% 52% at 24% -18%, rgba(245, 180, 0, 0.11), transparent 68%),
+    var(--s1);
+}
+
+.asbStatusPillLive {
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+}
+
+@keyframes asbPulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(93, 187, 122, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(93, 187, 122, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(93, 187, 122, 0);
+  }
+}
+
+.asbStatusDotLive {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  flex-shrink: 0;
+  animation: asbPulseRing 2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asbStatusDotLive {
+    animation: none;
+  }
+}
+
+.asbTimer {
+  font-size: 36px;
+}
+
+.asbBrigadierPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.08);
+  border: 1px solid rgba(245, 180, 0, 0.28);
+  font-size: 13px;
+  color: var(--t2);
+  min-width: 0;
+}
+
+.asbPrimaryBtn {
+  box-shadow: 0 8px 22px -8px rgba(245, 180, 0, 0.42);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+.asbPrimaryBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px -6px rgba(245, 180, 0, 0.54);
+  opacity: 1;
+}
+
+.asbCloseShiftBtn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.asbCloseShiftBtn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.42);
+  color: #f87171;
+}
+
+.asbCloseShiftBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* KPI: живые метрики выражены, будущие — спокойные */
+.asbKpiCellLive {
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  border-radius: 13px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.asbKpiCellSoon {
+  background: rgba(27, 31, 36, 0.52);
+  border: 1px dashed var(--line2);
+  border-radius: 13px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.asbKpiHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.asbKpiSoonBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  color: var(--t3);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.asbKpiBar {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--s1);
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+
+.asbKpiBarWork {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--acc);
+  transition: width 240ms ease;
+}
+
+.asbKpiBarPause {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--s3);
+  transition: width 240ms ease;
+}
+
+.asbKpiSubWarn {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--acc);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.asbKpiSubMuted {
+  font-size: 12px;
+  color: var(--t3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Карточки мастеров: чистый графит в работе, тёплый янтарь на паузе */
+.asbMemberCard {
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  padding: 15px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.asbMemberCardWork {
+  box-shadow: none;
+}
+
+.asbMemberCardWork:hover {
+  transform: translateY(-1px);
+  border-color: rgba(236, 237, 238, 0.22);
+}
+
+.asbMemberCardPaused {
+  background: rgba(245, 180, 0, 0.07);
+  border-color: rgba(245, 180, 0, 0.48);
+  box-shadow:
+    inset 3px 0 0 var(--acc),
+    0 10px 24px -18px rgba(245, 180, 0, 0.42);
+}
+
+.asbMemberCardPaused:hover {
+  transform: translateY(-1px);
+}
+
+.asbMemberCardFinished {
+  opacity: 0.68;
+  border-color: var(--line);
+}
+
+.asbStateWork {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  color: var(--t2);
+}
+
+.asbStateWork .asbStateDot {
+  background: var(--ok);
+}
+
+.asbAvatarWrap {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.asbAvatarBrigRing {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--acc);
+}
+
+.asbBrigBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.14);
+  border: 1px solid rgba(245, 180, 0, 0.34);
+  color: var(--acc);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Воздушная строка времени + деликатный ratio-бар */
+.asbMetricsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.asbTimeRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.asbMetricItem,
+.asbMetricItemRight {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.asbMetricItemRight {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.asbTimeLabel {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--t3);
+}
+
+.asbTimeVal,
+.asbTimeValAcc,
+.asbTimeValMuted {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.asbTimeVal {
+  color: var(--t1);
+}
+
+.asbTimeValAcc {
+  color: var(--acc);
+}
+
+.asbTimeValMuted {
+  color: var(--t3);
+}
+
+.asbRatioBar {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--s1);
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+
+.asbRatioWork {
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(236, 237, 238, 0.28);
+  transition: width 240ms ease;
+}
+
+.asbRatioPause {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--acc);
+  transition: width 240ms ease;
+}
+
+/* Яркая кнопка возврата с паузы */
+.asbResumeBtn {
+  background: var(--acc);
+  border: 1px solid var(--acc);
+  color: var(--acc-ink);
+  font-weight: 700;
+  box-shadow: 0 6px 18px -6px rgba(245, 180, 0, 0.45);
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    opacity 140ms ease;
+}
+
+.asbResumeBtn:hover:not(:disabled) {
+  background: var(--acc);
+  border-color: var(--acc);
+  transform: translateY(-1px);
+  box-shadow: 0 9px 22px -6px rgba(245, 180, 0, 0.56);
+}
+
+.asbAddSlot {
+  background: rgba(27, 31, 36, 0.4);
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.asbAddSlot:hover {
+  transform: translateY(-2px);
+  border-color: rgba(245, 180, 0, 0.48);
+  background: var(--s2);
+}
+
+.asbAddSlotPlus {
+  width: 34px;
+  height: 34px;
+}
+
+/* Правая колонка: весомые панели с чётким контрастом + 2x2 плитки кассы */
+.asbSidePanel {
+  background: var(--s1);
+  border: 1px solid var(--line2);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* ---------- Правая колонка: Загрузка постов сегодня ---------- */
+
+.asbLoadHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.asbLoadHeadTitleWrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.asbLoadBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.asbLoadBadge[data-level='low'] {
+  background: rgba(93, 187, 122, 0.12);
+  border: 1px solid rgba(93, 187, 122, 0.3);
+  color: var(--ok);
+}
+
+.asbLoadBadge[data-level='medium'] {
+  background: rgba(245, 180, 0, 0.12);
+  border: 1px solid rgba(245, 180, 0, 0.32);
+  color: var(--acc);
+}
+
+.asbLoadBadge[data-level='critical'] {
+  background: rgba(224, 90, 90, 0.14);
+  border: 1px solid rgba(224, 90, 90, 0.36);
+  color: #e05a5a;
+}
+
+.asbLoadBadgeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.asbLoadLink {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t2);
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 4px 8px;
+  margin: -4px -8px 0 0;
+  border-radius: 8px;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.asbLoadLink:hover {
+  color: var(--acc);
+  background: rgba(245, 180, 0, 0.08);
+}
+
+.asbLoadMeterBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.asbLoadBarTrack {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--s3);
+  overflow: hidden;
+}
+
+.asbLoadBarFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 280ms ease;
+}
+
+.asbLoadBarFill[data-level='low'] {
+  background: var(--ok);
+}
+
+.asbLoadBarFill[data-level='medium'] {
+  background: var(--acc);
+}
+
+.asbLoadBarFill[data-level='critical'] {
+  background: #e05a5a;
+}
+
+.asbLoadStats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.asbLoadStat {
+  font-size: 12.5px;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.asbLoadStatVal {
+  font-weight: 600;
+  color: var(--t1);
+}
+
+.asbSlotsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.asbSlotsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.asbSlotsCaption {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t2);
+}
+
+.asbSlotsMeta {
+  font-size: 11.5px;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.asbSlotsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.asbSlotChip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-left-width: 2px;
+  min-width: 0;
+  transition: border-color 150ms ease;
+}
+
+.asbSlotChip[data-status='free'] {
+  border-left-color: var(--ok);
+}
+
+.asbSlotChip[data-status='partial'] {
+  border-left-color: var(--acc);
+}
+
+.asbSlotChip[data-status='full'] {
+  border-left-color: #e05a5a;
+}
+
+.asbSlotChipTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.asbSlotTime {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--t1);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.asbSlotDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.asbSlotChip[data-status='free'] .asbSlotDot {
+  background: var(--ok);
+}
+
+.asbSlotChip[data-status='partial'] .asbSlotDot {
+  background: var(--acc);
+}
+
+.asbSlotChip[data-status='full'] .asbSlotDot {
+  background: #e05a5a;
+}
+
+.asbSlotStatus {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.asbSlotChip[data-status='free'] .asbSlotStatus {
+  color: var(--ok);
+}
+
+.asbSlotChip[data-status='partial'] .asbSlotStatus {
+  color: var(--acc);
+}
+
+.asbSlotChip[data-status='full'] .asbSlotStatus {
+  color: #e05a5a;
+}
+
+.asbSlotHint {
+  font-size: 11px;
+  color: var(--t3);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.asbLoadNote {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--t2);
+}
+
+.asbLoadSubtleNote {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+
+/* Вертикальный таймлайн */
+.asbTimeline {
+  gap: 0;
+}
+
+.asbTimelineItem {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0 0 14px 0;
+  border-bottom: 0;
+}
+
+.asbTimelineItem:first-child {
+  padding-top: 2px;
+}
+
+.asbTimelineItem:last-child {
+  padding-bottom: 2px;
+}
+
+.asbTimelineItem:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 15px;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--line2);
+}
+
+.asbTimelineDot {
+  position: relative;
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+  background: var(--t3);
+  box-shadow: 0 0 0 3px var(--s1);
+}
+
+.asbTimelineDot[data-tone='ok'] {
+  background: var(--ok);
+}
+
+.asbTimelineDot[data-tone='acc'] {
+  background: var(--acc);
+}
+
+.asbTimelineTime {
+  color: var(--t2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .asbTimer {
+    font-size: 28px;
+  }
+
+  .asbCloseShiftBtn {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .asbKpiCellLive,
+  .asbKpiCellSoon {
+    padding: 11px 12px;
+  }
+
+  .asbSidePanel {
+    padding: 15px 14px;
+  }
+
+  .asbPauseBtn,
+  .asbResumeBtn {
+    min-height: 44px;
+  }
+
+  .asbMoreBtn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .asbSlotsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .asbLoadStats {
+    gap: 6px 10px;
+  }
+}
+
+/* ---------- Финальная полировка ActiveShiftBoard + правый Drawer ---------- */
+
+.asbHeroActionsSingle {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.asbCloseShiftBtn {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 11px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.44);
+  color: #fca5a5;
+  font-size: 14px;
+  font-weight: 700;
+  transition:
+    transform 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.asbCloseShiftBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(239, 68, 68, 0.68);
+  color: #fee2e2;
+}
+
+.asbBrigadierPill {
+  padding: 6px 13px;
+  font-size: 14px;
+  gap: 7px;
+  background: rgba(245, 180, 0, 0.1);
+  border-color: rgba(245, 180, 0, 0.34);
+}
+
+.asbBrigadierPill .asbBrigadierName {
+  color: var(--t1);
+  font-weight: 700;
+}
+
+.asbPanelTitle {
+  font-size: 17.5px;
+  font-weight: 700;
+  color: var(--t1);
+  letter-spacing: -0.005em;
+}
+
+.asbPanelHeadRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.asbAddMasterBtn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--acc);
+  border: 1px solid var(--acc);
+  color: var(--acc-ink);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 6px 18px -8px rgba(245, 180, 0, 0.45);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+.asbAddMasterBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 9px 22px -6px rgba(245, 180, 0, 0.56);
+}
+
+.asbAddMasterBtn:disabled {
+  opacity: 0.42;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.asbTimelineTime {
+  color: var(--t1);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Правая выезжающая шторка добавления мастера */
+.asbDrawerOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: flex-end;
+}
+
+@keyframes asbDrawerBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.asbDrawerBackdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(8, 10, 12, 0.62);
+  backdrop-filter: blur(3px);
+  cursor: pointer;
+  animation: asbDrawerBackdropIn 180ms ease both;
+}
+
+@keyframes asbDrawerSlideIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.asbDrawerPanel {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100vw);
+  height: 100dvh;
+  background: var(--s1);
+  border-left: 1px solid var(--line2);
+  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  animation: asbDrawerSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asbDrawerBackdrop,
+  .asbDrawerPanel {
+    animation: none;
+  }
+}
+
+.asbDrawerHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.asbDrawerTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--t1);
+  line-height: 1.25;
+}
+
+.asbDrawerSub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--t2);
+}
+
+.asbDrawerSearchWrap {
+  padding: 14px 20px 10px;
+}
+
+.asbDrawerBody {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 4px 20px 16px;
+}
+
+.asbDrawerList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.asbCandAddBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.asbDrawerFoot {
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--s1);
+}
+
+.asbDrawerDoneBtn {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.asbDrawerDoneBtn:hover {
+  background: var(--s3);
+  border-color: rgba(236, 237, 238, 0.24);
+}
+
+@media (max-width: 640px) {
+  .asbHeroActionsSingle {
+    width: 100%;
+  }
+
+  .asbPanelHead {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .asbPanelHeadRight {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .asbAddMasterBtn {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+
+  .asbDrawerPanel {
+    width: 100vw;
+    border-left: 0;
+  }
+
+  .asbCandAddBtn {
+    min-height: 40px;
+  }
+
+  .asbDrawerDoneBtn {
+    min-height: 44px;
+  }
+}
+
+/* ---------- Ограничение высоты и стилизованный скроллбар «Ленты смены» ---------- */
+
+.asbTimeline {
+  min-height: 180px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(236, 237, 238, 0.18) transparent;
+}
+
+.asbTimeline::-webkit-scrollbar {
+  width: 6px;
+}
+
+.asbTimeline::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.asbTimeline::-webkit-scrollbar-thumb {
+  background: rgba(236, 237, 238, 0.16);
+  border-radius: 999px;
+}
+
+.asbTimeline::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 180, 0, 0.45);
+}
+
+@media (max-width: 640px) {
+  .asbTimeline {
+    max-height: 260px;
+  }
+}
+
+/* Выравнивание высоты левой панели «Мастера на смене» с правой колонкой */
+.asbGrid {
+  align-items: stretch;
+}
+
+.asbMemberGrid {
+  align-content: start;
+  align-items: start;
+}
+
+.asbSideCol > .asbSidePanel:last-child {
+  flex: 1 1 auto;
+}

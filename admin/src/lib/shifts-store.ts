@@ -696,26 +696,30 @@ export async function startPause(
   const nowIso = new Date().toISOString();
 
   if (storeMode() === 'supabase') {
-    const psRes = await sb(
-      'personal_shifts?select=id,brigade_shift_id,ended_at&id=eq.' +
-        encodeURIComponent(String(personalShiftId)) +
-        '&limit=1',
-    );
-    const psRows = (await psRes.json()) as Array<{
-      id: number;
-      brigade_shift_id: number;
-      ended_at: string | null;
-    }>;
+    const encodedId = encodeURIComponent(String(personalShiftId));
+    const [psRes, openRes] = await Promise.all([
+      sb('personal_shifts?select=id,brigade_shift_id,ended_at&id=eq.' + encodedId + '&limit=1'),
+      sb('pauses?select=id&personal_shift_id=eq.' + encodedId + '&ended_at=is.null&limit=1'),
+    ]);
+    const [psRows, openRows] = (await Promise.all([psRes.json(), openRes.json()])) as [
+      Array<{ id: number; brigade_shift_id: number; ended_at: string | null }>,
+      Array<{ id: number }>,
+    ];
     const ps = psRows[0];
     if (!ps || ps.ended_at !== null) {
       return { ok: false, error: 'Активный выход сотрудника не найден.' };
     }
-    const shift = await getShiftById(Number(ps.brigade_shift_id));
-    if (!shift || shift.status !== 'открыта') {
+    const shiftRes = await sb(
+      'brigade_shifts?select=id,status&id=eq.' +
+        encodeURIComponent(String(ps.brigade_shift_id)) +
+        '&limit=1',
+    );
+    const shiftRows = (await shiftRes.json()) as Array<{ id: number; status: ShiftStatus }>;
+    const parentShift = shiftRows[0];
+    if (!parentShift || parentShift.status !== 'открыта') {
       return { ok: false, error: 'Смена уже закрыта.' };
     }
-    const member = shift.members.find((m) => m.id === personalShiftId);
-    if (member?.activePause) {
+    if (openRows[0]) {
       return { ok: false, error: 'Сотрудник уже на паузе.' };
     }
 
@@ -729,7 +733,7 @@ export async function startPause(
       }),
     });
 
-    const updated = await getShiftById(shift.id);
+    const updated = await getShiftById(Number(ps.brigade_shift_id));
     if (!updated) return { ok: false, error: 'Не удалось обновить смену.' };
     return { ok: true, shift: updated };
   }
@@ -771,29 +775,23 @@ export async function endPause(personalShiftId: number): Promise<ShiftMutationRe
   const nowIso = new Date().toISOString();
 
   if (storeMode() === 'supabase') {
-    const psRes = await sb(
-      'personal_shifts?select=id,brigade_shift_id&id=eq.' +
-        encodeURIComponent(String(personalShiftId)) +
-        '&limit=1',
-    );
-    const psRows = (await psRes.json()) as Array<{ id: number; brigade_shift_id: number }>;
+    const encodedId = encodeURIComponent(String(personalShiftId));
+    const [psRes, openRes] = await Promise.all([
+      sb('personal_shifts?select=id,brigade_shift_id&id=eq.' + encodedId + '&limit=1'),
+      sb('pauses?select=id&personal_shift_id=eq.' + encodedId + '&ended_at=is.null&limit=1'),
+    ]);
+    const [psRows, openRows] = (await Promise.all([psRes.json(), openRes.json()])) as [
+      Array<{ id: number; brigade_shift_id: number }>,
+      Array<{ id: number }>,
+    ];
     const ps = psRows[0];
     if (!ps) return { ok: false, error: 'Выход сотрудника не найден.' };
-
-    const openRes = await sb(
-      'pauses?select=id&personal_shift_id=eq.' +
-        encodeURIComponent(String(personalShiftId)) +
-        '&ended_at=is.null&limit=1',
-    );
-    const openRows = (await openRes.json()) as Array<{ id: number }>;
     if (!openRows[0]) {
       return { ok: false, error: 'Активная пауза не найдена.' };
     }
 
     await sb(
-      'pauses?personal_shift_id=eq.' +
-        encodeURIComponent(String(personalShiftId)) +
-        '&ended_at=is.null',
+      'pauses?personal_shift_id=eq.' + encodedId + '&ended_at=is.null',
       {
         method: 'PATCH',
         headers: { Prefer: 'return=minimal' },

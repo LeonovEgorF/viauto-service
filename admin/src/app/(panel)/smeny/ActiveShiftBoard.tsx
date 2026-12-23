@@ -1,10 +1,17 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useToast } from '@/components/ToastProvider';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
-import type { PersonalShiftRecord, ShiftRecord } from '@/lib/shifts-store';
+import type {
+  PersonalShiftRecord,
+  ShiftPauseRecord,
+  ShiftRecord,
+} from '@/lib/shifts-store';
+import type { TodayPostsLoadSummary } from '@/lib/shift-bookings-summary';
+import { buildShiftTimeline } from '@/lib/shift-timeline';
 import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
 import {
   addMemberToActiveShiftAction,
@@ -17,7 +24,9 @@ import {
 import {
   empFullName,
   formatDurationMinutes,
+  formatHours,
   formatMinskTime,
+  pluralMasters,
   roleTone,
 } from './smeny-helpers';
 import styles from './smeny.module.css';
@@ -26,31 +35,92 @@ interface ActiveShiftBoardProps {
   shift: ShiftRecord;
   brigades: BrigadeRecord[];
   employees: EmployeeRecord[];
+  postsLoad: TodayPostsLoadSummary;
   onShiftUpdated: (next: ShiftRecord) => void;
   onShiftClosed: (closedShift: ShiftRecord, nextHistory?: ShiftRecord[]) => void;
+}
+
+type OptimisticPauseOverride =
+  | { type: 'start'; startedAt: string }
+  | { type: 'end'; endedAt: string };
+
+function applyOptimisticPauses(
+  shift: ShiftRecord,
+  overrides: Record<number, OptimisticPauseOverride>,
+): ShiftRecord {
+  const keys = Object.keys(overrides);
+  if (keys.length === 0) return shift;
+
+  let changed = false;
+  const members = shift.members.map((m) => {
+    const ov = overrides[m.id];
+    if (!ov || m.ended_at !== null) return m;
+    changed = true;
+
+    if (ov.type === 'start') {
+      if (m.activePause) return m;
+      const tempPause: ShiftPauseRecord = {
+        id: -Math.abs(m.id * 1000 + m.pauses.length + 1),
+        personal_shift_id: m.id,
+        started_at: ov.startedAt,
+        ended_at: null,
+        planned_minutes: null,
+        reason: null,
+      };
+      return {
+        ...m,
+        pauses: [...m.pauses, tempPause],
+        activePause: tempPause,
+      };
+    }
+
+    if (!m.activePause) return m;
+    const updatedPauses = m.pauses.map((p) =>
+      p.ended_at === null ? { ...p, ended_at: ov.endedAt } : p,
+    );
+    return {
+      ...m,
+      pauses: updatedPauses,
+      activePause: null,
+    };
+  });
+
+  return changed ? { ...shift, members } : shift;
 }
 
 export function ActiveShiftBoard({
   shift,
   brigades,
   employees,
+  postsLoad,
   onShiftUpdated,
   onShiftClosed,
 }: ActiveShiftBoardProps) {
   const toast = useToast();
-  const [pending, startTransition] = useTransition();
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  const [addPaneOpen, setAddPaneOpen] = useState(false);
+  const [boardPending, startBoardTransition] = useTransition();
+  // 0 на SSR и первом клиентском кадре — без hydration mismatch
+  const [nowMs, setNowMs] = useState(0);
+  const [optimisticPauses, setOptimisticPauses] = useState<
+    Record<number, OptimisticPauseOverride>
+  >({});
+  const [busyMemberIds, setBusyMemberIds] = useState<Record<number, boolean>>({});
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [addQuery, setAddQuery] = useState('');
-  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const [addingEmpId, setAddingEmpId] = useState<number | null>(null);
+  const [closeModalOpen, setCloseModalOpen] = useState(false);
   const [closeNote, setCloseNote] = useState(shift.note ?? '');
   const [openMenuPsId, setOpenMenuPsId] = useState<number | null>(null);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 30000);
     return () => window.clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    setCloseNote(shift.note ?? '');
+  }, [shift.id, shift.note]);
 
   useEffect(() => {
     if (openMenuPsId === null) return;
@@ -70,6 +140,23 @@ export function ActiveShiftBoard({
     };
   }, [openMenuPsId]);
 
+  useEffect(() => {
+    if (!addModalOpen && !closeModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAddModalOpen(false);
+        setCloseModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [addModalOpen, closeModalOpen]);
+
+  const displayShift = useMemo(
+    () => applyOptimisticPauses(shift, optimisticPauses),
+    [shift, optimisticPauses],
+  );
+
   const empById = useMemo(
     () => new Map(employees.map((e) => [e.id, e])),
     [employees],
@@ -79,25 +166,34 @@ export function ActiveShiftBoard({
     [brigades],
   );
   const brigadeName =
-    shift.brigade_id !== null
-      ? brigadeById.get(shift.brigade_id)?.name ?? null
+    displayShift.brigade_id !== null
+      ? brigadeById.get(displayShift.brigade_id)?.name ?? null
       : null;
-  const brigadierEmp = empById.get(shift.brigadier_id);
+  const brigadierEmp = empById.get(displayShift.brigadier_id);
+
+  const effectiveNowMs = nowMs > 0 ? nowMs : Date.parse(displayShift.started_at);
 
   const shiftElapsedMin = useMemo(() => {
-    const startMs = Date.parse(shift.started_at);
-    if (!Number.isFinite(startMs)) return 0;
-    return Math.max(0, Math.round((nowMs - startMs) / 60000));
-  }, [shift.started_at, nowMs]);
+    const startMs = Date.parse(displayShift.started_at);
+    if (!Number.isFinite(startMs) || !Number.isFinite(effectiveNowMs)) return 0;
+    return Math.max(0, Math.round((effectiveNowMs - startMs) / 60000));
+  }, [displayShift.started_at, effectiveNowMs]);
 
   const onShiftEmployeeIds = useMemo(
     () =>
       new Set(
-        shift.members
+        displayShift.members
           .filter((m) => m.ended_at === null)
           .map((m) => m.employee_id),
       ),
-    [shift.members],
+    [displayShift.members],
+  );
+
+  const allAvailableCount = useMemo(
+    () =>
+      employees.filter((e) => !e.is_disabled && !onShiftEmployeeIds.has(e.id))
+        .length,
+    [employees, onShiftEmployeeIds],
   );
 
   const candidates = useMemo(() => {
@@ -114,27 +210,25 @@ export function ActiveShiftBoard({
       .sort((a, b) => empFullName(a).localeCompare(empFullName(b), 'ru'));
   }, [employees, onShiftEmployeeIds, addQuery]);
 
-  // Сортируем: бригадир первый, затем активные, затем завершившие
+  // В сетке «Мастера на смене» показываем только активных (в работе или на паузе); бригадир первый
   const sortedMembers = useMemo(() => {
-    return [...shift.members].sort((a, b) => {
-      const aClosed = a.ended_at !== null ? 1 : 0;
-      const bClosed = b.ended_at !== null ? 1 : 0;
-      if (aClosed !== bClosed) return aClosed - bClosed;
-      const aBrig = a.employee_id === shift.brigadier_id ? 0 : 1;
-      const bBrig = b.employee_id === shift.brigadier_id ? 0 : 1;
-      if (aBrig !== bBrig) return aBrig - bBrig;
-      return Date.parse(a.started_at) - Date.parse(b.started_at);
-    });
-  }, [shift.members, shift.brigadier_id]);
+    return displayShift.members
+      .filter((m) => m.ended_at === null)
+      .sort((a, b) => {
+        const aBrig = a.employee_id === displayShift.brigadier_id ? 0 : 1;
+        const bBrig = b.employee_id === displayShift.brigadier_id ? 0 : 1;
+        if (aBrig !== bBrig) return aBrig - bBrig;
+        return Date.parse(a.started_at) - Date.parse(b.started_at);
+      });
+  }, [displayShift.members, displayShift.brigadier_id]);
 
-  const activeCount = shift.members.filter((m) => m.ended_at === null).length;
-  const pausedCount = shift.members.filter(
-    (m) => m.ended_at === null && m.activePause !== null,
-  ).length;
-  const finishedCount = shift.members.filter((m) => m.ended_at !== null).length;
+  const activeCount = sortedMembers.length;
+  const pausedCount = sortedMembers.filter((m) => m.activePause !== null).length;
+  const workingCount = Math.max(0, activeCount - pausedCount);
+  const allPaused = activeCount > 0 && pausedCount === activeCount;
 
   function liveMemberMinutes(m: PersonalShiftRecord): { worked: number; pauses: number } {
-    if (m.ended_at !== null) {
+    if (m.ended_at !== null || nowMs === 0) {
       return { worked: m.workedMinutes, pauses: m.pausesMinutes };
     }
     let pauseMs = 0;
@@ -151,25 +245,86 @@ export function ActiveShiftBoard({
     return { worked: Math.max(0, grossMin - pauseMin), pauses: pauseMin };
   }
 
-  function handlePauseToggle(m: PersonalShiftRecord) {
-    if (pending || m.ended_at !== null) return;
-    startTransition(async () => {
-      const res = m.activePause
+  function activePauseMinutes(m: PersonalShiftRecord): number {
+    if (!m.activePause || nowMs === 0) return 0;
+    const s = Date.parse(m.activePause.started_at);
+    if (!Number.isFinite(s)) return 0;
+    return Math.max(0, Math.round((nowMs - s) / 60000));
+  }
+
+  const totalLiveHours = useMemo(() => {
+    let totalMin = 0;
+    for (const m of displayShift.members) {
+      totalMin += liveMemberMinutes(m).worked;
+    }
+    return Math.round((totalMin / 60) * 10) / 10;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayShift.members, nowMs]);
+
+  const timeline = useMemo(
+    () =>
+      buildShiftTimeline(displayShift, {
+        resolveEmployeeName: (id) => empFullName(empById.get(id)),
+        brigadeName,
+      }),
+    [displayShift, empById, brigadeName],
+  );
+
+  async function handlePauseToggle(m: PersonalShiftRecord) {
+    if (m.ended_at !== null || busyMemberIds[m.id]) return;
+
+    const wasPaused = m.activePause !== null;
+    const nowIso = new Date().toISOString();
+
+    // Мгновенный оптимистичный отклик без блокировки остальной доски
+    setOptimisticPauses((prev) => ({
+      ...prev,
+      [m.id]: wasPaused
+        ? { type: 'end', endedAt: nowIso }
+        : { type: 'start', startedAt: nowIso },
+    }));
+    setBusyMemberIds((prev) => ({ ...prev, [m.id]: true }));
+
+    try {
+      const res = wasPaused
         ? await endPauseAction(m.id)
         : await startPauseAction(m.id);
+
+      setOptimisticPauses((prev) => {
+        const next = { ...prev };
+        delete next[m.id];
+        return next;
+      });
+
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
       onShiftUpdated(res.shift);
-      toast.success(m.activePause ? 'Вернулся с паузы' : 'Поставлен на паузу');
-    });
+    } catch {
+      setOptimisticPauses((prev) => {
+        const next = { ...prev };
+        delete next[m.id];
+        return next;
+      });
+      toast.error(
+        wasPaused
+          ? 'Не удалось вернуть мастера с паузы.'
+          : 'Не удалось поставить мастера на паузу.',
+      );
+    } finally {
+      setBusyMemberIds((prev) => {
+        const next = { ...prev };
+        delete next[m.id];
+        return next;
+      });
+    }
   }
 
   function handleMakeBrigadier(employeeId: number) {
-    if (pending) return;
+    if (boardPending) return;
     setOpenMenuPsId(null);
-    startTransition(async () => {
+    startBoardTransition(async () => {
       const res = await changeActiveShiftBrigadierAction(shift.id, employeeId);
       if (!res.ok) {
         toast.error(res.error);
@@ -181,9 +336,9 @@ export function ActiveShiftBoard({
   }
 
   function handleCloseMember(m: PersonalShiftRecord) {
-    if (pending) return;
+    if (boardPending) return;
     setOpenMenuPsId(null);
-    startTransition(async () => {
+    startBoardTransition(async () => {
       const res = await closePersonalShiftAction(m.id);
       if (!res.ok) {
         toast.error(res.error);
@@ -195,404 +350,790 @@ export function ActiveShiftBoard({
   }
 
   function handleAddMember(employeeId: number) {
-    if (pending) return;
-    startTransition(async () => {
-      const res = await addMemberToActiveShiftAction(shift.id, employeeId);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
+    if (boardPending || addingEmpId !== null) return;
+    setAddingEmpId(employeeId);
+    startBoardTransition(async () => {
+      try {
+        const res = await addMemberToActiveShiftAction(shift.id, employeeId);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        onShiftUpdated(res.shift);
+        setAddModalOpen(false);
+        setAddQuery('');
+        const emp = empById.get(employeeId);
+        toast.success((emp ? empFullName(emp) : 'Мастер') + ' добавлен в смену');
+      } finally {
+        setAddingEmpId(null);
       }
-      onShiftUpdated(res.shift);
-      const emp = empById.get(employeeId);
-      toast.success((emp ? empFullName(emp) : 'Мастер') + ' добавлен в смену');
     });
   }
 
   function handleConfirmCloseShift() {
-    if (pending) return;
-    startTransition(async () => {
+    if (boardPending) return;
+    startBoardTransition(async () => {
       const res = await closeShiftAction(shift.id, closeNote.trim() || null);
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
-      setConfirmCloseOpen(false);
+      setCloseModalOpen(false);
       toast.success('Смена закрыта');
       onShiftClosed(res.shift, res.history);
     });
   }
 
-  function renderAddMemberPane() {
-    return (
-      <div className={styles.sideCard}>
-        <div className={styles.sideHeadRow}>
-          <div>
-            <h2 className={styles.sideTitle}>Добавить мастера</h2>
-            <p className={styles.sideSub}>Выход начнётся с текущего времени</p>
-          </div>
-          <button
-            type="button"
-            className={styles.iconBtn}
-            aria-label="Закрыть панель"
-            onClick={() => setAddPaneOpen(false)}
-          >
-            ✕
-          </button>
-        </div>
+  const mastersSubLabel =
+    activeCount === 0
+      ? 'нет активных мастеров'
+      : pausedCount > 0
+        ? workingCount + ' в работе · ' + pausedCount + ' на паузе'
+        : 'все в работе · без пауз';
 
-        <input
-          type="search"
-          className={styles.searchInput}
-          placeholder="Поиск по имени или телефону…"
-          value={addQuery}
-          onChange={(e) => setAddQuery(e.target.value)}
-        />
-
-        {candidates.length === 0 ? (
-          <div className={styles.emptyBox}>
-            {addQuery.trim()
-              ? 'Никого не нашли по запросу.'
-              : 'Все активные сотрудники уже на смене.'}
-          </div>
-        ) : (
-          <div className={styles.candList}>
-            {candidates.map((emp) => (
-              <div key={emp.id} className={styles.candRow}>
-                <div className={styles.candInfo}>
-                  <EmployeeAvatar
-                    firstName={emp.first_name}
-                    lastName={emp.last_name}
-                    avatarUrl={emp.avatar_url}
-                    tone={roleTone(emp.role)}
-                    size="sm"
-                  />
-                  <div className={styles.candText}>
-                    <span className={styles.candName}>{empFullName(emp)}</span>
-                    <span className={styles.candMeta}>{emp.role}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={styles.addSmallBtn}
-                  disabled={pending}
-                  onClick={() => handleAddMember(emp.id)}
-                >
-                  + В смену
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
+  const workSharePct =
+    activeCount > 0 ? Math.round((workingCount / activeCount) * 100) : 0;
+  const pauseSharePct =
+    activeCount > 0 ? Math.max(0, 100 - workSharePct) : 0;
 
   return (
-    <div className={styles.boardWrap}>
-      {/* Живая шапка смены */}
-      <section className={styles.liveBanner}>
-        <div className={styles.liveBannerMain}>
-          <div className={styles.liveStatusRow}>
-            <span className={styles.livePill}>
-              <span className={styles.liveDot} aria-hidden="true" />
-              Смена идёт
-            </span>
-            <span className={styles.liveTime}>
-              с {formatMinskTime(shift.started_at)} · {formatDurationMinutes(shiftElapsedMin)}
-            </span>
-            {brigadeName && (
-              <span className={styles.brigadeBadge}>{brigadeName}</span>
-            )}
-          </div>
-
-          <div className={styles.liveMetaRow}>
-            <span className={styles.goldTag}>
-              <span aria-hidden="true">★</span> Бригадир:{' '}
-              <strong>{empFullName(brigadierEmp)}</strong>
-            </span>
-            {shift.note && <span className={styles.shiftNoteText}>{shift.note}</span>}
-          </div>
-        </div>
-
-        <div className={styles.liveActions}>
-          <button
-            type="button"
-            className={styles.primaryBtn}
-            onClick={() => {
-              setConfirmCloseOpen(false);
-              setAddPaneOpen((v) => !v);
-            }}
-          >
-            + Добавить мастера
-          </button>
-          <button
-            type="button"
-            className={styles.calmBtn}
-            onClick={() => {
-              setAddPaneOpen(false);
-              setConfirmCloseOpen((v) => !v);
-            }}
-            disabled={pending}
-          >
-            Закрыть смену
-          </button>
-        </div>
-      </section>
-
-      {/* Инлайн-подтверждение закрытия смены (без модалок и красного свечения) */}
-      {confirmCloseOpen && (
-        <section className={styles.confirmBar} role="region" aria-label="Подтверждение закрытия смены">
-          <div className={styles.confirmText}>
-            <div className={styles.confirmTitle}>Закрыть текущую смену?</div>
-            <p className={styles.confirmSub}>
-              Будут автоматически завершены все активные выходы ({activeCount}) и открытые паузы ({pausedCount}).
-            </p>
-            <input
-              type="text"
-              className={styles.confirmInput}
-              maxLength={300}
-              placeholder="Итоговая заметка к смене (необязательно)"
-              value={closeNote}
-              onChange={(e) => setCloseNote(e.target.value)}
-            />
-          </div>
-          <div className={styles.confirmBtns}>
-            <button
-              type="button"
-              className={styles.primaryBtn}
-              disabled={pending}
-              onClick={handleConfirmCloseShift}
-            >
-              {pending ? 'Закрываем…' : 'Подтвердить закрытие'}
-            </button>
-            <button
-              type="button"
-              className={styles.calmBtn}
-              disabled={pending}
-              onClick={() => setConfirmCloseOpen(false)}
-            >
-              Отмена
-            </button>
-          </div>
-        </section>
-      )}
-
-      <div className={styles.layout}>
-        {/* Левая колонка (70%): мастера на смене */}
-        <div className={styles.mainCol}>
-          <section className={styles.card}>
-            <div className={styles.sectionHead}>
-              <div>
-                <h2 className={styles.sectionTitle}>Мастера на смене</h2>
-                <p className={styles.sectionSub}>
-                  Чистое время считается без учёта пауз (время Минска)
-                </p>
-              </div>
-              <span className={styles.countBadge}>
-                {activeCount} актив. · {finishedCount} заверш.
+    <div className={styles.asbWrap}>
+      {/* Верхний живой Hero-пульт смены */}
+      <section
+        className={[
+          styles.asbHero,
+          allPaused ? styles.asbHeroAllPaused : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        aria-label="Сводка текущей смены"
+      >
+        <div className={styles.asbHeroTop}>
+          <div className={styles.asbHeroLead}>
+            <div className={styles.asbHeroEyebrow}>
+              <span
+                className={
+                  allPaused ? styles.asbStatusPillPause : styles.asbStatusPillLive
+                }
+              >
+                <span
+                  className={
+                    allPaused ? styles.asbStatusDot : styles.asbStatusDotLive
+                  }
+                  aria-hidden="true"
+                />
+                {allPaused ? 'Все на паузе' : 'Смена идёт'}
+              </span>
+              {brigadeName && (
+                <span className={styles.asbBrigadeTag}>{brigadeName}</span>
+              )}
+              <span className={styles.asbOpenedAt}>
+                Открыта в {formatMinskTime(displayShift.started_at)}
               </span>
             </div>
 
-            <div className={styles.memberList}>
+            <div className={styles.asbHeroTitleRow}>
+              <div className={styles.asbTimer} aria-live="off">
+                {nowMs > 0 ? formatDurationMinutes(shiftElapsedMin) : '—'}
+              </div>
+              <div className={styles.asbBrigadierPill}>
+                <span className={styles.asbBrigadierStar} aria-hidden="true">
+                  ★
+                </span>
+                <span className={styles.asbBrigadierLabel}>Бригадир:</span>
+                <strong className={styles.asbBrigadierName}>
+                  {empFullName(brigadierEmp)}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          <div className={styles.asbHeroActionsSingle}>
+            <button
+              type="button"
+              className={styles.asbCloseShiftBtn}
+              disabled={boardPending}
+              onClick={() => {
+                setAddModalOpen(false);
+                setCloseModalOpen(true);
+              }}
+            >
+              Закрыть смену
+            </button>
+          </div>
+        </div>
+
+        {/* 4-колоночная KPI-полоса: живые показатели выделены, будущие спокойные */}
+        <div className={styles.asbKpiGrid}>
+          <div className={styles.asbKpiCellLive}>
+            <span className={styles.asbKpiLabel}>Мастера сейчас</span>
+            <span className={styles.asbKpiVal}>
+              {workingCount} из {activeCount}
+            </span>
+            {activeCount > 0 && (
+              <div className={styles.asbKpiBar} aria-hidden="true">
+                {workSharePct > 0 && (
+                  <span
+                    className={styles.asbKpiBarWork}
+                    style={{ width: workSharePct + '%' }}
+                  />
+                )}
+                {pauseSharePct > 0 && (
+                  <span
+                    className={styles.asbKpiBarPause}
+                    style={{ width: pauseSharePct + '%' }}
+                  />
+                )}
+              </div>
+            )}
+            <span
+              className={
+                pausedCount > 0 ? styles.asbKpiSubWarn : styles.asbKpiSub
+              }
+            >
+              {mastersSubLabel}
+            </span>
+          </div>
+
+          <div className={styles.asbKpiCellLive}>
+            <span className={styles.asbKpiLabel}>Часы смены</span>
+            <span className={styles.asbKpiVal}>
+              {formatHours(totalLiveHours)}
+            </span>
+            <span className={styles.asbKpiSub}>чистыми без пауз</span>
+          </div>
+
+          <div className={styles.asbKpiCellSoon}>
+            <div className={styles.asbKpiHeadRow}>
+              <span className={styles.asbKpiLabel}>Касса смены</span>
+              <span className={styles.asbKpiSoonBadge}>Скоро</span>
+            </div>
+            <span className={styles.asbKpiValMuted}>—</span>
+            <span className={styles.asbKpiSubMuted}>после запуска кассы</span>
+          </div>
+
+          <div className={styles.asbKpiCellSoon}>
+            <div className={styles.asbKpiHeadRow}>
+              <span className={styles.asbKpiLabel}>Автомобили</span>
+              <span className={styles.asbKpiSoonBadge}>Скоро</span>
+            </div>
+            <span className={styles.asbKpiValMuted}>—</span>
+            <span className={styles.asbKpiSubMuted}>после заказ-нарядов</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Основная 2-колоночная сетка */}
+      <div className={styles.asbGrid}>
+        {/* Левая колонка: мастера на смене */}
+        <section className={styles.asbPanel} aria-label="Мастера на смене">
+          <div className={styles.asbPanelHead}>
+            <div>
+              <h2 className={styles.asbPanelTitle}>Мастера на смене</h2>
+              <p className={styles.asbPanelSub}>
+                Пауза и возврат в 1 клик · время Минска
+              </p>
+            </div>
+            <div className={styles.asbPanelHeadRight}>
+              <span className={styles.asbCountPill}>
+                {pluralMasters(activeCount)}
+              </span>
+              <button
+                type="button"
+                className={styles.asbAddMasterBtn}
+                disabled={allAvailableCount === 0}
+                title={
+                  allAvailableCount === 0
+                    ? 'Все активные сотрудники уже на смене'
+                    : 'Добавить мастера в текущую смену'
+                }
+                onClick={() => {
+                  setCloseModalOpen(false);
+                  setAddModalOpen(true);
+                }}
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Добавить мастера</span>
+              </button>
+            </div>
+          </div>
+
+          {sortedMembers.length === 0 ? (
+            <p className={styles.asbEmptyTimeline}>
+              Сейчас нет активных мастеров на смене.
+            </p>
+          ) : (
+            <div className={styles.asbMemberGrid}>
               {sortedMembers.map((m) => {
                 const emp = empById.get(m.employee_id);
-                const isBrig = m.employee_id === shift.brigadier_id;
-                const isClosed = m.ended_at !== null;
-                const isPaused = !isClosed && m.activePause !== null;
+                const isBrig = m.employee_id === displayShift.brigadier_id;
+                const isPaused = m.activePause !== null;
+                const isBusy = Boolean(busyMemberIds[m.id]);
                 const { worked, pauses } = liveMemberMinutes(m);
-                const isMenuOpen = openMenuPsId === m.id;
+                const curPauseMin = isPaused ? activePauseMinutes(m) : 0;
+                const totalMin = worked + pauses;
+                const memberWorkPct =
+                  totalMin > 0
+                    ? Math.round((worked / totalMin) * 100)
+                    : isPaused
+                      ? 0
+                      : 100;
+                const memberPausePct =
+                  totalMin > 0
+                    ? Math.max(0, 100 - memberWorkPct)
+                    : isPaused
+                      ? 100
+                      : 0;
+                const menuOpen = openMenuPsId === m.id;
 
-                const rowClass = [
-                  styles.memberRow,
-                  isBrig && !isClosed ? styles.memberRowGold : '',
-                  isClosed ? styles.memberRowClosed : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
+                const cardClasses = [
+                  styles.asbMemberCard,
+                  isPaused ? styles.asbMemberCardPaused : styles.asbMemberCardWork,
+                ].join(' ');
 
                 return (
-                  <div key={m.id} className={rowClass}>
-                    <div className={styles.memberLeft}>
-                      <span className={styles.avatarBox}>
-                        <EmployeeAvatar
-                          firstName={emp?.first_name ?? '?'}
-                          lastName={emp?.last_name ?? null}
-                          avatarUrl={emp?.avatar_url ?? null}
-                          tone={emp ? roleTone(emp.role) : 'master'}
-                          size="md"
+                  <article key={m.id} className={cardClasses}>
+                    <div className={styles.asbMemberTop}>
+                      <div className={styles.asbMemberIdentity}>
+                        <span
+                          className={
+                            isBrig
+                              ? styles.asbAvatarBrigRing
+                              : styles.asbAvatarWrap
+                          }
+                        >
+                          <EmployeeAvatar
+                            firstName={emp?.first_name ?? '?'}
+                            lastName={emp?.last_name ?? ''}
+                            avatarUrl={emp?.avatar_url ?? null}
+                            tone={emp ? roleTone(emp.role) : 'master'}
+                            size="sm"
+                          />
+                        </span>
+                        <div className={styles.asbMemberText}>
+                          <div className={styles.asbMemberName}>
+                            {empFullName(emp)}
+                          </div>
+                          <div className={styles.asbMemberMeta}>
+                            {isBrig && (
+                              <span className={styles.asbBrigBadge}>
+                                ★ Бригадир
+                              </span>
+                            )}
+                            <span className={styles.asbMemberSince}>
+                              {'с ' + formatMinskTime(m.started_at)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <span
+                        className={
+                          isPaused ? styles.asbStatePause : styles.asbStateWork
+                        }
+                      >
+                        <span
+                          className={styles.asbStateDot}
+                          aria-hidden="true"
                         />
-                        {!isClosed && (
+                        {isPaused
+                          ? curPauseMin > 0
+                            ? 'Пауза ' + curPauseMin + 'м'
+                            : 'На паузе'
+                          : 'В работе'}
+                      </span>
+                    </div>
+
+                    {/* Воздушная строка времени + тонкий прогресс-бар работа/пауза */}
+                    <div className={styles.asbMetricsBlock}>
+                      <div className={styles.asbTimeRow}>
+                        <div className={styles.asbMetricItem}>
+                          <span className={styles.asbTimeLabel}>Чистыми</span>
+                          <span className={styles.asbTimeVal}>
+                            {formatDurationMinutes(worked)}
+                          </span>
+                        </div>
+                        <div className={styles.asbMetricItemRight}>
+                          <span className={styles.asbTimeLabel}>Паузы</span>
                           <span
-                            className={isPaused ? styles.dotAmber : styles.dotGreen}
-                            aria-hidden="true"
+                            className={
+                              pauses > 0 || isPaused
+                                ? styles.asbTimeValAcc
+                                : styles.asbTimeValMuted
+                            }
+                          >
+                            {pauses > 0
+                              ? formatDurationMinutes(pauses)
+                              : isPaused
+                                ? 'сейчас'
+                                : '0 мин'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className={styles.asbRatioBar} aria-hidden="true">
+                        {memberWorkPct > 0 && (
+                          <span
+                            className={styles.asbRatioWork}
+                            style={{ width: memberWorkPct + '%' }}
                           />
                         )}
-                      </span>
-
-                      <div className={styles.memberInfo}>
-                        <div className={styles.memberNameRow}>
-                          <span className={styles.memberName}>{empFullName(emp)}</span>
-                          {isBrig && (
-                            <span className={styles.brigadierChip}>★ Бригадир</span>
-                          )}
-                        </div>
-                        <div className={styles.memberMeta}>
-                          <span>
-                            с {formatMinskTime(m.started_at)}
-                            {isClosed ? ' до ' + formatMinskTime(m.ended_at) : ''}
-                          </span>
-                          <span className={styles.metaSep}>·</span>
-                          <span>Чистыми: {formatDurationMinutes(worked)}</span>
-                          {pauses > 0 && (
-                            <>
-                              <span className={styles.metaSep}>·</span>
-                              <span>Паузы: {formatDurationMinutes(pauses)}</span>
-                            </>
-                          )}
-                        </div>
+                        {memberPausePct > 0 && (
+                          <span
+                            className={styles.asbRatioPause}
+                            style={{ width: memberPausePct + '%' }}
+                          />
+                        )}
                       </div>
                     </div>
 
-                    <div className={styles.memberRight}>
-                      <span
+                    <div className={styles.asbMemberActions}>
+                      <button
+                        type="button"
                         className={
-                          isClosed
-                            ? styles.badgeClosed
-                            : isPaused
-                              ? styles.badgePause
-                              : styles.badgeActive
+                          isPaused ? styles.asbResumeBtn : styles.asbPauseBtn
                         }
+                        aria-busy={isBusy || undefined}
+                        disabled={isBusy}
+                        onClick={() => handlePauseToggle(m)}
                       >
-                        {isClosed ? 'Завершил' : isPaused ? 'На паузе' : 'На смене'}
-                      </span>
+                        {isBusy && (
+                          <span
+                            className={styles.asbSpinner}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>
+                          {isPaused ? '▶ Вернуть в работу' : 'На паузу'}
+                        </span>
+                      </button>
 
-                      {!isClosed && (
-                        <div className={styles.memberControls}>
-                          <button
-                            type="button"
-                            className={isPaused ? styles.resumeBtn : styles.pauseBtn}
-                            disabled={pending}
-                            onClick={() => handlePauseToggle(m)}
-                          >
-                            {isPaused ? 'С паузы' : 'Пауза'}
-                          </button>
-
-                          <div
-                            className={styles.menuWrap}
-                            ref={isMenuOpen ? menuWrapRef : null}
-                          >
+                      <div
+                        className={styles.asbMoreWrap}
+                        ref={menuOpen ? menuWrapRef : null}
+                      >
+                        <button
+                          type="button"
+                          className={styles.asbMoreBtn}
+                          aria-label={'Действия для ' + empFullName(emp)}
+                          aria-haspopup="menu"
+                          aria-expanded={menuOpen}
+                          disabled={boardPending}
+                          onClick={() =>
+                            setOpenMenuPsId((cur) =>
+                              cur === m.id ? null : m.id,
+                            )
+                          }
+                        >
+                          ⋯
+                        </button>
+                        {menuOpen && (
+                          <div className={styles.asbDropdown} role="menu">
+                            {!isBrig && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className={styles.asbDropdownItem}
+                                onClick={() =>
+                                  handleMakeBrigadier(m.employee_id)
+                                }
+                              >
+                                ★ Сделать бригадиром
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className={styles.dotsBtn}
-                              aria-label="Действия"
-                              aria-expanded={isMenuOpen}
-                              onClick={() =>
-                                setOpenMenuPsId((prev) => (prev === m.id ? null : m.id))
+                              role="menuitem"
+                              className={styles.asbDropdownItem}
+                              disabled={isBrig}
+                              title={
+                                isBrig
+                                  ? 'Сначала передайте роль бригадира другому мастеру'
+                                  : undefined
                               }
+                              onClick={() => handleCloseMember(m)}
                             >
-                              ⋯
+                              Завершить выход
                             </button>
-
-                            {isMenuOpen && (
-                              <div className={styles.menuDropdown} role="menu">
-                                {!isBrig && (
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    className={styles.menuItemGold}
-                                    disabled={pending}
-                                    onClick={() => handleMakeBrigadier(m.employee_id)}
-                                  >
-                                    ★ Назначить бригадиром
-                                  </button>
-                                )}
-                                {isBrig ? (
-                                  <div
-                                    className={styles.menuItemDisabled}
-                                    role="menuitem"
-                                    aria-disabled="true"
-                                  >
-                                    Сначала передайте роль бригадира
-                                  </div>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    className={styles.menuItem}
-                                    disabled={pending}
-                                    onClick={() => handleCloseMember(m)}
-                                  >
-                                    Завершить выход
-                                  </button>
-                                )}
-                              </div>
-                            )}
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
-          </section>
-        </div>
-
-        {/* Правая колонка (30%): добавление мастера ИЛИ сводка */}
-        <aside className={styles.sideColDesktop}>
-          {addPaneOpen ? (
-            renderAddMemberPane()
-          ) : (
-            <div className={styles.sideCard}>
-              <h2 className={styles.sideTitle}>Сводка смены</h2>
-              <div className={styles.summaryBlock}>
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryKey}>На смене</span>
-                  <span className={styles.summaryVal}>{activeCount}</span>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryKey}>На паузе</span>
-                  <span className={styles.summaryVal}>{pausedCount}</span>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryKey}>Завершили выход</span>
-                  <span className={styles.summaryVal}>{finishedCount}</span>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryKey}>Длительность</span>
-                  <span className={styles.summaryVal}>
-                    {formatDurationMinutes(shiftElapsedMin)}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className={styles.calmBtnFull}
-                onClick={() => setAddPaneOpen(true)}
-              >
-                + Добавить мастера в смену
-              </button>
-            </div>
           )}
+        </section>
+
+        {/* Правая колонка: спокойные блоки контекста — Сводка + Таймлайн */}
+        <aside className={styles.asbSideCol}>
+          <section
+            className={styles.asbSidePanel}
+            aria-label="Загрузка постов сегодня"
+          >
+            <div className={styles.asbLoadHead}>
+              <div className={styles.asbLoadHeadTitleWrap}>
+                <h2 className={styles.asbPanelTitle}>Загрузка постов</h2>
+                <span
+                  className={styles.asbLoadBadge}
+                  data-level={postsLoad.loadLevel}
+                >
+                  <span className={styles.asbLoadBadgeDot} aria-hidden="true" />
+                  {postsLoad.loadLevelLabel} · {postsLoad.loadPercent}%
+                </span>
+              </div>
+              <Link href="/" className={styles.asbLoadLink}>
+                Сегодня →
+              </Link>
+            </div>
+
+            {postsLoad.isDayOff ? (
+              <div className={styles.asbLoadNote}>
+                По графику сегодня выходной — слоты записи не открыты.
+              </div>
+            ) : (
+              <>
+                <div className={styles.asbLoadMeterBlock}>
+                  <div
+                    className={styles.asbLoadBarTrack}
+                    role="progressbar"
+                    aria-label="Загрузка постов за сегодня"
+                    aria-valuenow={postsLoad.loadPercent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <span
+                      className={styles.asbLoadBarFill}
+                      data-level={postsLoad.loadLevel}
+                      style={{ width: postsLoad.loadPercent + '%' }}
+                    />
+                  </div>
+
+                  <div className={styles.asbLoadStats}>
+                    <span className={styles.asbLoadStat}>
+                      Занято{' '}
+                      <strong className={styles.asbLoadStatVal}>
+                        {postsLoad.bookedSlots} из {postsLoad.totalSlots}
+                      </strong>
+                    </span>
+                    <span className={styles.asbLoadStat}>
+                      Свободно{' '}
+                      <strong className={styles.asbLoadStatVal}>
+                        {postsLoad.freeSlots}
+                      </strong>
+                    </span>
+                    <span className={styles.asbLoadStat}>
+                      Впереди{' '}
+                      <strong className={styles.asbLoadStatVal}>
+                        {postsLoad.upcomingBookingsCount} зап.
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+
+                <div className={styles.asbSlotsSection}>
+                  <div className={styles.asbSlotsHead}>
+                    <span className={styles.asbSlotsCaption}>
+                      {postsLoad.showingEndedSlots
+                        ? 'День завершён · последние окна'
+                        : 'Ближайшие окна'}
+                    </span>
+                    {postsLoad.workHoursLabel && (
+                      <span className={styles.asbSlotsMeta}>
+                        {postsLoad.postsCount} пост. · {postsLoad.workHoursLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  {postsLoad.upcomingSlots.length === 0 ? (
+                    <div className={styles.asbLoadNote}>
+                      На сегодня слоты не настроены.
+                    </div>
+                  ) : (
+                    <div className={styles.asbSlotsGrid}>
+                      {postsLoad.upcomingSlots.map((slot) => {
+                        const statusText =
+                          slot.status === 'free'
+                            ? 'Свободно'
+                            : slot.status === 'full'
+                              ? 'Занято'
+                              : slot.booked + ' из ' + slot.capacity;
+                        return (
+                          <div
+                            key={slot.time}
+                            className={styles.asbSlotChip}
+                            data-status={slot.status}
+                            title={
+                              slot.hint
+                                ? slot.time + ' — ' + statusText + ' (' + slot.hint + ')'
+                                : slot.time + ' — ' + statusText
+                            }
+                          >
+                            <div className={styles.asbSlotChipTop}>
+                              <span className={styles.asbSlotTime}>
+                                {slot.time}
+                              </span>
+                              <span
+                                className={styles.asbSlotDot}
+                                aria-hidden="true"
+                              />
+                            </div>
+                            <span className={styles.asbSlotStatus}>
+                              {statusText}
+                            </span>
+                            {slot.hint && (
+                              <span className={styles.asbSlotHint}>
+                                {slot.hint}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {postsLoad.bookedSlots === 0 && !postsLoad.fallback && (
+                  <div className={styles.asbLoadSubtleNote}>
+                    На сегодня активных записей пока нет — все {postsLoad.postsCount} поста свободны.
+                  </div>
+                )}
+
+                {postsLoad.fallback && (
+                  <div className={styles.asbLoadSubtleNote}>
+                    Не удалось загрузить записи из базы — показана сетка по настройкам.
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          <section className={styles.asbSidePanel} aria-label="Лента смены">
+            <div className={styles.asbPanelHead}>
+              <div>
+                <h2 className={styles.asbPanelTitle}>Лента смены</h2>
+                <p className={styles.asbPanelSub}>
+                  Реальные события из базы за смену
+                </p>
+              </div>
+              <span className={styles.asbCountPill}>{timeline.length}</span>
+            </div>
+
+            {timeline.length === 0 ? (
+              <p className={styles.asbEmptyTimeline}>Событий пока нет.</p>
+            ) : (
+              <ol className={styles.asbTimeline}>
+                {timeline.map((ev) => (
+                  <li key={ev.id} className={styles.asbTimelineItem}>
+                    <span
+                      className={styles.asbTimelineDot}
+                      data-tone={ev.tone}
+                      aria-hidden="true"
+                    />
+                    <div className={styles.asbTimelineBody}>
+                      <div className={styles.asbTimelineTitle}>{ev.title}</div>
+                      {ev.detail && (
+                        <div className={styles.asbTimelineDetail}>{ev.detail}</div>
+                      )}
+                    </div>
+                    <time className={styles.asbTimelineTime} dateTime={ev.at}>
+                      {formatMinskTime(ev.at)}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         </aside>
       </div>
 
-      {/* Мобильный Bottom Sheet для добавления мастера (<= 980px) */}
-      {addPaneOpen && (
-        <div className={styles.mobileSheetOverlay} role="dialog" aria-modal="true" aria-label="Добавить мастера">
+      {/* Правая выезжающая шторка добавления мастера */}
+      {addModalOpen && (
+        <div
+          className={styles.asbDrawerOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Добавить мастера в смену"
+        >
           <button
             type="button"
-            className={styles.backdrop}
+            className={styles.asbDrawerBackdrop}
             aria-label="Закрыть"
-            onClick={() => setAddPaneOpen(false)}
+            onClick={() => setAddModalOpen(false)}
           />
-          <div className={styles.mobileSheet}>
-            <div className={styles.handle} aria-hidden="true" />
-            {renderAddMemberPane()}
+          <aside className={styles.asbDrawerPanel}>
+            <div className={styles.asbDrawerHead}>
+              <div>
+                <h2 className={styles.asbDrawerTitle}>Добавить мастера в смену</h2>
+                <p className={styles.asbDrawerSub}>
+                  Свободны сейчас: {allAvailableCount}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.asbModalClose}
+                aria-label="Закрыть"
+                onClick={() => setAddModalOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className={styles.asbDrawerSearchWrap}>
+              <input
+                type="search"
+                className={styles.asbSearchInput}
+                placeholder="Поиск по имени или телефону…"
+                value={addQuery}
+                onChange={(e) => setAddQuery(e.target.value)}
+                autoFocus
+              />
+            </div>
+
+            <div className={styles.asbDrawerBody}>
+              {candidates.length === 0 ? (
+                <div className={styles.asbModalEmpty}>
+                  {addQuery.trim()
+                    ? 'Никого не нашли по запросу.'
+                    : 'Все активные сотрудники уже на смене.'}
+                </div>
+              ) : (
+                <div className={styles.asbDrawerList}>
+                  {candidates.map((emp) => {
+                    const isAddingThis = addingEmpId === emp.id;
+                    return (
+                      <div key={emp.id} className={styles.asbCandRow}>
+                        <div className={styles.asbCandInfo}>
+                          <EmployeeAvatar
+                            firstName={emp.first_name}
+                            lastName={emp.last_name}
+                            avatarUrl={emp.avatar_url}
+                            tone={roleTone(emp.role)}
+                            size="sm"
+                          />
+                          <div className={styles.asbCandText}>
+                            <span className={styles.asbCandName}>
+                              {empFullName(emp)}
+                            </span>
+                            <span className={styles.asbCandMeta}>
+                              {emp.role === 'мастер' ? 'Мастер' : emp.role}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className={styles.asbCandAddBtn}
+                          disabled={boardPending || addingEmpId !== null}
+                          onClick={() => handleAddMember(emp.id)}
+                        >
+                          {isAddingThis && (
+                            <span
+                              className={styles.asbSpinner}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>{isAddingThis ? 'Добавляем…' : '+ Добавить'}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className={styles.asbDrawerFoot}>
+              <button
+                type="button"
+                className={styles.asbDrawerDoneBtn}
+                onClick={() => setAddModalOpen(false)}
+              >
+                Готово
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Модалка подтверждения закрытия смены */}
+      {closeModalOpen && (
+        <div
+          className={styles.asbModalOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Закрыть текущую смену"
+        >
+          <button
+            type="button"
+            className={styles.asbModalBackdrop}
+            aria-label="Закрыть"
+            onClick={() => setCloseModalOpen(false)}
+          />
+          <div className={styles.asbModal}>
+            <div className={styles.asbModalHead}>
+              <div>
+                <h2 className={styles.asbModalTitle}>Закрыть текущую смену?</h2>
+                <p className={styles.asbModalSub}>
+                  Автоматически завершатся активные выходы ({activeCount}) и открытые паузы ({pausedCount}).
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.asbModalClose}
+                aria-label="Закрыть"
+                onClick={() => setCloseModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <label className={styles.asbFieldLabel} htmlFor="asb-close-note">
+              Итоговая заметка (необязательно)
+            </label>
+            <input
+              id="asb-close-note"
+              type="text"
+              className={styles.asbSearchInput}
+              maxLength={300}
+              placeholder="Например: задержались на выдаче авто"
+              value={closeNote}
+              onChange={(e) => setCloseNote(e.target.value)}
+            />
+
+            <div className={styles.asbModalFoot}>
+              <button
+                type="button"
+                className={styles.asbSecondaryBtn}
+                disabled={boardPending}
+                onClick={() => setCloseModalOpen(false)}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                className={styles.asbPrimaryBtn}
+                disabled={boardPending}
+                onClick={handleConfirmCloseShift}
+              >
+                {boardPending ? 'Закрываем…' : 'Подтвердить закрытие'}
+              </button>
+            </div>
           </div>
         </div>
       )}
     </div>
   );
 }
+

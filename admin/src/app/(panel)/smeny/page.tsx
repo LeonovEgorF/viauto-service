@@ -4,6 +4,7 @@ import { listEmployees } from '@/lib/employees-store';
 import { listBrigades } from '@/lib/brigades-store';
 import { getActiveShift, listShiftHistory, minskWorkDate } from '@/lib/shifts-store';
 import { getScheduleForDate } from '@/lib/shift-schedule-store';
+import { getTodayPostsLoadSummary } from '@/lib/shift-bookings-summary';
 import { SmenyView, type SmenyTab } from './SmenyView';
 
 export const dynamic = 'force-dynamic';
@@ -45,12 +46,13 @@ export default async function SmenyPage({
   const todayDate = minskWorkDate();
   const currentMonth = todayDate.slice(0, 7);
 
-  const [activeShift, history, brigades, employees, todaySchedule] = await Promise.all([
+  const [activeShift, history, brigades, employees, todaySchedule, todayPostsLoad] = await Promise.all([
     getActiveShift(),
     listShiftHistory(),
     listBrigades(),
     listEmployees(),
     getScheduleForDate(todayDate),
+    getTodayPostsLoadSummary(todayDate),
   ]);
 
   const shiftParam = params.shift ? Number(params.shift) : NaN;
@@ -72,6 +74,7 @@ export default async function SmenyPage({
       initialMonth={currentMonth}
       todayDate={todayDate}
       initialTodaySchedule={todaySchedule}
+      todayPostsLoad={todayPostsLoad}
       initialTab={initialTab}
       initialShiftId={initialShiftId}
     />

@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useMemo, useRef, useState, useTransition } from 'react';
 import { useToast } from '@/components/ToastProvider';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
@@ -8,37 +9,110 @@ import type { ShiftRecord } from '@/lib/shifts-store';
 import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
 import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
 import { openShiftAction } from './actions';
-import { empFullName, pluralMasters, roleTone } from './smeny-helpers';
+import {
+  empFullName,
+  formatHours,
+  formatMinskTime,
+  roleTone,
+  shiftDurationHours,
+} from './smeny-helpers';
 import styles from './smeny.module.css';
 
 interface OpenShiftPaneProps {
   brigades: BrigadeRecord[];
   employees: EmployeeRecord[];
+  todayDate: string;
   todaySchedule?: ShiftScheduleEntry | null;
+  todayClosedShifts?: ShiftRecord[];
   onShiftOpened: (shift: ShiftRecord) => void;
-  onCancel?: () => void;
+  onOpenHistory: (shiftId?: number) => void;
+}
+
+type SourceKey = 'plan' | 'manual' | `brigade:${number}`;
+
+function formatTodayDateLabel(workDate: string): string {
+  const parts = workDate.split('-');
+  if (parts.length !== 3) return workDate;
+  const d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12));
+  if (Number.isNaN(d.getTime())) return workDate;
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Minsk',
+    day: 'numeric',
+    month: 'long',
+  }).format(d);
+}
+
+function pluralShifts(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return n + ' смена';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return n + ' смены';
+  return n + ' смен';
+}
+
+function empInitials(emp: Pick<EmployeeRecord, 'first_name' | 'last_name'>): string {
+  const f = emp.first_name.trim().charAt(0).toUpperCase();
+  const l = (emp.last_name ?? '').trim().charAt(0).toUpperCase();
+  return f + l || '?';
+}
+
+function MiniAvatarStack({
+  members,
+  max = 4,
+}: {
+  members: EmployeeRecord[];
+  max?: number;
+}) {
+  if (members.length === 0) return null;
+  const shown = members.slice(0, max);
+  const extra = members.length - shown.length;
+  return (
+    <span className={styles.ospAvatarStack} aria-hidden="true">
+      {shown.map((emp) => (
+        <span
+          key={emp.id}
+          className={styles.ospMiniAvatar}
+          title={empFullName(emp)}
+        >
+          {emp.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={emp.avatar_url}
+              alt=""
+              className={styles.ospMiniAvatarImg}
+            />
+          ) : (
+            empInitials(emp)
+          )}
+        </span>
+      ))}
+      {extra > 0 && (
+        <span className={styles.ospMiniAvatarExtra}>+{extra}</span>
+      )}
+    </span>
+  );
 }
 
 export function OpenShiftPane({
   brigades,
   employees,
+  todayDate,
   todaySchedule = null,
+  todayClosedShifts = [],
   onShiftOpened,
-  onCancel,
+  onOpenHistory,
 }: OpenShiftPaneProps) {
   const toast = useToast();
   const [pending, startTransition] = useTransition();
+  const [launchSource, setLaunchSource] = useState<'plan' | 'custom' | null>(null);
+  const [overrideMode, setOverrideMode] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
 
   const activeEmployees = useMemo(
     () =>
       employees
         .filter((e) => !e.is_disabled)
-        .sort((a, b) => {
-          const aMaster = a.role === 'мастер' ? 0 : 1;
-          const bMaster = b.role === 'мастер' ? 0 : 1;
-          if (aMaster !== bMaster) return aMaster - bMaster;
-          return empFullName(a).localeCompare(empFullName(b), 'ru');
-        }),
+        .sort((a, b) => empFullName(a).localeCompare(empFullName(b), 'ru')),
     [employees],
   );
 
@@ -46,33 +120,132 @@ export function OpenShiftPane({
     () => new Map(activeEmployees.map((e) => [e.id, e])),
     [activeEmployees],
   );
+
+  const allEmpById = useMemo(
+    () => new Map(employees.map((e) => [e.id, e])),
+    [employees],
+  );
+
   const brigadeById = useMemo(
     () => new Map(brigades.map((b) => [b.id, b])),
     [brigades],
   );
 
-  const hasPlanPrefill = Boolean(
-    todaySchedule && !todaySchedule.isDayOff && todaySchedule.memberIds.length > 0,
-  );
-
-  const [selectedBrigadeId, setSelectedBrigadeId] = useState<number | null>(() =>
-    hasPlanPrefill ? todaySchedule!.brigadeId : null,
-  );
-  const [memberIds, setMemberIds] = useState<number[]>(() =>
-    hasPlanPrefill
-      ? todaySchedule!.memberIds.filter((id) => empById.has(id))
-      : [],
-  );
-  const [brigadierId, setBrigadierId] = useState<number | null>(() => {
-    if (!hasPlanPrefill || !todaySchedule?.brigadierId) return null;
+  const todayPlanInfo = useMemo(() => {
+    if (!todaySchedule || todaySchedule.isDayOff || todaySchedule.memberIds.length === 0) {
+      return null;
+    }
     const validMembers = todaySchedule.memberIds.filter((id) => empById.has(id));
-    return validMembers.includes(todaySchedule.brigadierId)
-      ? todaySchedule.brigadierId
-      : null;
-  });
-  const [note, setNote] = useState<string>(() =>
-    hasPlanPrefill ? todaySchedule?.note ?? '' : '',
+    if (validMembers.length === 0) return null;
+    const brigadier =
+      todaySchedule.brigadierId !== null && validMembers.includes(todaySchedule.brigadierId)
+        ? empById.get(todaySchedule.brigadierId) ?? null
+        : null;
+    const brigade =
+      todaySchedule.brigadeId !== null
+        ? brigadeById.get(todaySchedule.brigadeId) ?? null
+        : null;
+    const memberEmps = validMembers
+      .map((id) => empById.get(id))
+      .filter((e): e is EmployeeRecord => Boolean(e))
+      .sort((a, b) => {
+        if (a.id === brigadier?.id) return -1;
+        if (b.id === brigadier?.id) return 1;
+        return empFullName(a).localeCompare(empFullName(b), 'ru');
+      });
+    return {
+      brigadeId: todaySchedule.brigadeId,
+      brigadeName: brigade?.name ?? 'Свободный состав',
+      validMembers,
+      memberEmps,
+      brigadier,
+      canQuickLaunch: validMembers.length > 0 && brigadier !== null,
+      note: todaySchedule.note,
+    };
+  }, [todaySchedule, empById, brigadeById]);
+
+  const hasValidPlan = Boolean(todayPlanInfo?.canQuickLaunch);
+  const showPlanHero = hasValidPlan && !overrideMode;
+
+  const brigadeCards = useMemo(() => {
+    return brigades
+      .map((b) => {
+        const validMembers = b.member_ids.filter((id) => empById.has(id));
+        const brigadier =
+          b.brigadier_id !== null && validMembers.includes(b.brigadier_id)
+            ? empById.get(b.brigadier_id) ?? null
+            : null;
+        const memberEmps = validMembers
+          .map((id) => empById.get(id))
+          .filter((e): e is EmployeeRecord => Boolean(e))
+          .sort((a, bEmp) => {
+            if (a.id === brigadier?.id) return -1;
+            if (bEmp.id === brigadier?.id) return 1;
+            return empFullName(a).localeCompare(empFullName(bEmp), 'ru');
+          });
+        return {
+          brigade: b,
+          validMembers,
+          memberEmps,
+          brigadier,
+          isReady: validMembers.length > 0 && brigadier !== null,
+        };
+      })
+      .filter((item) => {
+        if (
+          todayPlanInfo?.canQuickLaunch &&
+          todayPlanInfo.brigadeId === item.brigade.id &&
+          todayPlanInfo.brigadier?.id === item.brigadier?.id &&
+          todayPlanInfo.validMembers.length === item.validMembers.length &&
+          todayPlanInfo.validMembers.every((id) => item.validMembers.includes(id))
+        ) {
+          return false;
+        }
+        return true;
+      });
+  }, [brigades, empById, todayPlanInfo]);
+
+  const initialSelection = useMemo(() => {
+    if (todayPlanInfo?.canQuickLaunch) {
+      return {
+        source: 'plan' as SourceKey,
+        brigadeId: todayPlanInfo.brigadeId,
+        memberIds: todayPlanInfo.validMembers,
+        brigadierId: todayPlanInfo.brigadier!.id,
+        editing: false,
+      };
+    }
+    const firstReady = brigadeCards.find((c) => c.isReady);
+    if (firstReady) {
+      return {
+        source: (`brigade:${firstReady.brigade.id}`) as SourceKey,
+        brigadeId: firstReady.brigade.id,
+        memberIds: firstReady.validMembers,
+        brigadierId: firstReady.brigadier!.id,
+        editing: false,
+      };
+    }
+    return {
+      source: 'manual' as SourceKey,
+      brigadeId: null,
+      memberIds: [] as number[],
+      brigadierId: null as number | null,
+      editing: true,
+    };
+  }, [todayPlanInfo, brigadeCards]);
+
+  const [sourceKey, setSourceKey] = useState<SourceKey>(() => initialSelection.source);
+  const [selectedBrigadeId, setSelectedBrigadeId] = useState<number | null>(
+    () => initialSelection.brigadeId,
   );
+  const [memberIds, setMemberIds] = useState<number[]>(() => initialSelection.memberIds);
+  const [brigadierId, setBrigadierId] = useState<number | null>(
+    () => initialSelection.brigadierId,
+  );
+  const [isEditingRoster, setIsEditingRoster] = useState<boolean>(
+    () => initialSelection.editing,
+  );
+  const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const selectedSet = useMemo(() => new Set(memberIds), [memberIds]);
@@ -80,20 +253,101 @@ export function OpenShiftPane({
     selectedBrigadeId !== null ? brigadeById.get(selectedBrigadeId) ?? null : null;
   const brigadierEmp = brigadierId !== null ? empById.get(brigadierId) ?? null : null;
 
-  function applyBrigade(b: BrigadeRecord) {
-    setError(null);
-    if (selectedBrigadeId === b.id) {
-      setSelectedBrigadeId(null);
-      return;
+  const todayStats = useMemo(() => {
+    let hours = 0;
+    for (const s of todayClosedShifts) {
+      hours += shiftDurationHours(s);
     }
-    const validMembers = b.member_ids.filter((id) => empById.has(id));
-    setSelectedBrigadeId(b.id);
-    setMemberIds(validMembers);
-    if (b.brigadier_id && validMembers.includes(b.brigadier_id)) {
-      setBrigadierId(b.brigadier_id);
-    } else {
+    return {
+      count: todayClosedShifts.length,
+      hoursLabel: formatHours(hours),
+    };
+  }, [todayClosedShifts]);
+
+  const selectedEmployees = useMemo(() => {
+    const list = memberIds
+      .map((id) => empById.get(id))
+      .filter((e): e is EmployeeRecord => Boolean(e));
+    return list.sort((a, b) => {
+      if (a.id === brigadierId) return -1;
+      if (b.id === brigadierId) return 1;
+      return empFullName(a).localeCompare(empFullName(b), 'ru');
+    });
+  }, [memberIds, empById, brigadierId]);
+
+  const visibleEmployees = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return activeEmployees;
+    return activeEmployees.filter((emp) => {
+      const name = empFullName(emp).toLowerCase();
+      const phone = (emp.phone ?? '').toLowerCase();
+      return name.includes(q) || phone.includes(q);
+    });
+  }, [activeEmployees, query]);
+
+  function scrollTopSmooth() {
+    if (typeof window === 'undefined') return;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    rootRef.current?.scrollIntoView({
+      behavior: prefersReduced ? 'auto' : 'smooth',
+      block: 'nearest',
+    });
+  }
+
+  function enterOverrideMode() {
+    setError(null);
+    setOverrideMode(true);
+    scrollTopSmooth();
+  }
+
+  function returnToPlanMode() {
+    setError(null);
+    setOverrideMode(false);
+    scrollTopSmooth();
+  }
+
+  function selectPlanCard() {
+    if (!todayPlanInfo) return;
+    setError(null);
+    setQuery('');
+    setSourceKey('plan');
+    setSelectedBrigadeId(todayPlanInfo.brigadeId);
+    setMemberIds(todayPlanInfo.validMembers);
+    setBrigadierId(todayPlanInfo.brigadier?.id ?? null);
+    setIsEditingRoster(!todayPlanInfo.canQuickLaunch);
+  }
+
+  function selectBrigadeCard(item: {
+    brigade: BrigadeRecord;
+    validMembers: number[];
+    brigadier: EmployeeRecord | null;
+    isReady: boolean;
+  }) {
+    setError(null);
+    setQuery('');
+    setSourceKey(`brigade:${item.brigade.id}`);
+    setSelectedBrigadeId(item.brigade.id);
+    setMemberIds(item.validMembers);
+    setBrigadierId(item.brigadier?.id ?? null);
+    setIsEditingRoster(!item.isReady);
+  }
+
+  function selectManualCard() {
+    setError(null);
+    setQuery('');
+    if (sourceKey !== 'manual') {
+      setSourceKey('manual');
+      setSelectedBrigadeId(null);
+      setMemberIds([]);
       setBrigadierId(null);
     }
+    setIsEditingRoster(true);
+  }
+
+  function clearSelection() {
+    setError(null);
+    setMemberIds([]);
+    setBrigadierId(null);
   }
 
   function toggleMember(empId: number) {
@@ -116,290 +370,935 @@ export function OpenShiftPane({
     setBrigadierId((prev) => (prev === empId ? null : empId));
   }
 
-  const canOpen = memberIds.length > 0 && brigadierId !== null && selectedSet.has(brigadierId);
+  const canOpen =
+    memberIds.length > 0 && brigadierId !== null && selectedSet.has(brigadierId);
 
-  function handleOpenShift() {
-    if (!canOpen || pending) return;
+  const showEditMode =
+    sourceKey === 'manual' || isEditingRoster || !canOpen;
+
+  const teamLabel =
+    sourceKey === 'plan' && todayPlanInfo
+      ? todayPlanInfo.brigadeName
+      : selectedBrigade
+        ? selectedBrigade.name
+        : 'Свободный состав';
+
+  function handleLaunchPlan() {
+    if (!todayPlanInfo?.canQuickLaunch || pending) return;
     setError(null);
+    setLaunchSource('plan');
     startTransition(async () => {
       const res = await openShiftAction({
-        brigadeId: selectedBrigadeId,
-        brigadierId,
-        memberIds,
-        note: note.trim() || null,
+        brigadeId: todayPlanInfo.brigadeId,
+        brigadierId: todayPlanInfo.brigadier!.id,
+        memberIds: todayPlanInfo.validMembers,
+        note: todayPlanInfo.note ?? null,
       });
+      setLaunchSource(null);
       if (!res.ok) {
         setError(res.error);
         toast.error(res.error);
         return;
       }
-      toast.success('Смена открыта');
+      toast.success('Смена открыта по графику');
       onShiftOpened(res.shift);
     });
   }
 
+  function handleOpenShift() {
+    if (!canOpen || pending) return;
+    setError(null);
+    setLaunchSource('custom');
+    startTransition(async () => {
+      const res = await openShiftAction({
+        brigadeId: selectedBrigadeId,
+        brigadierId,
+        memberIds,
+        note: sourceKey === 'plan' ? todayPlanInfo?.note ?? null : null,
+      });
+      setLaunchSource(null);
+      if (!res.ok) {
+        setError(res.error);
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        sourceKey === 'plan' ? 'Смена открыта по графику' : 'Смена открыта',
+      );
+      onShiftOpened(res.shift);
+    });
+  }
+
+  const todayLabel = formatTodayDateLabel(todayDate);
+
   return (
-    <div className={styles.openWrap}>
-      {hasPlanPrefill && (
-        <div className={styles.planBanner} role="status">
-          <span className={styles.planBannerDot} aria-hidden="true" />
-          <div className={styles.planBannerText}>
-            <strong>Подставлено из графика на сегодня</strong>
-            {todaySchedule?.note && (
-              <span className={styles.planBannerNote}> · {todaySchedule.note}</span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {todaySchedule?.isDayOff && (
-        <div className={styles.amberHint} role="status">
-          По графику сегодня выходной, но вы можете открыть смену вручную
-        </div>
-      )}
-
-      <div className={styles.layout}>
-        {/* Левая колонка (70%): выбор бригады + состав смены */}
-        <div className={styles.mainCol}>
-          {brigades.length > 0 && (
-            <section className={styles.card}>
-              <div className={styles.sectionHead}>
-                <div>
-                  <h2 className={styles.sectionTitle}>Готовые бригады</h2>
-                  <p className={styles.sectionSub}>
-                    Клик по бригаде сразу подставит её состав и бригадира
-                  </p>
-                </div>
-                {selectedBrigadeId !== null && (
-                  <button
-                    type="button"
-                    className={styles.ghostBtnSm}
-                    onClick={() => setSelectedBrigadeId(null)}
-                  >
-                    Собрать вручную
-                  </button>
-                )}
+    <div ref={rootRef} className={styles.asbWrap}>
+      {showPlanHero && todayPlanInfo ? (
+        /* Режим 1: На сегодня есть валидный план — главный Hero-блок запуска по графику */
+        <section
+          key="hero-plan"
+          className={[styles.ospHeroMain, styles.ospSwapIn].join(' ')}
+          aria-label="Смена по графику"
+        >
+          <div className={styles.asbHeroTop}>
+            <div className={styles.asbHeroLead}>
+              <div className={styles.asbHeroEyebrow}>
+                <span className={styles.ospChoicePlanTag}>По графику</span>
+                <span className={styles.ospStatusPillIdle}>
+                  <span className={styles.ospStatusDot} aria-hidden="true" />
+                  Смена закрыта
+                </span>
+                <span className={styles.asbOpenedAt}>{todayLabel}</span>
               </div>
 
-              <div className={styles.brigadeGrid}>
-                {brigades.map((b) => {
-                  const activeMembers = b.member_ids
-                    .map((id) => empById.get(id))
-                    .filter((e): e is EmployeeRecord => Boolean(e));
-                  const bBrigadier =
-                    b.brigadier_id !== null ? empById.get(b.brigadier_id) ?? null : null;
-                  const isReady = activeMembers.length > 0 && bBrigadier !== null;
-                  const isPicked = selectedBrigadeId === b.id;
-
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      className={isPicked ? styles.brigadeCardOn : styles.brigadeCard}
-                      onClick={() => applyBrigade(b)}
-                    >
-                      <div className={styles.brigadeCardTop}>
-                        <span className={styles.brigadeCardName}>{b.name}</span>
-                        <span
-                          className={
-                            isReady ? styles.readyPill : styles.needsBrigPill
-                          }
-                        >
-                          <span className={styles.pillDot} aria-hidden="true" />
-                          {isReady ? 'Готова к смене' : 'Нужен бригадир'}
-                        </span>
-                      </div>
-
-                      <div className={styles.brigadeCardMid}>
-                        <div className={styles.avatarStack}>
-                          {activeMembers.slice(0, 5).map((m) => (
-                            <span key={m.id} className={styles.stackItem}>
-                              <EmployeeAvatar
-                                firstName={m.first_name}
-                                lastName={m.last_name}
-                                avatarUrl={m.avatar_url}
-                                tone={roleTone(m.role)}
-                                size="sm"
-                              />
-                            </span>
-                          ))}
-                          {activeMembers.length > 5 && (
-                            <span className={styles.stackMore}>
-                              +{activeMembers.length - 5}
-                            </span>
-                          )}
-                        </div>
-                        <span className={styles.brigadeCount}>
-                          {pluralMasters(activeMembers.length)}
-                        </span>
-                      </div>
-
-                      <div className={styles.brigadeCardFoot}>
-                        {bBrigadier ? (
-                          <span className={styles.goldTag}>
-                            <span aria-hidden="true">★</span> {empFullName(bBrigadier)}
-                          </span>
-                        ) : (
-                          <span className={styles.mutedHint}>Бригадир не назначен</span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          <section className={styles.card}>
-            <div className={styles.sectionHead}>
-              <div>
-                <h2 className={styles.sectionTitle}>Состав на сегодня</h2>
-                <p className={styles.sectionSub}>
-                  Отметьте мастеров, кто выходит на смену, и назначьте бригадира (★)
+              <div className={styles.ospHeroTitleBlock}>
+                <h2 className={styles.ospHeroTitle}>
+                  {todayPlanInfo.brigadeId !== null
+                    ? todayPlanInfo.brigadeName
+                    : 'Смена по графику'}
+                </h2>
+                <p className={styles.ospPlanHeroSub}>
+                  <span className={styles.asbBrigadierStar} aria-hidden="true">
+                    ★
+                  </span>{' '}
+                  Бригадир:{' '}
+                  <strong>{empFullName(todayPlanInfo.brigadier!)}</strong> ·{' '}
+                  {todayPlanInfo.validMembers.length} чел.
                 </p>
               </div>
-              <span className={styles.countBadge}>
-                Выбрано: {memberIds.length}
+            </div>
+
+            <div className={styles.ospHeroRightStack}>
+              {todayStats.count > 0 ? (
+                <div className={styles.ospDaySummaryPill}>
+                  <span className={styles.ospDaySummaryText}>
+                    Сегодня: {pluralShifts(todayStats.count)} ·{' '}
+                    {todayStats.hoursLabel}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.ospTextLink}
+                    onClick={() => onOpenHistory()}
+                  >
+                    История →
+                  </button>
+                </div>
+              ) : (
+                <span className={styles.ospDaySummaryMuted}>
+                  Сегодня смен ещё не было
+                </span>
+              )}
+
+              <Link
+                href={'/grafik?day=' + todayDate}
+                className={styles.ospTextLink}
+              >
+                Изменить в графике →
+              </Link>
+            </div>
+          </div>
+
+          <div className={styles.ospPlanHeroBody}>
+            <div className={styles.ospPreviewGrid}>
+              {todayPlanInfo.memberEmps.map((emp) => {
+                const isBrig = emp.id === todayPlanInfo.brigadier?.id;
+                return (
+                  <div
+                    key={emp.id}
+                    className={
+                      isBrig ? styles.ospPreviewCardBrig : styles.ospPreviewCard
+                    }
+                  >
+                    <EmployeeAvatar
+                      firstName={emp.first_name}
+                      lastName={emp.last_name}
+                      avatarUrl={emp.avatar_url}
+                      tone={roleTone(emp.role)}
+                      size="sm"
+                    />
+                    <div className={styles.ospPreviewText}>
+                      <span className={styles.ospPreviewName}>
+                        {empFullName(emp)}
+                      </span>
+                      <span className={styles.ospPreviewRole}>
+                        {emp.role === 'мастер' ? 'Мастер' : emp.role}
+                      </span>
+                    </div>
+                    {isBrig && (
+                      <span className={styles.ospPreviewBrigBadge}>
+                        ★ Бригадир
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {todayPlanInfo.note && (
+              <p className={styles.ospPlanNote}>{todayPlanInfo.note}</p>
+            )}
+          </div>
+
+          {error && (
+            <div className={styles.ospErrorBar} role="alert">
+              {error}
+            </div>
+          )}
+
+          <div className={styles.ospLaunchBar}>
+            <div className={styles.ospLaunchLeft}>
+              <MiniAvatarStack members={todayPlanInfo.memberEmps} />
+              <span className={styles.ospStatusReady}>
+                <span className={styles.ospReadyDot} aria-hidden="true" />
+                <span>Готово к запуску по графику</span>
               </span>
             </div>
 
-            {activeEmployees.length === 0 ? (
-              <div className={styles.emptyBox}>
-                Нет активных сотрудников. Сначала добавьте мастеров в разделе «Персонал».
+            <button
+              type="button"
+              className={styles.ospLaunchPrimaryBtn}
+              disabled={pending}
+              onClick={handleLaunchPlan}
+            >
+              {pending && launchSource === 'plan'
+                ? 'Открываем…'
+                : '▶ Открыть смену по графику'}
+            </button>
+          </div>
+        </section>
+      ) : (
+        /* Режим 2 (overrideMode при наличии плана) или Режим 3 (плана нет): полный пульт «Открыть смену» */
+        <section
+          key={hasValidPlan ? 'hero-override' : 'hero-default'}
+          className={[
+            styles.ospHeroMain,
+            hasValidPlan ? styles.ospSwapIn : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          aria-label="Открыть смену"
+        >
+          {/* Шапка */}
+          <div className={styles.asbHeroTop}>
+            <div className={styles.asbHeroLead}>
+              <div className={styles.asbHeroEyebrow}>
+                <span className={styles.ospStatusPillIdle}>
+                  <span className={styles.ospStatusDot} aria-hidden="true" />
+                  Смена закрыта
+                </span>
+                <span className={styles.asbOpenedAt}>{todayLabel}</span>
               </div>
-            ) : (
-              <div className={styles.pickList}>
-                {activeEmployees.map((emp) => {
-                  const checked = selectedSet.has(emp.id);
-                  const isBrig = brigadierId === emp.id;
 
-                  return (
-                    <div
-                      key={emp.id}
+              <div className={styles.ospHeroTitleBlock}>
+                <h2 className={styles.ospHeroTitle}>Открыть смену</h2>
+              </div>
+            </div>
+
+            <div className={styles.ospHeroDayMeta}>
+              {hasValidPlan && (
+                <button
+                  type="button"
+                  className={styles.ospReturnPlanBtn}
+                  onClick={returnToPlanMode}
+                >
+                  ← Вернуться к плану
+                </button>
+              )}
+
+              {todayStats.count > 0 ? (
+                <div className={styles.ospDaySummaryPill}>
+                  <span className={styles.ospDaySummaryText}>
+                    Сегодня: {pluralShifts(todayStats.count)} ·{' '}
+                    {todayStats.hoursLabel}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.ospTextLink}
+                    onClick={() => onOpenHistory()}
+                  >
+                    История →
+                  </button>
+                </div>
+              ) : (
+                <span className={styles.ospDaySummaryMuted}>
+                  Сегодня смен ещё не было
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Шаг 01 — Карточки выбора команды */}
+          <div className={styles.ospStepBlock}>
+            <div className={styles.ospStepLabel}>
+              <span className={styles.ospStepNum}>01</span>
+              <span>Выберите команду</span>
+            </div>
+
+            <div
+              className={styles.ospChoiceGrid}
+              role="group"
+              aria-label="Выбор команды для запуска смены"
+            >
+              {todayPlanInfo?.canQuickLaunch && (
+                <button
+                  type="button"
+                  className={
+                    sourceKey === 'plan'
+                      ? styles.ospChoiceCardOn
+                      : styles.ospChoiceCard
+                  }
+                  aria-pressed={sourceKey === 'plan'}
+                  onClick={selectPlanCard}
+                >
+                  <div className={styles.ospChoiceTop}>
+                    <span className={styles.ospChoicePlanTag}>По графику</span>
+                    <span
                       className={
-                        isBrig
-                          ? styles.pickRowGold
-                          : checked
-                            ? styles.pickRowOn
-                            : styles.pickRow
+                        sourceKey === 'plan' ? styles.ospRadioOn : styles.ospRadio
                       }
+                      aria-hidden="true"
                     >
-                      <button
-                        type="button"
-                        className={styles.pickRowMain}
-                        onClick={() => toggleMember(emp.id)}
-                        aria-pressed={checked}
+                      {sourceKey === 'plan' ? '✓' : ''}
+                    </span>
+                  </div>
+
+                  <div className={styles.ospChoiceMid}>
+                    <strong className={styles.ospChoiceName}>
+                      {todayPlanInfo.brigadeName}
+                    </strong>
+                    <span className={styles.ospChoiceMeta}>
+                      <span
+                        className={styles.asbBrigadierStar}
+                        aria-hidden="true"
                       >
-                        <span
-                          className={checked ? styles.checkBoxOn : styles.checkBox}
-                          aria-hidden="true"
-                        >
-                          {checked ? '✓' : ''}
+                        ★
+                      </span>{' '}
+                      {empFullName(todayPlanInfo.brigadier!)}
+                    </span>
+                  </div>
+
+                  <div className={styles.ospChoiceFoot}>
+                    <MiniAvatarStack members={todayPlanInfo.memberEmps} />
+                    <span className={styles.ospChoiceCount}>
+                      {todayPlanInfo.validMembers.length} чел.
+                    </span>
+                  </div>
+                </button>
+              )}
+
+              {brigadeCards.map((item) => {
+                const key: SourceKey = `brigade:${item.brigade.id}`;
+                const active = sourceKey === key;
+                return (
+                  <button
+                    key={item.brigade.id}
+                    type="button"
+                    className={
+                      active ? styles.ospChoiceCardOn : styles.ospChoiceCard
+                    }
+                    aria-pressed={active}
+                    onClick={() => selectBrigadeCard(item)}
+                  >
+                    <div className={styles.ospChoiceTop}>
+                      <strong className={styles.ospChoiceName}>
+                        {item.brigade.name}
+                      </strong>
+                      <span
+                        className={active ? styles.ospRadioOn : styles.ospRadio}
+                        aria-hidden="true"
+                      >
+                        {active ? '✓' : ''}
+                      </span>
+                    </div>
+
+                    <div className={styles.ospChoiceMid}>
+                      {item.brigadier ? (
+                        <span className={styles.ospChoiceMeta}>
+                          <span
+                            className={styles.asbBrigadierStar}
+                            aria-hidden="true"
+                          >
+                            ★
+                          </span>{' '}
+                          {empFullName(item.brigadier)}
                         </span>
+                      ) : (
+                        <span className={styles.ospChoiceWarnBadge}>
+                          Нужен бригадир
+                        </span>
+                      )}
+                    </div>
+
+                    <div className={styles.ospChoiceFoot}>
+                      <MiniAvatarStack members={item.memberEmps} />
+                      <span className={styles.ospChoiceCount}>
+                        {item.validMembers.length} чел.
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                className={
+                  sourceKey === 'manual'
+                    ? styles.ospChoiceCardManualOn
+                    : styles.ospChoiceCardManual
+                }
+                aria-pressed={sourceKey === 'manual'}
+                onClick={selectManualCard}
+              >
+                <div className={styles.ospChoiceTop}>
+                  <span
+                    className={
+                      sourceKey === 'manual'
+                        ? styles.ospManualIconOn
+                        : styles.ospManualIcon
+                    }
+                    aria-hidden="true"
+                  >
+                    +
+                  </span>
+                  <span
+                    className={
+                      sourceKey === 'manual'
+                        ? styles.ospRadioOn
+                        : styles.ospRadio
+                    }
+                    aria-hidden="true"
+                  >
+                    {sourceKey === 'manual' ? '✓' : ''}
+                  </span>
+                </div>
+
+                <div className={styles.ospChoiceMid}>
+                  <strong className={styles.ospChoiceName}>
+                    Собрать вручную
+                  </strong>
+                  <span className={styles.ospChoiceMeta}>
+                    Выбрать мастеров и бригадира
+                  </span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Шаг 02 — Состав выбранной команды */}
+          <div className={styles.ospRosterSection}>
+            {!showEditMode ? (
+              <>
+                <div className={styles.ospRosterHead}>
+                  <div className={styles.ospRosterHeadLeft}>
+                    <div className={styles.ospStepLabel}>
+                      <span className={styles.ospStepNum}>02</span>
+                      <span>Проверьте состав</span>
+                    </div>
+                    <span className={styles.ospRosterCountPill}>
+                      {selectedEmployees.length} чел.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.ospEditToggleBtn}
+                    onClick={() => setIsEditingRoster(true)}
+                  >
+                    Изменить состав
+                  </button>
+                </div>
+
+                <div className={styles.ospPreviewGrid}>
+                  {selectedEmployees.map((emp) => {
+                    const isBrig = emp.id === brigadierId;
+                    return (
+                      <div
+                        key={emp.id}
+                        className={
+                          isBrig
+                            ? styles.ospPreviewCardBrig
+                            : styles.ospPreviewCard
+                        }
+                      >
                         <EmployeeAvatar
                           firstName={emp.first_name}
                           lastName={emp.last_name}
                           avatarUrl={emp.avatar_url}
                           tone={roleTone(emp.role)}
-                          size="md"
+                          size="sm"
                         />
-                        <span className={styles.pickInfo}>
-                          <span className={styles.pickName}>{empFullName(emp)}</span>
-                          <span className={styles.pickRole}>
-                            {emp.role === 'мастер' ? 'Мастер' : emp.role}
-                            {emp.phone ? ' · ' + emp.phone : ''}
+                        <div className={styles.ospPreviewText}>
+                          <span className={styles.ospPreviewName}>
+                            {empFullName(emp)}
                           </span>
-                        </span>
-                      </button>
+                          <span className={styles.ospPreviewRole}>
+                            {emp.role === 'мастер' ? 'Мастер' : emp.role}
+                          </span>
+                        </div>
+                        {isBrig && (
+                          <span className={styles.ospPreviewBrigBadge}>
+                            ★ Бригадир
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={styles.ospRosterHead}>
+                  <div className={styles.ospRosterHeadLeft}>
+                    <div className={styles.ospStepLabel}>
+                      <span className={styles.ospStepNum}>02</span>
+                      <span>
+                        {sourceKey === 'manual'
+                          ? 'Соберите состав'
+                          : 'Изменить состав: ' + teamLabel}
+                      </span>
+                    </div>
+                    {!canOpen && memberIds.length > 0 && (
+                      <span className={styles.ospRosterHintWarn}>
+                        ★ Назначьте бригадира
+                      </span>
+                    )}
+                  </div>
 
+                  <div className={styles.ospRosterTools}>
+                    <div className={styles.ospSearchWrap}>
+                      <input
+                        type="search"
+                        className={styles.ospSearchInput}
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Поиск по имени или телефону…"
+                        aria-label="Поиск мастера по имени или телефону"
+                      />
+                      {query && (
+                        <button
+                          type="button"
+                          className={styles.ospSearchClear}
+                          onClick={() => setQuery('')}
+                          aria-label="Очистить поиск"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+
+                    {sourceKey !== 'manual' && canOpen && (
                       <button
                         type="button"
-                        className={isBrig ? styles.starBtnOn : styles.starBtn}
-                        onClick={() => pickBrigadier(emp.id)}
-                        title={isBrig ? 'Снять бригадира' : 'Назначить бригадиром'}
+                        className={styles.ospEditToggleBtn}
+                        onClick={() => {
+                          setQuery('');
+                          setIsEditingRoster(false);
+                        }}
                       >
-                        <span aria-hidden="true">★</span>
-                        <span>{isBrig ? 'Бригадир' : 'Бригадиром'}</span>
+                        Свернуть
                       </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        </div>
+                    )}
+                  </div>
+                </div>
 
-        {/* Правая колонка (30%): сводка и запуск смены */}
-        <aside className={styles.sideCol}>
-          <div className={styles.sideCard}>
-            <div className={styles.sideHeadRow}>
-              <div>
-                <h2 className={styles.sideTitle}>Открыть смену</h2>
-                <p className={styles.sideSub}>
-                  После запуска мастера появятся в статусе «На смене».
-                </p>
-              </div>
-              {onCancel && (
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  aria-label="Свернуть форму"
-                  onClick={onCancel}
-                >
-                  ✕
-                </button>
+                {visibleEmployees.length > 0 ? (
+                  <div className={styles.ospMemberGrid}>
+                    {visibleEmployees.map((emp) => {
+                      const checked = selectedSet.has(emp.id);
+                      const isBrigadier = brigadierId === emp.id;
+                      return (
+                        <div
+                          key={emp.id}
+                          className={[
+                            styles.ospEmpCard,
+                            checked ? styles.ospEmpCardOn : '',
+                            isBrigadier ? styles.ospEmpCardBrig : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                        >
+                          <button
+                            type="button"
+                            className={styles.ospEmpPickBtn}
+                            onClick={() => toggleMember(emp.id)}
+                            aria-pressed={checked}
+                          >
+                            <EmployeeAvatar
+                              firstName={emp.first_name}
+                              lastName={emp.last_name}
+                              avatarUrl={emp.avatar_url}
+                              tone={roleTone(emp.role)}
+                              size="sm"
+                            />
+                            <span className={styles.ospEmpInfo}>
+                              <span className={styles.ospEmpName}>
+                                {empFullName(emp)}
+                              </span>
+                              <span className={styles.ospEmpRole}>
+                                {emp.role === 'мастер' ? 'Мастер' : emp.role}
+                              </span>
+                            </span>
+                          </button>
+
+                          <div className={styles.ospEmpRight}>
+                            <button
+                              type="button"
+                              className={
+                                isBrigadier
+                                  ? styles.ospStarBtnOn
+                                  : styles.ospStarBtn
+                              }
+                              onClick={() => pickBrigadier(emp.id)}
+                              aria-pressed={isBrigadier}
+                              aria-label={
+                                isBrigadier
+                                  ? 'Снять роль бригадира: ' + empFullName(emp)
+                                  : 'Назначить бригадиром: ' + empFullName(emp)
+                              }
+                              title={
+                                isBrigadier
+                                  ? 'Бригадир смены'
+                                  : 'Назначить бригадиром'
+                              }
+                            >
+                              <span aria-hidden="true">★</span>
+                              {isBrigadier && (
+                                <span className={styles.ospStarLabel}>
+                                  Бригадир
+                                </span>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              className={
+                                checked ? styles.ospCheckOn : styles.ospCheck
+                              }
+                              onClick={() => toggleMember(emp.id)}
+                              aria-pressed={checked}
+                              aria-label={
+                                checked
+                                  ? 'Убрать из смены: ' + empFullName(emp)
+                                  : 'Добавить в смену: ' + empFullName(emp)
+                              }
+                            >
+                              {checked ? '✓' : ''}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className={styles.ospEmptySearch}>
+                    <span>
+                      {query
+                        ? 'Никого не найдено по запросу «' + query.trim() + '»'
+                        : 'Нет активных сотрудников'}
+                    </span>
+                    {query && (
+                      <button
+                        type="button"
+                        className={styles.ospTextLink}
+                        onClick={() => setQuery('')}
+                      >
+                        Сбросить поиск
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {error && (
+            <div className={styles.ospErrorBar} role="alert">
+              {error}
+            </div>
+          )}
+
+          {/* Выразительная панель запуска */}
+          <div className={styles.ospLaunchBar}>
+            <div className={styles.ospLaunchLeft}>
+              {selectedEmployees.length > 0 && (
+                <MiniAvatarStack members={selectedEmployees} />
               )}
+
+              <div className={styles.ospLaunchStatus}>
+                {canOpen ? (
+                  <span className={styles.ospStatusReady}>
+                    <span className={styles.ospReadyDot} aria-hidden="true" />
+                    <span>
+                      Готово к запуску:{' '}
+                      <strong>{teamLabel}</strong> · ★{' '}
+                      {empFullName(brigadierEmp!)} · {memberIds.length} чел.
+                    </span>
+                  </span>
+                ) : memberIds.length > 0 ? (
+                  <span className={styles.ospStatusNeedBrig}>
+                    <span className={styles.ospNeedBrigPill}>
+                      ★ Назначьте бригадира
+                    </span>
+                    <span className={styles.ospNeedBrigCount}>
+                      Выбрано {memberIds.length} чел.
+                    </span>
+                  </span>
+                ) : (
+                  <span className={styles.ospFootSummary}>
+                    Выберите хотя бы одного мастера и назначьте бригадира
+                  </span>
+                )}
+
+                {showEditMode && memberIds.length > 0 && (
+                  <button
+                    type="button"
+                    className={styles.ospClearLink}
+                    onClick={clearSelection}
+                    disabled={pending}
+                  >
+                    Очистить
+                  </button>
+                )}
+              </div>
             </div>
-
-            <div className={styles.summaryBlock}>
-              <div className={styles.summaryRow}>
-                <span className={styles.summaryKey}>Бригада</span>
-                <span className={styles.summaryVal}>
-                  {selectedBrigade ? selectedBrigade.name : 'Свободный состав'}
-                </span>
-              </div>
-              <div className={styles.summaryRow}>
-                <span className={styles.summaryKey}>Участников</span>
-                <span className={styles.summaryVal}>{memberIds.length}</span>
-              </div>
-              <div className={styles.summaryRow}>
-                <span className={styles.summaryKey}>Бригадир</span>
-                <span className={brigadierEmp ? styles.summaryValGold : styles.summaryValWarn}>
-                  {brigadierEmp ? '★ ' + empFullName(brigadierEmp) : 'Не выбран'}
-                </span>
-              </div>
-            </div>
-
-            {!brigadierEmp && (
-              <div className={styles.amberHint} role="status">
-                Выберите бригадира, чтобы открыть смену
-              </div>
-            )}
-
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>Заметка (необязательно)</span>
-              <textarea
-                className={styles.textarea}
-                rows={2}
-                maxLength={300}
-                placeholder="Например: высокий сезон, усиленный выход"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-
-            {error && <div className={styles.errorBox}>{error}</div>}
 
             <button
               type="button"
-              className={styles.primaryBtnFull}
+              className={styles.ospLaunchPrimaryBtn}
               disabled={!canOpen || pending}
               onClick={handleOpenShift}
             >
-              {pending ? 'Открываем смену…' : 'Открыть смену'}
+              {pending && launchSource === 'custom'
+                ? 'Открываем…'
+                : '▶ Открыть смену'}
             </button>
           </div>
-        </aside>
+        </section>
+      )}
+
+      {/* Второстепенные спокойные блоки дня — 2 равные колонки */}
+      <div className={styles.ospBottomGrid}>
+        {/* Левая карточка: меняется местами с главным блоком при наличии плана */}
+        {showPlanHero ? (
+          <section
+            key="left-override-trigger"
+            className={[styles.ospSecondaryPanel, styles.ospSwapIn].join(' ')}
+            aria-label="Другая бригада или состав"
+          >
+            <div className={styles.asbPanelHead}>
+              <h2 className={styles.asbPanelTitle}>Другая бригада или состав</h2>
+            </div>
+
+            <div className={styles.ospPlanStub}>
+              <p className={styles.ospPlanStubDesc}>
+                Нужно заменить мастера, выбрать другую бригаду или собрать
+                состав вручную?
+              </p>
+              <button
+                type="button"
+                className={styles.ospPlanStubBtn}
+                onClick={enterOverrideMode}
+              >
+                Изменить состав / выбрать другую
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section
+            key={hasValidPlan ? 'left-plan-folded' : 'left-plan-default'}
+            className={[
+              styles.ospSecondaryPanel,
+              hasValidPlan ? styles.ospSwapIn : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-label="План на сегодня"
+          >
+            <div className={styles.asbPanelHead}>
+              <h2 className={styles.asbPanelTitle}>План на сегодня</h2>
+              {todayPlanInfo && (
+                <Link
+                  href={'/grafik?day=' + todayDate}
+                  className={styles.ospTextLink}
+                >
+                  Изменить в графике →
+                </Link>
+              )}
+            </div>
+
+            {todayPlanInfo ? (
+              <div className={styles.ospPlanBody}>
+                <div className={styles.ospPlanHeadRow}>
+                  <strong className={styles.ospPlanBrigade}>
+                    {todayPlanInfo.brigadeName}
+                  </strong>
+                  <span className={styles.asbCountPill}>
+                    {todayPlanInfo.validMembers.length} чел.
+                  </span>
+                </div>
+
+                <div className={styles.ospPlanBrigadier}>
+                  {todayPlanInfo.brigadier ? (
+                    <>
+                      <span
+                        className={styles.asbBrigadierStar}
+                        aria-hidden="true"
+                      >
+                        ★
+                      </span>
+                      <span className={styles.asbBrigadierLabel}>
+                        Бригадир:
+                      </span>
+                      <span className={styles.asbBrigadierName}>
+                        {empFullName(todayPlanInfo.brigadier)}
+                      </span>
+                    </>
+                  ) : (
+                    <span className={styles.ospPlanWarn}>
+                      Бригадир не назначен
+                    </span>
+                  )}
+                </div>
+
+                <div className={styles.ospPlanChips}>
+                  {todayPlanInfo.validMembers.map((id) => {
+                    const emp = empById.get(id);
+                    if (!emp) return null;
+                    const isPlanBrig = todayPlanInfo.brigadier?.id === id;
+                    return (
+                      <span
+                        key={id}
+                        className={
+                          isPlanBrig
+                            ? styles.ospPlanChipBrig
+                            : styles.ospPlanChip
+                        }
+                      >
+                        {isPlanBrig && (
+                          <span
+                            className={styles.ospPlanChipStar}
+                            aria-hidden="true"
+                          >
+                            ★
+                          </span>
+                        )}
+                        {empFullName(emp)}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                {todayPlanInfo.note && (
+                  <p className={styles.ospPlanNote}>{todayPlanInfo.note}</p>
+                )}
+
+                {hasValidPlan && (
+                  <div className={styles.ospPlanFoldActions}>
+                    <button
+                      type="button"
+                      className={styles.ospEditToggleBtn}
+                      disabled={pending}
+                      onClick={returnToPlanMode}
+                    >
+                      ← Вернуть план наверх
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.ospPlanFoldLaunchBtn}
+                      disabled={pending}
+                      onClick={handleLaunchPlan}
+                    >
+                      {pending && launchSource === 'plan'
+                        ? 'Открываем…'
+                        : '▶ Запустить по графику'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className={styles.ospPlanStub}>
+                <p className={styles.ospPlanStubTitle}>
+                  {todaySchedule?.isDayOff
+                    ? 'По графику сегодня выходной'
+                    : 'На сегодня план не задан'}
+                </p>
+                <p className={styles.ospPlanStubDesc}>
+                  {todaySchedule?.isDayOff
+                    ? 'При необходимости можно изменить день в графике или открыть смену вручную.'
+                    : 'Назначьте бригаду в графике, чтобы запускать смену в один клик.'}
+                </p>
+                <Link
+                  href={'/grafik?day=' + todayDate}
+                  className={styles.ospPlanStubBtn}
+                >
+                  {todaySchedule?.isDayOff
+                    ? 'Изменить в графике'
+                    : 'Настроить план на сегодня'}
+                </Link>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Правая карточка: Смены сегодня */}
+        <section
+          className={styles.ospSecondaryPanel}
+          aria-label="Смены сегодня"
+        >
+          <div className={styles.asbPanelHead}>
+            <h2 className={styles.asbPanelTitle}>Смены сегодня</h2>
+            <button
+              type="button"
+              className={styles.ospTextLink}
+              onClick={() => onOpenHistory()}
+            >
+              Вся история →
+            </button>
+          </div>
+
+          {todayClosedShifts.length > 0 ? (
+            <div className={styles.ospClosedList}>
+              {todayClosedShifts.map((s) => {
+                const bName =
+                  s.brigade_id !== null
+                    ? brigadeById.get(s.brigade_id)?.name ?? 'Свободный состав'
+                    : 'Свободный состав';
+                const brigEmp = allEmpById.get(s.brigadier_id);
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={styles.ospClosedItem}
+                    onClick={() => onOpenHistory(s.id)}
+                  >
+                    <div className={styles.ospClosedTop}>
+                      <span className={styles.ospClosedBrigade}>{bName}</span>
+                      <span className={styles.ospClosedHours}>
+                        {formatHours(shiftDurationHours(s))}
+                      </span>
+                    </div>
+                    <div className={styles.ospClosedMeta}>
+                      <span>
+                        {formatMinskTime(s.started_at)} –{' '}
+                        {formatMinskTime(s.closed_at)}
+                      </span>
+                      <span>·</span>
+                      <span>★ {empFullName(brigEmp)}</span>
+                      <span>·</span>
+                      <span>{s.members.length} чел.</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className={styles.ospCalmStub}>
+              <p className={styles.ospCalmStubTitle}>Сегодня смен ещё не было</p>
+              <p className={styles.ospCalmStubDesc}>
+                Завершённые за сегодня смены появятся здесь со временем и часами.
+              </p>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

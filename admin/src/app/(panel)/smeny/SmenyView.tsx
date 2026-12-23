@@ -1,22 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useState, useTransition } from 'react';
-import { useToast } from '@/components/ToastProvider';
+import { useEffect, useMemo, useState } from 'react';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
 import type { ShiftRecord } from '@/lib/shifts-store';
 import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
-import { openShiftAction } from './actions';
+import type { TodayPostsLoadSummary } from '@/lib/shift-bookings-summary';
 import { OpenShiftPane } from './OpenShiftPane';
 import { ActiveShiftBoard } from './ActiveShiftBoard';
 import { ShiftHistoryTab } from './ShiftHistoryTab';
 import { AdminIcon } from '@/components/AdminIcons';
-import {
-  empFullName,
-  formatHours,
-  pluralMasters,
-  shiftDurationHours,
-} from './smeny-helpers';
+import { formatHours, shiftDurationHours } from './smeny-helpers';
 import adminStyles from '@/components/admin.module.css';
 import styles from './smeny.module.css';
 
@@ -30,6 +24,7 @@ interface SmenyViewProps {
   initialMonth: string;
   todayDate: string;
   initialTodaySchedule: ShiftScheduleEntry | null;
+  todayPostsLoad: TodayPostsLoadSummary;
   initialTab?: SmenyTab;
   initialShiftId?: number | null;
   workingDays?: number[];
@@ -48,12 +43,10 @@ export function SmenyView({
   initialMonth,
   todayDate,
   initialTodaySchedule,
+  todayPostsLoad,
   initialTab = 'current',
   initialShiftId = null,
 }: SmenyViewProps) {
-  const toast = useToast();
-  const [quickOpenPending, startQuickOpen] = useTransition();
-
   const [activeShift, setActiveShift] = useState<ShiftRecord | null>(initialActiveShift);
   const [history, setHistory] = useState<ShiftRecord[]>(initialHistory);
   const [todaySchedule, setTodaySchedule] = useState<ShiftScheduleEntry | null>(
@@ -158,90 +151,10 @@ export function SmenyView({
     return () => window.removeEventListener('popstate', onPop);
   }, [history]);
 
-  const activeEmpById = useMemo(
-    () => new Map(initialEmployees.filter((e) => !e.is_disabled).map((e) => [e.id, e])),
-    [initialEmployees],
-  );
-  const brigadeById = useMemo(
-    () => new Map(initialBrigades.map((b) => [b.id, b])),
-    [initialBrigades],
-  );
-  const todayPlanInfo = useMemo(() => {
-    if (!todaySchedule || todaySchedule.isDayOff || todaySchedule.memberIds.length === 0) {
-      return null;
-    }
-    const validMembers = todaySchedule.memberIds.filter((id) => activeEmpById.has(id));
-    const brigadier =
-      todaySchedule.brigadierId !== null && validMembers.includes(todaySchedule.brigadierId)
-        ? activeEmpById.get(todaySchedule.brigadierId) ?? null
-        : null;
-    const brigade =
-      todaySchedule.brigadeId !== null
-        ? brigadeById.get(todaySchedule.brigadeId) ?? null
-        : null;
-    return {
-      brigadeName: brigade?.name ?? 'Свободный состав',
-      validMembers,
-      brigadier,
-      canQuickLaunch: validMembers.length > 0 && brigadier !== null,
-      note: todaySchedule.note,
-    };
-  }, [todaySchedule, activeEmpById, brigadeById]);
-
-  function handleQuickOpenByPlan() {
-    if (!todaySchedule || !todayPlanInfo?.canQuickLaunch || quickOpenPending) return;
-    startQuickOpen(async () => {
-      const res = await openShiftAction({
-        brigadeId: todaySchedule.brigadeId,
-        brigadierId: todayPlanInfo.brigadier!.id,
-        memberIds: todayPlanInfo.validMembers,
-        note: todaySchedule.note,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success('Смена открыта по графику');
-      setActiveShift(res.shift);
-      selectTab('current');
-    });
-  }
-
   const todayClosedShifts = useMemo(
     () => history.filter((s) => s.work_date === todayDate),
     [history, todayDate],
   );
-
-  const todayClosedSummary = useMemo(() => {
-    if (todayClosedShifts.length === 0) return null;
-    let hours = 0;
-    const brigadeNames: string[] = [];
-    for (const s of todayClosedShifts) {
-      hours += shiftDurationHours(s);
-      if (s.brigade_id !== null) {
-        const name = brigadeById.get(s.brigade_id)?.name;
-        if (name && !brigadeNames.includes(name)) brigadeNames.push(name);
-      }
-    }
-    const n = todayClosedShifts.length;
-    const title =
-      n === 1
-        ? 'Сегодня проведена смена'
-        : 'Сегодня проведено ' +
-          n +
-          ' ' +
-          (n % 10 === 1 && n % 100 !== 11
-            ? 'смена'
-            : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)
-              ? 'смены'
-              : 'смен');
-    return {
-      title,
-      hoursLabel: formatHours(hours),
-      brigadeNames,
-      count: n,
-    };
-  }, [todayClosedShifts, brigadeById]);
 
   const activeLive = useMemo(() => {
     if (!activeShift) return null;
@@ -273,102 +186,13 @@ export function SmenyView({
     return { onShift, onPause, monthShifts, monthHours };
   }, [activeShift, history, initialMonth, nowMs]);
 
-  function renderCurrentIdle() {
-    return (
-      <div className={styles.currentIdleStack}>
-        {todayClosedSummary && (
-          <section className={styles.todaySummaryCard}>
-            <div className={styles.todaySummaryMain}>
-              <span className={styles.donePill}>
-                <span className={styles.doneDot} aria-hidden="true" />
-                {todayClosedSummary.title}
-              </span>
-              <p className={styles.todaySummaryText}>
-                Отработано {todayClosedSummary.hoursLabel}
-                {todayClosedSummary.brigadeNames.length > 0
-                  ? ' · ' + todayClosedSummary.brigadeNames.join(', ')
-                  : ''}
-              </p>
-            </div>
-            <button
-              type="button"
-              className={styles.ghostLinkBtn}
-              onClick={() => {
-                const first = todayClosedShifts[0];
-                if (first) {
-                  setTab('history');
-                  handleSelectHistoryShift(first.id);
-                } else {
-                  selectTab('history');
-                }
-              }}
-            >
-              Смотреть в истории →
-            </button>
-          </section>
-        )}
-
-        {todayPlanInfo && (
-          <section className={styles.todayPlanCard}>
-            <div className={styles.todayPlanMain}>
-              <span className={styles.idlePill}>
-                <span className={styles.idleDot} aria-hidden="true" />
-                План на сегодня
-              </span>
-              <div className={styles.todayPlanMeta}>
-                <strong>{todayPlanInfo.brigadeName}</strong>
-                <span>· {pluralMasters(todayPlanInfo.validMembers.length)}</span>
-                {todayPlanInfo.brigadier ? (
-                  <span>
-                    · Бриг. {empFullName(todayPlanInfo.brigadier)}
-                  </span>
-                ) : (
-                  <span className={styles.warnInline}>· нет бригадира</span>
-                )}
-              </div>
-              {todayPlanInfo.note && (
-                <p className={styles.shiftNoteText}>{todayPlanInfo.note}</p>
-              )}
-            </div>
-            {todayPlanInfo.canQuickLaunch && (
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                disabled={quickOpenPending}
-                onClick={handleQuickOpenByPlan}
-              >
-                {quickOpenPending ? 'Открываем…' : 'Открыть смену по графику'}
-              </button>
-            )}
-          </section>
-        )}
-
-        {!todayClosedSummary && !todayPlanInfo && (
-          <section className={styles.todayEmptyHint}>
-            <span className={styles.idlePill}>
-              <span className={styles.idleDot} aria-hidden="true" />
-              Сегодня смена не открыта
-            </span>
-            <p className={styles.shiftNoteText}>
-              {todaySchedule?.isDayOff
-                ? 'По графику сегодня выходной, но смену можно открыть вручную.'
-                : 'На сегодня график не задан: выберите бригаду или состав вручную ниже.'}
-            </p>
-          </section>
-        )}
-
-        <OpenShiftPane
-          key={todaySchedule?.updatedAt ?? 'no-plan'}
-          brigades={initialBrigades}
-          employees={initialEmployees}
-          todaySchedule={todaySchedule}
-          onShiftOpened={(opened) => {
-            setActiveShift(opened);
-            selectTab('current');
-          }}
-        />
-      </div>
-    );
+  function handleOpenHistory(shiftId?: number) {
+    if (shiftId !== undefined) {
+      setTab('history');
+      handleSelectHistoryShift(shiftId);
+    } else {
+      selectTab('history');
+    }
   }
 
   return (
@@ -431,30 +255,34 @@ export function SmenyView({
           </div>
 
           <div className={styles.teamSummary} aria-label="Сводка по сменам">
-            <div className={styles.summaryCell}>
-              <span
-                className={styles.summaryDotAccent}
-                data-tone="shift"
-                data-zero={metrics.onShift === 0 ? 'true' : undefined}
-                aria-hidden="true"
-              />
-              <div className={styles.summaryText}>
-                <span className={styles.summaryLabel}>На смене</span>
-                <span className={styles.summaryValue}>{metrics.onShift}</span>
-              </div>
-            </div>
-            <div className={styles.summaryCell}>
-              <span
-                className={styles.summaryDotAccent}
-                data-tone="pause"
-                data-zero={metrics.onPause === 0 ? 'true' : undefined}
-                aria-hidden="true"
-              />
-              <div className={styles.summaryText}>
-                <span className={styles.summaryLabel}>На паузе</span>
-                <span className={styles.summaryValue}>{metrics.onPause}</span>
-              </div>
-            </div>
+            {tab !== 'current' && (
+              <>
+                <div className={styles.summaryCell}>
+                  <span
+                    className={styles.summaryDotAccent}
+                    data-tone="shift"
+                    data-zero={metrics.onShift === 0 ? 'true' : undefined}
+                    aria-hidden="true"
+                  />
+                  <div className={styles.summaryText}>
+                    <span className={styles.summaryLabel}>На смене</span>
+                    <span className={styles.summaryValue}>{metrics.onShift}</span>
+                  </div>
+                </div>
+                <div className={styles.summaryCell}>
+                  <span
+                    className={styles.summaryDotAccent}
+                    data-tone="pause"
+                    data-zero={metrics.onPause === 0 ? 'true' : undefined}
+                    aria-hidden="true"
+                  />
+                  <div className={styles.summaryText}>
+                    <span className={styles.summaryLabel}>На паузе</span>
+                    <span className={styles.summaryValue}>{metrics.onPause}</span>
+                  </div>
+                </div>
+              </>
+            )}
             <div className={styles.summaryCell}>
               <span
                 className={styles.summaryDotAccent}
@@ -503,6 +331,7 @@ export function SmenyView({
                 shift={activeShift}
                 brigades={initialBrigades}
                 employees={initialEmployees}
+                postsLoad={todayPostsLoad}
                 onShiftUpdated={setActiveShift}
                 onShiftClosed={(closedShift, nextHistory) => {
                   setActiveShift(null);
@@ -512,7 +341,19 @@ export function SmenyView({
                 }}
               />
             ) : (
-              renderCurrentIdle()
+              <OpenShiftPane
+                key={todaySchedule?.updatedAt ?? 'no-plan'}
+                brigades={initialBrigades}
+                employees={initialEmployees}
+                todayDate={todayDate}
+                todaySchedule={todaySchedule}
+                todayClosedShifts={todayClosedShifts}
+                onShiftOpened={(opened) => {
+                  setActiveShift(opened);
+                  selectTab('current');
+                }}
+                onOpenHistory={handleOpenHistory}
+              />
             )}
           </div>
         )}

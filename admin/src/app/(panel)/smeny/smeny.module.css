@@ -13396,3 +13396,1072 @@
     min-height: 38px;
   }
 }
+
+/* Чистая мобильная карточка закрытой смены (<= 640px) */
+.ospMobileMetaRow {
+  display: none;
+}
+
+.ospMobileMemberCount {
+  display: none;
+}
+
+.ospHeroTitleMainRow {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  /* Уровень 1: переключатель сверху в спокойном графитовом стиле */
+  .ospHeroMainPlan .ospModeSegment,
+  .ospHeroMainBuilder .ospModeSegment {
+    order: 1;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 0;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: none;
+  }
+
+  .ospHeroMainPlan .ospModeSegmentBtn,
+  .ospHeroMainPlan .ospModeSegmentOn,
+  .ospHeroMainBuilder .ospModeSegmentBtn,
+  .ospHeroMainBuilder .ospModeSegmentOn {
+    flex: 1 1 0;
+    min-height: 38px;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ospHeroMainPlan .ospModeSegmentBtn,
+  .ospHeroMainBuilder .ospModeSegmentBtn {
+    background: transparent;
+    border-color: transparent;
+    color: var(--t2);
+    font-weight: 500;
+  }
+
+  .ospHeroMainPlan .ospModeSegmentOn,
+  .ospHeroMainBuilder .ospModeSegmentOn {
+    background: var(--s3);
+    border-color: rgba(245, 180, 0, 0.35);
+    color: var(--t1);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+
+  /* Уровень 2: одна спокойная мета-строка вместо тяжёлых плашек */
+  .ospHeroMainPlan .asbHeroLead,
+  .ospHeroMainBuilder .asbHeroLead {
+    order: 2;
+    gap: 6px;
+  }
+
+  .ospHeroMainPlan .asbHeroEyebrow,
+  .ospHeroMainBuilder .asbHeroEyebrow {
+    display: none;
+  }
+
+  .ospMobileMetaRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  .ospMobileMetaInfo {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 5px;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--t2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ospMobileMetaSep {
+    color: var(--t3);
+  }
+
+  .ospMobileMetaTime {
+    color: var(--t1);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ospMobileMetaDur {
+    color: var(--t2);
+    white-space: nowrap;
+  }
+
+  .ospMobileScheduleLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 4px 2px;
+    margin: -6px -2px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--acc);
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .ospMobileScheduleLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* Уровень 3: бригада + количество на одной строке, без дубля «Бригадир: ...» */
+  .ospHeroMainPlan .ospHeroTitleMainRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .ospHeroMainPlan .ospHeroTitle {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.15;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ospHeroMainPlan .ospMobileMemberCount {
+    display: inline;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--t2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .ospHeroMainPlan .ospPlanHeroSub {
+    display: none;
+  }
+
+  /* Облегчённый состав без лишней разделительной линии и тяжёлых рамок */
+  .ospHeroMainPlan .ospPlanHeroBody {
+    padding-top: 0;
+    border-top: none;
+    gap: 8px;
+  }
+
+  .ospHeroMainPlan .ospPreviewGrid,
+  .ospHeroMainBuilder .ospPreviewGrid {
+    gap: 6px;
+  }
+
+  .ospHeroMainPlan .ospPreviewCard,
+  .ospHeroMainBuilder .ospPreviewCard {
+    background: var(--s2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 6px 8px;
+    gap: 7px;
+  }
+
+  .ospHeroMainPlan .ospPreviewCardBrig,
+  .ospHeroMainBuilder .ospPreviewCardBrig {
+    background: rgba(245, 180, 0, 0.08);
+    border: 1px solid rgba(245, 180, 0, 0.16);
+    border-radius: 9px;
+    padding: 6px 8px;
+    gap: 7px;
+  }
+
+  .ospHeroMainPlan .ospPreviewCard > span:first-child,
+  .ospHeroMainPlan .ospPreviewCardBrig > span:first-child,
+  .ospHeroMainBuilder .ospPreviewCard > *:first-child,
+  .ospHeroMainBuilder .ospPreviewCardBrig > *:first-child {
+    width: 24px !important;
+    height: 24px !important;
+    min-width: 24px !important;
+    font-size: 9.5px !important;
+  }
+
+  .ospHeroMainPlan .ospPreviewName,
+  .ospHeroMainBuilder .ospPreviewName {
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  /* Уровень 4: один главный жёлтый CTA 48px */
+  .ospHeroMainPlan .ospLaunchBarPlan .ospLaunchPrimaryBtn,
+  .ospHeroMainBuilder .ospLaunchBarBuilder .ospLaunchPrimaryBtn {
+    height: 48px;
+    min-height: 48px;
+    border-radius: 11px;
+    font-size: 15px;
+  }
+
+  /* Убираем нижние дубли («Сегодня: ... | История →» и большую кнопку «В графике →») */
+  .ospHeroMainPlan .ospHeroPillsRow,
+  .ospHeroMainBuilder .ospHeroPillsRow {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Мобильный конструктор «Другая / вручную» + Bottom Sheet (<= 640px)
+   ========================================================================== */
+
+.ospMobileTeamStrip,
+.ospMobileRosterBlock {
+  display: none;
+}
+
+/* Bottom Sheet для выбора состава на мобилке */
+.ospSheetOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: stretch;
+}
+
+@keyframes ospSheetBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ospSheetSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.ospSheetBackdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: rgba(7, 9, 12, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  cursor: pointer;
+  animation: ospSheetBackdropIn 180ms ease both;
+}
+
+.ospSheetPanel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-height: 88dvh;
+  background: var(--s1);
+  border-top: 1px solid var(--line2);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  outline: none;
+  animation: ospSheetSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ospSheetHandle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(236, 237, 238, 0.22);
+  margin: 8px auto 0;
+  flex-shrink: 0;
+}
+
+.ospSheetHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.ospSheetHeadText {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ospSheetTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--t1);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ospSheetSub {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--t2);
+  line-height: 1.3;
+}
+
+.ospSheetCloseBtn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--s2);
+  color: var(--t2);
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ospSheetCloseBtn:hover {
+  background: var(--s3);
+  color: var(--t1);
+}
+
+.ospSheetSearchWrap {
+  padding: 10px 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ospSheetSearchWrap .ospSearchWrap {
+  width: 100%;
+  max-width: 100%;
+}
+
+.ospSheetSearchWrap .ospSearchInput {
+  width: 100%;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.ospSheetHintWarn {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(245, 180, 0, 0.12);
+  border: 1px solid rgba(245, 180, 0, 0.32);
+  color: var(--acc);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.ospSheetBody {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 16px 14px;
+}
+
+.ospSheetList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ospSheetRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px 6px 4px 4px;
+  border-radius: 11px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ospSheetRowOn {
+  background: rgba(236, 237, 238, 0.05);
+  border-color: var(--line2);
+}
+
+.ospSheetRowBrig {
+  background: rgba(245, 180, 0, 0.09);
+  border-color: rgba(245, 180, 0, 0.38);
+}
+
+.ospSheetPickBtn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--ui);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ospSheetEmpInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ospSheetEmpName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ospSheetEmpRole {
+  font-size: 12px;
+  color: var(--t2);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ospSheetStarBtn,
+.ospSheetStarBtnOn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ospSheetStarBtn {
+  background: var(--s3);
+  border: 1px solid var(--line2);
+  color: var(--t3);
+}
+
+.ospSheetStarBtn:hover {
+  color: var(--acc);
+  border-color: rgba(245, 180, 0, 0.45);
+}
+
+.ospSheetStarBtnOn {
+  background: rgba(245, 180, 0, 0.18);
+  border: 1px solid rgba(245, 180, 0, 0.6);
+  color: var(--acc);
+}
+
+.ospSheetFoot {
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--s1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.ospSheetFootLeft {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ospSheetFootCount {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+}
+
+.ospSheetClearBtn {
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  min-height: 32px;
+  color: var(--t2);
+  font-family: var(--ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ospSheetClearBtn:hover {
+  color: var(--t1);
+}
+
+.ospSheetDoneBtn {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--acc);
+  color: var(--acc-ink);
+  font-family: var(--ui);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: filter 140ms ease;
+}
+
+.ospSheetDoneBtn:hover {
+  filter: brightness(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ospSheetBackdrop,
+  .ospSheetPanel {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Отступ между шапкой страницы и табами «Текущая | История» */
+  .pageHead .topStack {
+    margin-top: 14px;
+  }
+
+  /* Убираем лишний шум в мобильном конструкторе */
+  .ospHeroMainBuilder .ospHeroTitleBlock,
+  .ospHeroMainBuilder .ospStepBlock,
+  .ospHeroMainBuilder .ospRosterSection {
+    display: none;
+  }
+
+  /* 1) Компактная горизонтальная лента чипов команд */
+  .ospMobileTeamStrip {
+    order: 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+  }
+
+  .ospMobileTeamStrip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ospMobileChip,
+  .ospMobileChipOn,
+  .ospMobileChipManual,
+  .ospMobileChipManualOn {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-family: var(--ui);
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .ospMobileChip {
+    background: var(--s2);
+    border: 1px solid var(--line);
+    color: var(--t2);
+    font-weight: 500;
+  }
+
+  .ospMobileChipOn {
+    background: rgba(245, 180, 0, 0.14);
+    border: 1px solid rgba(245, 180, 0, 0.55);
+    color: var(--t1);
+    font-weight: 600;
+  }
+
+  .ospMobileChipManual {
+    background: transparent;
+    border: 1px dashed var(--line2);
+    color: var(--t1);
+    font-weight: 500;
+  }
+
+  .ospMobileChipManualOn {
+    background: rgba(245, 180, 0, 0.14);
+    border: 1px solid rgba(245, 180, 0, 0.55);
+    color: var(--t1);
+    font-weight: 600;
+  }
+
+  .ospMobileChipDotPlan {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--ok);
+    flex-shrink: 0;
+  }
+
+  .ospMobileChipDotWarn {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--acc);
+    opacity: 0.85;
+    flex-shrink: 0;
+  }
+
+  /* 2) Отделённый чистый блок состава */
+  .ospMobileRosterBlock {
+    order: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    min-width: 0;
+  }
+
+  .ospMobileRosterHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .ospMobileRosterTitle {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--t1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ospMobileEditBtn {
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 9px;
+    background: var(--s2);
+    border: 1px solid var(--line2);
+    color: var(--t1);
+    font-family: var(--ui);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ospMobileNeedBrigBtn {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: rgba(245, 180, 0, 0.12);
+    border: 1px solid rgba(245, 180, 0, 0.36);
+    color: var(--acc);
+    font-family: var(--ui);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .ospMobileEmptyRosterBtn {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--s2);
+    border: 1px dashed var(--line2);
+    color: var(--t1);
+    font-family: var(--ui);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* В мобильном конструкторе над кнопкой запуска показываем только причину блокировки (не дубль «Готово к запуску») */
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='editing'] .ospLaunchLeft {
+    display: none;
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='blocked'] .ospClearLink {
+    display: none;
+  }
+}
+
+
+/* ---------- Редактирование планового времени идущей смены ---------- */
+
+.asbPlanTimeBtn,
+.asbPlanTimeBtnCustom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.asbPlanTimeBtn {
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+}
+
+.asbPlanTimeBtn:hover:not(:disabled) {
+  background: var(--s3);
+  border-color: rgba(245, 180, 0, 0.45);
+  color: var(--acc);
+}
+
+.asbPlanTimeBtnCustom {
+  background: rgba(245, 180, 0, 0.12);
+  border: 1px solid rgba(245, 180, 0, 0.38);
+  color: var(--acc);
+}
+
+.asbPlanTimeBtnCustom:hover:not(:disabled) {
+  background: rgba(245, 180, 0, 0.18);
+  border-color: rgba(245, 180, 0, 0.6);
+}
+
+.asbPlanTimeBtn:focus-visible,
+.asbPlanTimeBtnCustom:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.asbPlanTimeBtn:disabled,
+.asbPlanTimeBtnCustom:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.asbPlanTimeIcon {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.asbPlanTimeEditIcon {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.asbPlanTimeBtn:hover:not(:disabled) .asbPlanTimeEditIcon,
+.asbPlanTimeBtnCustom:hover:not(:disabled) .asbPlanTimeEditIcon {
+  opacity: 1;
+}
+
+.asbTimeDrawerOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.asbTimeDrawerPanel {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 100vw);
+  height: 100dvh;
+  background: var(--s1);
+  border-left: 1px solid var(--line2);
+  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  animation: asbDrawerSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.asbTimeDrawerBody {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.asbTimeFieldsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.asbTimeField {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.asbTimeFieldLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t2);
+  letter-spacing: 0.02em;
+}
+
+.asbTimeQuickSection {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.asbTimeQuickRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.asbTimeQuickChip,
+.asbTimeQuickReset {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.asbTimeQuickChip {
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+}
+
+.asbTimeQuickChip:hover:not(:disabled) {
+  background: var(--s3);
+  border-color: rgba(245, 180, 0, 0.45);
+  color: var(--acc);
+}
+
+.asbTimeQuickChip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.asbTimeQuickReset {
+  background: transparent;
+  border: 1px dashed var(--line2);
+  color: var(--t2);
+}
+
+.asbTimeQuickReset:hover:not(:disabled) {
+  border-color: rgba(245, 180, 0, 0.45);
+  color: var(--t1);
+}
+
+.asbTimePreviewCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+}
+
+.asbTimePreviewTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.asbTimePreviewRange {
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+}
+
+.asbTimePreviewDur {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--acc);
+  font-variant-numeric: tabular-nums;
+}
+
+.asbTimePreviewHint {
+  font-size: 12.5px;
+  color: var(--t2);
+}
+
+.asbTimePreviewHintWarn {
+  font-size: 12.5px;
+  color: #e05a5a;
+  font-weight: 600;
+}
+
+.asbTimeErrorBox {
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: rgba(212, 77, 77, 0.12);
+  border: 1px solid rgba(212, 77, 77, 0.35);
+  color: #f28b8b;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.asbTimeSaveBtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 11px;
+  background: var(--acc);
+  border: 1px solid var(--acc);
+  color: #111317;
+  font-family: var(--ui);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.asbTimeSaveBtn:hover:not(:disabled) {
+  background: #ffbf1a;
+  border-color: #ffbf1a;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -8px rgba(245, 180, 0, 0.5);
+}
+
+.asbTimeSaveBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+@media (max-width: 980px) and (min-width: 641px) {
+  .asbTimeDrawerPanel {
+    width: min(400px, 100vw);
+  }
+}
+
+@media (max-width: 640px) {
+  .asbPlanTimeBtn,
+  .asbPlanTimeBtnCustom {
+    min-height: 34px;
+    padding: 5px 11px;
+    font-size: 12px;
+  }
+
+  .asbTimeDrawerOverlay {
+    align-items: flex-end;
+    justify-content: stretch;
+  }
+
+  .asbTimeDrawerPanel {
+    width: 100%;
+    height: auto;
+    max-height: 88dvh;
+    border-left: 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.55);
+    animation: asbCloseDrawerSlideUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .asbTimeDrawerBody {
+    padding: 14px 16px 16px;
+    gap: 15px;
+  }
+
+  .asbTimeFieldsGrid {
+    gap: 10px;
+  }
+
+  .asbTimeQuickChip,
+  .asbTimeQuickReset {
+    min-height: 40px;
+    padding: 0 13px;
+  }
+
+  .asbTimeSaveBtn {
+    min-height: 46px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asbTimeDrawerPanel {
+    animation: none;
+  }
+}

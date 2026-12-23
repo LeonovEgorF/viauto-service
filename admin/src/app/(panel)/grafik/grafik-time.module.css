@@ -1,0 +1,163 @@
+.timeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--s1);
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.timeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.timeTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.timeTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--t1);
+  line-height: 1.25;
+}
+
+.durationBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: var(--s2);
+  color: var(--t2);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.durationBadgeCustom {
+  composes: durationBadge;
+  border-color: rgba(245, 180, 0, 0.35);
+  background: rgba(245, 180, 0, 0.13);
+  color: var(--acc);
+}
+
+.resetBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line2);
+  background: var(--s2);
+  color: var(--t2);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 140ms ease,
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+.resetBtn:hover {
+  border-color: rgba(245, 180, 0, 0.4);
+  color: var(--t1);
+}
+
+.resetBtn:focus-visible {
+  outline: none;
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px rgba(245, 180, 0, 0.14);
+}
+
+.timeGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.timeField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.timeFieldLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t2);
+  line-height: 1.2;
+}
+
+.timeDash {
+  color: var(--t3);
+  font-size: 15px;
+  line-height: 48px;
+  user-select: none;
+  text-align: center;
+}
+
+.timeHint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--t2);
+}
+
+.timeError {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--red);
+}
+
+@media (max-width: 640px) {
+  .timeCard {
+    padding: 11px 12px;
+    gap: 9px;
+  }
+
+  .timeGrid {
+    gap: 6px;
+  }
+
+  .resetBtn {
+    min-height: 34px;
+    padding: 0 11px;
+  }
+}
+
+@media (max-width: 350px) {
+  .timeGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .timeDash {
+    display: none;
+  }
+}

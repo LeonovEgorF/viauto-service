@@ -13,6 +13,7 @@ import {
   listShiftHistory,
   openShift,
   startPause,
+  updateShiftPlanTimes,
   type ShiftRecord,
 } from '@/lib/shifts-store';
 import {
@@ -96,6 +97,22 @@ export async function changeActiveShiftBrigadierAction(
     return { ok: true, shift: res.shift };
   } catch {
     return { ok: false, error: 'Не удалось сменить бригадира.' };
+  }
+}
+
+export async function updateActiveShiftTimesAction(
+  shiftId: number,
+  plannedStartTime: string | null,
+  plannedEndTime: string | null,
+): Promise<ShiftActionResult> {
+  await requireAdmin();
+  try {
+    const res = await updateShiftPlanTimes(shiftId, plannedStartTime, plannedEndTime);
+    if (!res.ok) return res;
+    revalidateShiftRoutes();
+    return { ok: true, shift: res.shift };
+  } catch {
+    return { ok: false, error: 'Не удалось обновить время смены.' };
   }
 }
 

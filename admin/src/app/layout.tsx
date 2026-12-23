@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Onest, Oswald } from 'next/font/google';
 import '@/styles/admin-globals.css';
+import DisablePinchZoom from '@/components/DisablePinchZoom';
 
 // Шрифты админки подключены отдельно от сайта: смена шрифтов сайта админку не меняет.
 const oswald = Oswald({
@@ -35,6 +36,8 @@ export const viewport: Viewport = {
   themeColor: '#0f1216',
   width: 'device-width',
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: 'cover',
 };
 
@@ -43,7 +46,10 @@ export const dynamic = 'force-dynamic';
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru" className={[oswald.variable, onest.variable].join(' ')}>
-      <body>{children}</body>
+      <body>
+        <DisablePinchZoom />
+        {children}
+      </body>
     </html>
   );
 }

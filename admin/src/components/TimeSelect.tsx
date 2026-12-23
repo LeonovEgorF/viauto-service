@@ -50,9 +50,10 @@ export function TimeSelect({
     const spaceAbove = rect.top - gap;
     const openUp = spaceBelow < Math.min(maxHeight, 210) && spaceAbove > spaceBelow;
 
+    const width = Math.min(rect.width, Math.max(120, window.innerWidth - 16));
     const style: CSSProperties = {
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)),
-      width: rect.width,
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      width,
       maxHeight: Math.min(maxHeight, Math.max(140, openUp ? spaceAbove - 8 : spaceBelow - 8)),
     };
 
@@ -82,7 +83,7 @@ export function TimeSelect({
   useEffect(() => {
     if (!open) return;
 
-    function onPointerDown(e: MouseEvent) {
+    function onPointerDown(e: PointerEvent) {
       const target = e.target as Node | null;
       if (!target) return;
       if (triggerRef.current?.contains(target)) return;
@@ -102,12 +103,12 @@ export function TimeSelect({
       updatePosition();
     }
 
-    document.addEventListener('mousedown', onPointerDown, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', onScrollOrResize);
     window.addEventListener('scroll', onScrollOrResize, true);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', onScrollOrResize);
       window.removeEventListener('scroll', onScrollOrResize, true);

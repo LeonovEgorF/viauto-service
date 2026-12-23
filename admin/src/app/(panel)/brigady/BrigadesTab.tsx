@@ -504,6 +504,7 @@ export function BrigadesTab({
         </div>
 
         <form className={styles.createForm} onSubmit={handleCreateSubmit} noValidate>
+          <div className={styles.createBody}>
           <label className={styles.field}>
             <span className={styles.label}>
               Название <span className={styles.req}>*</span>
@@ -601,6 +602,8 @@ export function BrigadesTab({
               {createError}
             </div>
           )}
+
+          </div>
 
           <div className={styles.createFoot}>
             <button type="submit" className={styles.primaryBtn} disabled={pending}>

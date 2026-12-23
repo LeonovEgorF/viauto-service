@@ -291,4 +291,41 @@ describe('shifts-store', () => {
     );
   });
 
+  it('updateShiftPlanTimes обновляет и сбрасывает плановое время открытой смены и валидирует ввод', async () => {
+    const [m1] = await seedMasters();
+    const opened = await shiftsStore.openShift({
+      brigadierId: m1,
+      memberIds: [m1],
+    });
+    assert.equal(opened.ok, true);
+    if (!opened.ok) return;
+
+    const updated = await shiftsStore.updateShiftPlanTimes(opened.shift.id, '08:00', '22:00');
+    assert.equal(updated.ok, true);
+    if (updated.ok) {
+      assert.equal(updated.shift.planned_start_time, '08:00');
+      assert.equal(updated.shift.planned_end_time, '22:00');
+    }
+
+    const badOrder = await shiftsStore.updateShiftPlanTimes(opened.shift.id, '21:00', '09:00');
+    assert.equal(badOrder.ok, false);
+
+    const badFormat = await shiftsStore.updateShiftPlanTimes(opened.shift.id, '25:00', '22:00');
+    assert.equal(badFormat.ok, false);
+
+    const halfFilled = await shiftsStore.updateShiftPlanTimes(opened.shift.id, '09:00', null);
+    assert.equal(halfFilled.ok, false);
+
+    const reset = await shiftsStore.updateShiftPlanTimes(opened.shift.id, null, null);
+    assert.equal(reset.ok, true);
+    if (reset.ok) {
+      assert.equal(reset.shift.planned_start_time, null);
+      assert.equal(reset.shift.planned_end_time, null);
+    }
+
+    await shiftsStore.closeShift(opened.shift.id, null, null);
+    const onClosed = await shiftsStore.updateShiftPlanTimes(opened.shift.id, '10:00', '20:00');
+    assert.equal(onClosed.ok, false);
+  });
+
 });

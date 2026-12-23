@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ADMIN_SECTIONS, MORE_HINTS } from '@/lib/sections';
@@ -22,6 +22,7 @@ export type MobileNavLiveShift = {
 const MOBILE_TABS: NavTab[] = [
   { href: '/', label: 'Сегодня', icon: 'segodnya' },
   { href: '/smeny', label: 'Смены', icon: 'smeny' },
+  { href: '/grafik', label: 'График', icon: 'grafik' },
   { href: '/kassa', label: 'Касса', icon: 'kassa' },
 ];
 
@@ -37,7 +38,6 @@ const TABLET_TABS: NavTab[] = [
 ];
 
 const MOBILE_MORE = [
-  'grafik',
   'brigady',
   'metriki',
   'klienty',
@@ -79,10 +79,14 @@ export function AdminMobileNav({
   adminName,
   adminRole,
   liveShift,
+  topSlot,
+  children,
 }: {
   adminName: string;
   adminRole: string;
   liveShift: MobileNavLiveShift | null;
+  topSlot?: ReactNode;
+  children: ReactNode;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -125,14 +129,36 @@ export function AdminMobileNav({
   const profileLabel = adminName ? adminName + ' · ' + adminRole : adminRole;
   const initials = getInitials(adminName || adminRole);
 
+  const sheetLabel = isTablet ? 'Ещё разделы' : 'Меню';
+
   return (
     <>
+      <div className={styles.scroll}>
+        {topSlot}
+        <button
+          type="button"
+          className={[
+            styles.mBurgerBtn,
+            open || inMore ? styles.mBurgerBtnOn : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          aria-expanded={open}
+          aria-controls="admin-mobile-menu-sheet"
+          aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <AdminIcon name="eshche" size={20} />
+        </button>
+        <main className={styles.content}>{children}</main>
+      </div>
       {open && (
         <div
+          id="admin-mobile-menu-sheet"
           className={styles.sheetLayer}
           role="dialog"
           aria-modal="true"
-          aria-label="Ещё разделы"
+          aria-label={sheetLabel}
         >
           <button
             className={styles.sheetDim}
@@ -144,7 +170,7 @@ export function AdminMobileNav({
             <div className={styles.sheetInner}>
               <div className={styles.sheetHandle} />
               <div className={styles.sheetHead}>
-                <h2 className={styles.sheetTitle}>Ещё разделы</h2>
+                <h2 className={styles.sheetTitle}>{sheetLabel}</h2>
                 <button
                   type="button"
                   className={styles.sheetClose}
@@ -278,22 +304,25 @@ export function AdminMobileNav({
               </Link>
             );
           })}
-          <button
-            type="button"
-            className={open || inMore ? styles.bnavItemOn : styles.bnavItem}
-            aria-expanded={open}
-            aria-label={open ? 'Закрыть меню' : 'Ещё разделы'}
-            onClick={() => setOpen((v) => !v)}
-          >
-            {open ? (
-              <span className={styles.bnavCloseGlyph} aria-hidden="true">
-                ×
-              </span>
-            ) : (
-              <AdminIcon name="eshche" size={isTablet ? 20 : 22} />
-            )}
-            <span>{open ? 'Закрыть' : 'Ещё'}</span>
-          </button>
+          {isTablet && (
+            <button
+              type="button"
+              className={open || inMore ? styles.bnavItemOn : styles.bnavItem}
+              aria-expanded={open}
+              aria-controls="admin-mobile-menu-sheet"
+              aria-label={open ? 'Закрыть меню' : 'Ещё разделы'}
+              onClick={() => setOpen((v) => !v)}
+            >
+              {open ? (
+                <span className={styles.bnavCloseGlyph} aria-hidden="true">
+                  ×
+                </span>
+              ) : (
+                <AdminIcon name="eshche" size={20} />
+              )}
+              <span>{open ? 'Закрыть' : 'Ещё'}</span>
+            </button>
+          )}
         </div>
       </nav>
     </>

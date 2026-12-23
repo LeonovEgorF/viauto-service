@@ -1297,10 +1297,16 @@
 }
 
 .inlineEditFoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 8px;
+  padding: 12px 0 4px;
+  background: var(--s1);
+  border-top: 1px solid var(--line);
 }
 
 /* ---------- статистика и лента смен ---------- */
@@ -1536,7 +1542,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 130;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2236,7 +2242,7 @@
   .mobileSheetOverlay {
     position: fixed;
     inset: 0;
-    z-index: 55;
+    z-index: 120;
     display: flex;
     align-items: flex-end;
     justify-content: center;
@@ -2251,12 +2257,19 @@
     border-bottom: 0;
     border-radius: 22px 22px 0 0;
     padding: 10px 18px calc(20px + env(safe-area-inset-bottom));
-    max-height: 92dvh;
+    max-height: 90dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     display: flex;
     flex-direction: column;
     gap: 16px;
     box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.55);
+  }
+
+  .mobileSheet .inlineEditFoot {
+    margin: 8px -18px calc(-20px - env(safe-area-inset-bottom, 0px));
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
   }
 
   .handle {
@@ -2503,6 +2516,7 @@
 
 .profilePaneCreate {
   overflow: hidden;
+  padding-bottom: 0;
 }
 
 .createPanel {
@@ -2600,14 +2614,28 @@
 .createForm {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
   padding-bottom: 0;
 }
 
-.createForm > .field {
+.createBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-bottom: 14px;
+  padding-right: 2px;
+}
+
+.createBody > .field,
+.createBody > .formRow2 {
   flex-shrink: 0;
 }
 
@@ -2630,8 +2658,9 @@
   gap: 8px;
   flex-shrink: 0;
   margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 12px 0 18px;
+  background: var(--s1);
+  border-top: 1px solid var(--line);
 }
 
 .createFoot .primaryBtn,
@@ -2640,19 +2669,53 @@
 }
 
 .mobileSheetCreate {
-  max-height: min(92dvh, 920px);
-  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  max-height: 90dvh;
+  overflow: hidden;
+  gap: 0;
+  padding-bottom: 0;
 }
 
 @media (max-width: 980px) {
   .createHead {
-    margin: -10px -18px 14px;
-    padding: 16px 18px 16px;
-    border-radius: 22px 22px 0 0;
+    margin: 4px -18px 0;
+    padding: 10px 18px 14px;
+    border-radius: 0;
+  }
+
+  .createBody {
+    padding-top: 14px;
   }
 
   .createForm .formRow2 {
     grid-template-columns: 1fr;
+  }
+
+  .mobileSheetCreate .createFoot {
+    padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobileSheetCreate .memberPickerList {
+    min-height: 120px;
+  }
+}
+
+@media (max-width: 640px) {
+  .mobileSheetCreate .createFoot {
+    flex-direction: row-reverse;
+    align-items: stretch;
+  }
+
+  .mobileSheetCreate .createFoot .primaryBtn {
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 44px;
+  }
+
+  .mobileSheetCreate .createFoot .secondaryBtn {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 44px;
+    padding: 0 16px;
   }
 }
 
@@ -2962,6 +3025,7 @@
 .profilePane,
 .freePane,
 .createForm,
+.createBody,
 .memberPickerList,
 .mobileSheet,
 .addCandidatesList {
@@ -2972,6 +3036,7 @@
 .profilePane::-webkit-scrollbar,
 .freePane::-webkit-scrollbar,
 .createForm::-webkit-scrollbar,
+.createBody::-webkit-scrollbar,
 .memberPickerList::-webkit-scrollbar,
 .mobileSheet::-webkit-scrollbar,
 .addCandidatesList::-webkit-scrollbar {
@@ -2982,6 +3047,7 @@
 .profilePane::-webkit-scrollbar-track,
 .freePane::-webkit-scrollbar-track,
 .createForm::-webkit-scrollbar-track,
+.createBody::-webkit-scrollbar-track,
 .memberPickerList::-webkit-scrollbar-track,
 .mobileSheet::-webkit-scrollbar-track,
 .addCandidatesList::-webkit-scrollbar-track {
@@ -2991,6 +3057,7 @@
 .profilePane::-webkit-scrollbar-thumb,
 .freePane::-webkit-scrollbar-thumb,
 .createForm::-webkit-scrollbar-thumb,
+.createBody::-webkit-scrollbar-thumb,
 .memberPickerList::-webkit-scrollbar-thumb,
 .mobileSheet::-webkit-scrollbar-thumb,
 .addCandidatesList::-webkit-scrollbar-thumb {
@@ -3001,6 +3068,7 @@
 .profilePane::-webkit-scrollbar-thumb:hover,
 .freePane::-webkit-scrollbar-thumb:hover,
 .createForm::-webkit-scrollbar-thumb:hover,
+.createBody::-webkit-scrollbar-thumb:hover,
 .memberPickerList::-webkit-scrollbar-thumb:hover,
 .mobileSheet::-webkit-scrollbar-thumb:hover,
 .addCandidatesList::-webkit-scrollbar-thumb:hover {

@@ -52,17 +52,23 @@ export default async function AdminPanelLayout({ children }: { children: React.R
     <div className={styles.shell}>
       <AdminSidebar name={name} role={me.role} />
       <div className={styles.main}>
-        <div className={styles.scroll}>
-          {storeMode() === 'local' && (
-            <p className={styles.modeChip} title="Данные сотрудников тестовые, база не подключена">
-              Тестовый режим
-            </p>
-          )}
-          <main className={styles.content}>
-            <ToastProvider>{children}</ToastProvider>
-          </main>
-        </div>
-        <AdminMobileNav adminName={name} adminRole={me.role} liveShift={liveShift} />
+        <AdminMobileNav
+          adminName={name}
+          adminRole={me.role}
+          liveShift={liveShift}
+          topSlot={
+            storeMode() === 'local' ? (
+              <p
+                className={styles.modeChip}
+                title="Данные сотрудников тестовые, база не подключена"
+              >
+                Тестовый режим
+              </p>
+            ) : null
+          }
+        >
+          <ToastProvider>{children}</ToastProvider>
+        </AdminMobileNav>
       </div>
     </div>
   );

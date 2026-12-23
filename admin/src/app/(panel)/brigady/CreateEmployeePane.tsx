@@ -118,7 +118,7 @@ export function CreateEmployeePane({
   const roleOption = ROLE_OPTIONS.find((r) => r.value === form.role);
 
   return (
-    <>
+    <div className={styles.createPanel}>
       <div className={styles.createHead}>
         <div className={styles.createHeadMain}>
           <span className={styles.createHeadIcon} aria-hidden="true">
@@ -144,6 +144,7 @@ export function CreateEmployeePane({
       </div>
 
       <form className={styles.createForm} onSubmit={handleSubmit} noValidate>
+        <div className={styles.createBody}>
         <div className={styles.formRow2}>
           <label className={styles.field}>
             <span className={styles.label}>
@@ -290,6 +291,8 @@ export function CreateEmployeePane({
           </div>
         )}
 
+        </div>
+
         <div className={styles.createFoot}>
           <button type="submit" className={styles.primaryBtn} disabled={pending}>
             {pending ? 'Добавляем…' : 'Добавить сотрудника'}
@@ -304,6 +307,6 @@ export function CreateEmployeePane({
           </button>
         </div>
       </form>
-    </>
+    </div>
   );
 }

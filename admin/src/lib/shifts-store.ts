@@ -3,7 +3,7 @@ import path from 'path';
 import { storeMode } from './store';
 import { listEmployees } from './employees-store';
 import { getSettings } from './settings-store';
-import { normalizeShiftTime, resolvePlannedShiftWindow } from './shift-hours';
+import { normalizeShiftTime, parseShiftTimeMinutes, resolvePlannedShiftWindow } from './shift-hours';
 
 /**
  * Хранилище общих смен (brigade_shifts), личных смен (personal_shifts) и пауз (pauses)
@@ -721,6 +721,68 @@ export async function changeActiveShiftBrigadier(
     ...state,
     shifts: state.shifts.map((s) =>
       s.id === shiftId ? { ...s, brigadier_id: brigadierId } : s,
+    ),
+  };
+  await writeLocalState(nextState);
+  return { ok: true, shift: hydrateLocalShift(nextState, shiftId)! };
+}
+
+export async function updateShiftPlanTimes(
+  shiftId: number,
+  plannedStartTime: string | null,
+  plannedEndTime: string | null,
+): Promise<ShiftMutationResult> {
+  const shift = await getShiftById(shiftId);
+  if (!shift || shift.status !== 'открыта') {
+    return { ok: false, error: 'Активная смена не найдена.' };
+  }
+
+  let nextStart: string | null = null;
+  let nextEnd: string | null = null;
+
+  const hasStart = plannedStartTime !== null && plannedStartTime.trim() !== '';
+  const hasEnd = plannedEndTime !== null && plannedEndTime.trim() !== '';
+
+  if (hasStart !== hasEnd) {
+    return { ok: false, error: 'Укажите и начало, и окончание смены.' };
+  }
+
+  if (hasStart && hasEnd) {
+    const cleanStart = normalizeShiftTime(plannedStartTime);
+    const cleanEnd = normalizeShiftTime(plannedEndTime);
+    if (!cleanStart || !cleanEnd) {
+      return { ok: false, error: 'Некорректный формат времени (нужно ЧЧ:ММ).' };
+    }
+    const startMin = parseShiftTimeMinutes(cleanStart);
+    const endMin = parseShiftTimeMinutes(cleanEnd);
+    if (startMin === null || endMin === null || endMin <= startMin) {
+      return { ok: false, error: 'Время окончания должно быть позже времени начала.' };
+    }
+    nextStart = cleanStart;
+    nextEnd = cleanEnd;
+  }
+
+  if (storeMode() === 'supabase') {
+    await sb('brigade_shifts?id=eq.' + encodeURIComponent(String(shiftId)), {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        planned_start_time: nextStart,
+        planned_end_time: nextEnd,
+      }),
+    });
+    const updated = await getShiftById(shiftId);
+    if (!updated) return { ok: false, error: 'Не удалось обновить время смены.' };
+    return { ok: true, shift: updated };
+  }
+
+  const state = await readLocalState();
+  const nextState: LocalShiftState = {
+    ...state,
+    shifts: state.shifts.map((s) =>
+      s.id === shiftId
+        ? { ...s, planned_start_time: nextStart, planned_end_time: nextEnd }
+        : s,
     ),
   };
   await writeLocalState(nextState);

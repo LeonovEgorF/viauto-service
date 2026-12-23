@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useToast } from '@/components/ToastProvider';
+import { TimeSelect } from '@/components/TimeSelect';
+import { timeChoices } from '@/lib/hours';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
 import type {
@@ -15,6 +17,8 @@ import {
   computeActiveShiftPlanStatus,
   formatShiftDurationShort,
   formatShiftWindowRange,
+  getDefaultShiftWindowForDate,
+  parseShiftTimeMinutes,
   resolvePlannedShiftWindow,
 } from '@/lib/shift-hours';
 import { buildShiftTimeline } from '@/lib/shift-timeline';
@@ -26,6 +30,7 @@ import {
   closeShiftAction,
   endPauseAction,
   startPauseAction,
+  updateActiveShiftTimesAction,
 } from './actions';
 import {
   empFullName,
@@ -65,6 +70,12 @@ function formatFreePostsNote(count: number): string {
     return 'На сегодня активных записей пока нет — все ' + count + ' поста свободны.';
   }
   return 'На сегодня активных записей пока нет — все ' + count + ' постов свободны.';
+}
+
+function shiftMinutesToHm(totalMin: number): string {
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
 }
 
 function pluralSlots(n: number): string {
@@ -142,6 +153,9 @@ export function ActiveShiftBoard({
   const [addingEmpId, setAddingEmpId] = useState<number | null>(null);
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   const [closeNote, setCloseNote] = useState(shift.note ?? '');
+  const [timeModalOpen, setTimeModalOpen] = useState(false);
+  const [draftStartTime, setDraftStartTime] = useState('09:00');
+  const [draftEndTime, setDraftEndTime] = useState('21:00');
   const [openMenuPsId, setOpenMenuPsId] = useState<number | null>(null);
   // На мобилке (<=640px) блок мастеров свёрнут по умолчанию, чтобы «Загрузка постов» была на виду
   const [mobileMastersOpen, setMobileMastersOpen] = useState(false);
@@ -150,6 +164,7 @@ export function ActiveShiftBoard({
   const boardActionLockRef = useRef(false);
   const addDrawerPanelRef = useRef<HTMLElement | null>(null);
   const closeDrawerPanelRef = useRef<HTMLElement | null>(null);
+  const timeDrawerPanelRef = useRef<HTMLElement | null>(null);
   const lastFocusedBeforeDrawerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -190,7 +205,7 @@ export function ActiveShiftBoard({
   }, [openMenuPsId]);
 
   useEffect(() => {
-    const isAnyDrawerOpen = addModalOpen || closeModalOpen;
+    const isAnyDrawerOpen = addModalOpen || closeModalOpen || timeModalOpen;
     if (!isAnyDrawerOpen) return;
 
     lastFocusedBeforeDrawerRef.current =
@@ -199,8 +214,11 @@ export function ActiveShiftBoard({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const getActivePanel = () =>
-      closeModalOpen ? closeDrawerPanelRef.current : addDrawerPanelRef.current;
+    const getActivePanel = () => {
+      if (closeModalOpen) return closeDrawerPanelRef.current;
+      if (timeModalOpen) return timeDrawerPanelRef.current;
+      return addDrawerPanelRef.current;
+    };
 
     const focusSelector =
       'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -216,10 +234,12 @@ export function ActiveShiftBoard({
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        // Во время закрытия смены не даём случайно закрыть Drawer
-        if (closeModalOpen && boardPending) return;
+        if (e.defaultPrevented) return;
+        // Во время сохранения или закрытия смены не даём случайно закрыть Drawer
+        if ((closeModalOpen || timeModalOpen) && boardPending) return;
         setAddModalOpen(false);
         setCloseModalOpen(false);
+        setTimeModalOpen(false);
         return;
       }
       if (e.key === 'Tab') {
@@ -260,7 +280,7 @@ export function ActiveShiftBoard({
         prevEl.focus();
       }
     };
-  }, [addModalOpen, closeModalOpen, boardPending]);
+  }, [addModalOpen, closeModalOpen, timeModalOpen, boardPending]);
 
   const displayShift = useMemo(
     () => applyOptimisticPauses(shift, optimisticPauses),
@@ -561,6 +581,11 @@ export function ActiveShiftBoard({
   const pauseSharePct =
     activeCount > 0 ? Math.max(0, 100 - workSharePct) : 0;
 
+  const defaultPlanWindow = useMemo(
+    () => getDefaultShiftWindowForDate(displayShift.work_date, workHoursRaw),
+    [displayShift.work_date, workHoursRaw],
+  );
+
   const activePlanWindow = useMemo(
     () =>
       resolvePlannedShiftWindow({
@@ -576,6 +601,98 @@ export function ActiveShiftBoard({
       workHoursRaw,
     ],
   );
+
+  const draftStartMin = parseShiftTimeMinutes(draftStartTime);
+  const draftEndMin = parseShiftTimeMinutes(draftEndTime);
+  const isDraftTimeValid =
+    draftStartMin !== null && draftEndMin !== null && draftEndMin > draftStartMin;
+  const draftDurationMin = isDraftTimeValid ? draftEndMin - draftStartMin : 0;
+  const isDraftTimeChanged =
+    !activePlanWindow ||
+    draftStartTime !== activePlanWindow.startTime ||
+    draftEndTime !== activePlanWindow.endTime;
+
+  const draftPlanStatus = useMemo(() => {
+    if (!isDraftTimeValid || draftStartMin === null || draftEndMin === null || nowMs <= 0) {
+      return null;
+    }
+    return computeActiveShiftPlanStatus(
+      {
+        startTime: draftStartTime,
+        endTime: draftEndTime,
+        startMinutes: draftStartMin,
+        endMinutes: draftEndMin,
+        durationMinutes: draftEndMin - draftStartMin,
+        isCustom: true,
+      },
+      nowMs,
+      displayShift.work_date,
+    );
+  }, [
+    isDraftTimeValid,
+    draftStartTime,
+    draftEndTime,
+    draftStartMin,
+    draftEndMin,
+    nowMs,
+    displayShift.work_date,
+  ]);
+
+  function openTimeModal() {
+    const start = activePlanWindow?.startTime ?? defaultPlanWindow?.startTime ?? '09:00';
+    const end = activePlanWindow?.endTime ?? defaultPlanWindow?.endTime ?? '21:00';
+    setDraftStartTime(start);
+    setDraftEndTime(end);
+    setAddModalOpen(false);
+    setCloseModalOpen(false);
+    setTimeModalOpen(true);
+  }
+
+  function canAdjustDraftEnd(deltaMin: number): boolean {
+    if (draftEndMin === null) return false;
+    const nextMin = draftEndMin + deltaMin;
+    if (nextMin < 30 || nextMin > 23 * 60 + 30) return false;
+    if (draftStartMin !== null && nextMin <= draftStartMin) return false;
+    return true;
+  }
+
+  function adjustDraftEnd(deltaMin: number) {
+    if (!canAdjustDraftEnd(deltaMin) || draftEndMin === null) return;
+    setDraftEndTime(shiftMinutesToHm(draftEndMin + deltaMin));
+  }
+
+  function handleSaveShiftTimes() {
+    if (!isDraftTimeValid || boardPending || boardActionLockRef.current) return;
+    boardActionLockRef.current = true;
+    const matchesDefault =
+      defaultPlanWindow !== null &&
+      draftStartTime === defaultPlanWindow.startTime &&
+      draftEndTime === defaultPlanWindow.endTime;
+    const payloadStart = matchesDefault ? null : draftStartTime;
+    const payloadEnd = matchesDefault ? null : draftEndTime;
+    startBoardTransition(async () => {
+      try {
+        const res = await updateActiveShiftTimesAction(
+          shift.id,
+          payloadStart,
+          payloadEnd,
+        );
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        setTimeModalOpen(false);
+        toast.success(
+          'Время смены обновлено: ' + draftStartTime + '–' + draftEndTime,
+        );
+        onShiftUpdated(res.shift);
+      } catch {
+        toast.error('Не удалось обновить время смены. Проверьте соединение.');
+      } finally {
+        boardActionLockRef.current = false;
+      }
+    });
+  }
 
   const activePlanStatus = useMemo(
     () =>
@@ -661,14 +778,60 @@ export function ActiveShiftBoard({
                   {empFullName(brigadierEmp)}
                 </strong>
               </div>
-              {activePlanWindow?.isCustom && (
-                <span
-                  className={styles.asbPlanCustomBadge}
-                  title={'План дня: ' + formatShiftWindowRange(activePlanWindow)}
+              <button
+                type="button"
+                className={
+                  activePlanWindow?.isCustom
+                    ? styles.asbPlanTimeBtnCustom
+                    : styles.asbPlanTimeBtn
+                }
+                disabled={boardPending}
+                onClick={openTimeModal}
+                aria-label={
+                  activePlanWindow
+                    ? 'Изменить плановое время смены (' +
+                      formatShiftWindowRange(activePlanWindow) +
+                      ')'
+                    : 'Задать плановое время смены'
+                }
+                title="Изменить плановое время смены"
+              >
+                <svg
+                  className={styles.asbPlanTimeIcon}
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
                 >
-                  План {formatShiftWindowRange(activePlanWindow)}
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                <span>
+                  {activePlanWindow
+                    ? formatShiftWindowRange(activePlanWindow)
+                    : 'Задать время'}
                 </span>
-              )}
+                <svg
+                  className={styles.asbPlanTimeEditIcon}
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
+              </button>
             </div>
 
             <div
@@ -741,6 +904,7 @@ export function ActiveShiftBoard({
               disabled={boardPending}
               onClick={() => {
                 setAddModalOpen(false);
+                setTimeModalOpen(false);
                 setCloseModalOpen(true);
               }}
             >
@@ -1433,6 +1597,193 @@ export function ActiveShiftBoard({
                 onClick={() => setAddModalOpen(false)}
               >
                 Готово
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Шторка редактирования планового времени смены */}
+      {timeModalOpen && (
+        <div
+          className={styles.asbTimeDrawerOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Время смены"
+        >
+          <button
+            type="button"
+            className={styles.asbDrawerBackdrop}
+            aria-label="Закрыть"
+            disabled={boardPending}
+            onClick={() => {
+              if (!boardPending) setTimeModalOpen(false);
+            }}
+          />
+          <aside
+            ref={timeDrawerPanelRef}
+            tabIndex={-1}
+            className={styles.asbTimeDrawerPanel}
+          >
+            <div className={styles.asbDrawerHead}>
+              <div>
+                <h2 className={styles.asbDrawerTitle}>Время смены</h2>
+                <p className={styles.asbDrawerSub}>
+                  {defaultPlanWindow
+                    ? 'По умолчанию: ' + formatShiftWindowRange(defaultPlanWindow)
+                    : 'Плановое окно на сегодня'}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.asbModalClose}
+                aria-label="Закрыть"
+                disabled={boardPending}
+                onClick={() => {
+                  if (!boardPending) setTimeModalOpen(false);
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className={styles.asbTimeDrawerBody}>
+              <div className={styles.asbTimeFieldsGrid}>
+                <div className={styles.asbTimeField}>
+                  <label
+                    className={styles.asbTimeFieldLabel}
+                    htmlFor="asb-plan-start-time"
+                  >
+                    Начало смены
+                  </label>
+                  <TimeSelect
+                    id="asb-plan-start-time"
+                    value={draftStartTime}
+                    options={timeChoices(draftStartTime)}
+                    onChange={setDraftStartTime}
+                    ariaLabel="Начало смены"
+                  />
+                </div>
+                <div className={styles.asbTimeField}>
+                  <label
+                    className={styles.asbTimeFieldLabel}
+                    htmlFor="asb-plan-end-time"
+                  >
+                    Окончание смены
+                  </label>
+                  <TimeSelect
+                    id="asb-plan-end-time"
+                    value={draftEndTime}
+                    options={timeChoices(draftEndTime)}
+                    onChange={setDraftEndTime}
+                    ariaLabel="Окончание смены"
+                  />
+                </div>
+              </div>
+
+              <div className={styles.asbTimeQuickSection}>
+                <span className={styles.asbTimeFieldLabel}>
+                  Быстро изменить окончание
+                </span>
+                <div className={styles.asbTimeQuickRow}>
+                  <button
+                    type="button"
+                    className={styles.asbTimeQuickChip}
+                    disabled={boardPending || !canAdjustDraftEnd(-60)}
+                    onClick={() => adjustDraftEnd(-60)}
+                  >
+                    −1 ч
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.asbTimeQuickChip}
+                    disabled={boardPending || !canAdjustDraftEnd(-30)}
+                    onClick={() => adjustDraftEnd(-30)}
+                  >
+                    −30 мин
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.asbTimeQuickChip}
+                    disabled={boardPending || !canAdjustDraftEnd(30)}
+                    onClick={() => adjustDraftEnd(30)}
+                  >
+                    +30 мин
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.asbTimeQuickChip}
+                    disabled={boardPending || !canAdjustDraftEnd(60)}
+                    onClick={() => adjustDraftEnd(60)}
+                  >
+                    +1 ч
+                  </button>
+                  {defaultPlanWindow &&
+                    (draftStartTime !== defaultPlanWindow.startTime ||
+                      draftEndTime !== defaultPlanWindow.endTime) && (
+                      <button
+                        type="button"
+                        className={styles.asbTimeQuickReset}
+                        disabled={boardPending}
+                        onClick={() => {
+                          setDraftStartTime(defaultPlanWindow.startTime);
+                          setDraftEndTime(defaultPlanWindow.endTime);
+                        }}
+                      >
+                        По умолчанию ({formatShiftWindowRange(defaultPlanWindow)})
+                      </button>
+                    )}
+                </div>
+              </div>
+
+              {isDraftTimeValid ? (
+                <div className={styles.asbTimePreviewCard}>
+                  <div className={styles.asbTimePreviewTop}>
+                    <span className={styles.asbTimePreviewRange}>
+                      {draftStartTime}–{draftEndTime}
+                    </span>
+                    <span className={styles.asbTimePreviewDur}>
+                      {formatShiftDurationShort(draftDurationMin)}
+                    </span>
+                  </div>
+                  {draftPlanStatus && (
+                    <span
+                      className={
+                        draftPlanStatus.isOvertime
+                          ? styles.asbTimePreviewHintWarn
+                          : styles.asbTimePreviewHint
+                      }
+                    >
+                      {draftPlanStatus.label}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className={styles.asbTimeErrorBox} role="alert">
+                  Время окончания должно быть позже времени начала.
+                </div>
+              )}
+            </div>
+
+            <div className={styles.asbCloseDrawerFoot}>
+              <button
+                type="button"
+                className={styles.asbCloseCancelBtn}
+                disabled={boardPending}
+                onClick={() => setTimeModalOpen(false)}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                className={styles.asbTimeSaveBtn}
+                disabled={boardPending || !isDraftTimeValid || !isDraftTimeChanged}
+                onClick={handleSaveShiftTimes}
+              >
+                {boardPending && (
+                  <span className={styles.asbSpinner} aria-hidden="true" />
+                )}
+                <span>{boardPending ? 'Сохраняю…' : 'Сохранить'}</span>
               </button>
             </div>
           </aside>

@@ -30,6 +30,9 @@ import {
   parseShiftTimeMinutes,
   resolvePlannedShiftWindow,
 } from '@/lib/shift-hours';
+import { timeChoices } from '@/lib/hours';
+import { TimeSelect } from '@/components/TimeSelect';
+import timeStyles from '../grafik/grafik-time.module.css';
 import {
   buildMonthPickerGrid,
   monthBounds,
@@ -285,7 +288,6 @@ export function ScheduleTab({
   const [dayNote, setDayNote] = useState('');
   const [dayPlannedStart, setDayPlannedStart] = useState<string | null>(null);
   const [dayPlannedEnd, setDayPlannedEnd] = useState<string | null>(null);
-  const [hoursEditing, setHoursEditing] = useState(false);
   const [manualNotice, setManualNotice] = useState<string | null>(null);
   /** overview = просмотр плана; edit = настройки дня; manual = состав вручную; note = заметка */
   const [drawerPanel, setDrawerPanel] = useState<'overview' | 'edit' | 'manual' | 'note'>('edit');
@@ -578,7 +580,6 @@ export function ScheduleTab({
     setManualNotice(null);
     setInspectEmployeeId(null);
     setClearDayConfirm(false);
-    setHoursEditing(false);
     if (!entry) {
       setDrawerPanel(
         panelOverride ?? (hasOverviewContent(isoDate, null) ? 'overview' : 'edit'),
@@ -1342,6 +1343,16 @@ export function ScheduleTab({
     if (dayMode === 'dayoff') {
       return { label: 'Отметить выходным', disabled: false };
     }
+    if (openDay && (dayPlannedStart || dayPlannedEnd)) {
+      const defWin = getDefaultShiftWindowForDate(openDay, workHoursRaw);
+      const startVal = dayPlannedStart ?? defWin?.startTime ?? '09:00';
+      const endVal = dayPlannedEnd ?? defWin?.endTime ?? '20:00';
+      const sm = parseShiftTimeMinutes(startVal);
+      const em = parseShiftTimeMinutes(endVal);
+      if (sm !== null && em !== null && em <= sm) {
+        return { label: 'Проверьте время смены', disabled: true };
+      }
+    }
     if (dayMode === 'brigade') {
       const b = dayBrigadeId !== null ? brigadeById.get(dayBrigadeId) : null;
       const name = b?.name ?? 'бригаду';
@@ -1354,6 +1365,9 @@ export function ScheduleTab({
       if (!hasValidActiveBrigadier) {
         return { label: 'Выберите бригадира (☆)', disabled: true };
       }
+      if (drawerPanel === 'manual' && openDay && entriesMap[openDay]) {
+        return { label: 'Сохранить изменения', disabled: false };
+      }
       return { label: 'Назначить «' + name + '»', disabled: false };
     }
     if (dayMemberIds.length === 0) {
@@ -1365,7 +1379,12 @@ export function ScheduleTab({
     if (!hasValidActiveBrigadier) {
       return { label: 'Выберите бригадира (☆)', disabled: true };
     }
-    return { label: 'Сохранить состав', disabled: false };
+    return {
+      label: drawerPanel === 'manual' && openDay && entriesMap[openDay]
+        ? 'Сохранить изменения'
+        : 'Сохранить состав',
+      disabled: false,
+    };
   }
 
   function openManualPanel(
@@ -2311,120 +2330,12 @@ export function ScheduleTab({
                   className={styles.dayDrawerTextLink}
                   onClick={() => openManualPanel('adjust')}
                 >
-                  Подправить состав →
+                  Изменить состав и время →
                 </button>
               </div>
             )}
           </section>
         )}
-
-        {dayMode !== 'dayoff' &&
-          (() => {
-            const defWin = getDefaultShiftWindowForDate(isoDate, workHoursRaw);
-            const curWin = resolvePlannedShiftWindow({
-              dateYmd: isoDate,
-              workHoursRaw,
-              plannedStartTime: dayPlannedStart,
-              plannedEndTime: dayPlannedEnd,
-            });
-            const startInputVal = dayPlannedStart ?? defWin?.startTime ?? '09:00';
-            const endInputVal = dayPlannedEnd ?? defWin?.endTime ?? '20:00';
-            const isEditing = hoursEditing || Boolean(curWin?.isCustom);
-
-            return (
-              <section className={styles.dayDrawerSection}>
-                <div className={styles.dayHoursHead}>
-                  <h3 className={styles.dayDrawerLabel}>Часы смены</h3>
-                  {curWin?.isCustom && (
-                    <button
-                      type="button"
-                      className={styles.dayHoursResetBtn}
-                      onClick={() => {
-                        setDayPlannedStart(null);
-                        setDayPlannedEnd(null);
-                        setHoursEditing(false);
-                      }}
-                    >
-                      Сбросить к графику
-                    </button>
-                  )}
-                </div>
-
-                {!isEditing ? (
-                  <div className={styles.dayHoursSummaryRow}>
-                    <span className={styles.dayHoursSummaryText}>
-                      {defWin
-                        ? 'По графику сервиса: ' +
-                          formatShiftWindowRange(defWin) +
-                          ' (' +
-                          formatShiftDurationShort(defWin.durationMinutes) +
-                          ')'
-                        : 'Часы сервиса на этот день не заданы'}
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.dayHoursEditBtn}
-                      onClick={() => {
-                        setDayPlannedStart(startInputVal);
-                        setDayPlannedEnd(endInputVal);
-                        setHoursEditing(true);
-                      }}
-                    >
-                      Изменить время
-                    </button>
-                  </div>
-                ) : (
-                  <div className={styles.dayHoursEditor}>
-                    <div className={styles.dayHoursInputsRow}>
-                      <label className={styles.dayHoursField}>
-                        <span className={styles.dayHoursFieldLabel}>Начало</span>
-                        <input
-                          type="time"
-                          className={styles.dayHoursInput}
-                          value={startInputVal}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            setDayPlannedStart(v || null);
-                            if (!dayPlannedEnd) setDayPlannedEnd(endInputVal);
-                          }}
-                        />
-                      </label>
-                      <span className={styles.dayHoursDash} aria-hidden="true">
-                        —
-                      </span>
-                      <label className={styles.dayHoursField}>
-                        <span className={styles.dayHoursFieldLabel}>Конец</span>
-                        <input
-                          type="time"
-                          className={styles.dayHoursInput}
-                          value={endInputVal}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            setDayPlannedEnd(v || null);
-                            if (!dayPlannedStart) setDayPlannedStart(startInputVal);
-                          }}
-                        />
-                      </label>
-                    </div>
-                    {curWin && (
-                      <div className={styles.dayHoursMeta}>
-                        <span>
-                          Длительность: {formatShiftDurationShort(curWin.durationMinutes)}
-                        </span>
-                        {curWin.isCustom ? (
-                          <span className={styles.dayHoursCustomPill}>Изменено</span>
-                        ) : (
-                          <span className={styles.dayHoursDefaultPill}>
-                            Совпадает с графиком
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-            );
-          })()}
 
       </div>
     );
@@ -2443,11 +2354,123 @@ export function ScheduleTab({
         ? activeEmpById.get(dayBrigadierId) ?? null
         : null;
 
+    const defWin = getDefaultShiftWindowForDate(isoDate, workHoursRaw);
+    const startVal = dayPlannedStart ?? defWin?.startTime ?? '09:00';
+    const endVal = dayPlannedEnd ?? defWin?.endTime ?? '20:00';
+    const startMin = parseShiftTimeMinutes(startVal);
+    const endMin = parseShiftTimeMinutes(endVal);
+    const isTimeInvalid =
+      startMin !== null && endMin !== null && endMin <= startMin;
+    const durationMin =
+      startMin !== null && endMin !== null && endMin > startMin
+        ? endMin - startMin
+        : null;
+    const isCustomTime =
+      defWin !== null
+        ? startVal !== defWin.startTime || endVal !== defWin.endTime
+        : Boolean(dayPlannedStart || dayPlannedEnd);
+
+    const handleStartChange = (next: string) => {
+      const effectiveEnd = dayPlannedEnd ?? defWin?.endTime ?? '20:00';
+      if (defWin && next === defWin.startTime && effectiveEnd === defWin.endTime) {
+        setDayPlannedStart(null);
+        setDayPlannedEnd(null);
+      } else {
+        setDayPlannedStart(next);
+        setDayPlannedEnd(effectiveEnd);
+      }
+    };
+
+    const handleEndChange = (next: string) => {
+      const effectiveStart = dayPlannedStart ?? defWin?.startTime ?? '09:00';
+      if (defWin && effectiveStart === defWin.startTime && next === defWin.endTime) {
+        setDayPlannedStart(null);
+        setDayPlannedEnd(null);
+      } else {
+        setDayPlannedStart(effectiveStart);
+        setDayPlannedEnd(next);
+      }
+    };
+
     return (
       <div className={styles.dayDrawerScroll}>
         {manualNotice && (
           <div className={styles.manualNoticeBanner}>{manualNotice}</div>
         )}
+
+        <section className={timeStyles.timeCard} aria-label="Время смены">
+          <div className={timeStyles.timeHead}>
+            <div className={timeStyles.timeTitleGroup}>
+              <h3 className={timeStyles.timeTitle}>Время смены</h3>
+              {durationMin !== null && (
+                <span
+                  className={
+                    isCustomTime
+                      ? timeStyles.durationBadgeCustom
+                      : timeStyles.durationBadge
+                  }
+                >
+                  {formatShiftDurationShort(durationMin)}
+                </span>
+              )}
+            </div>
+            {isCustomTime && (
+              <button
+                type="button"
+                className={timeStyles.resetBtn}
+                onClick={() => {
+                  setDayPlannedStart(null);
+                  setDayPlannedEnd(null);
+                }}
+              >
+                По умолчанию
+              </button>
+            )}
+          </div>
+
+          <div className={timeStyles.timeGrid}>
+            <div className={timeStyles.timeField}>
+              <span className={timeStyles.timeFieldLabel}>Начало</span>
+              <TimeSelect
+                value={startVal}
+                options={timeChoices(startVal)}
+                onChange={handleStartChange}
+                ariaLabel="Начало смены"
+              />
+            </div>
+            <span className={timeStyles.timeDash} aria-hidden="true">
+              –
+            </span>
+            <div className={timeStyles.timeField}>
+              <span className={timeStyles.timeFieldLabel}>Окончание</span>
+              <TimeSelect
+                value={endVal}
+                options={timeChoices(endVal)}
+                onChange={handleEndChange}
+                ariaLabel="Окончание смены"
+              />
+            </div>
+          </div>
+
+          {isTimeInvalid ? (
+            <p className={timeStyles.timeError} role="alert">
+              Время окончания должно быть позже начала.
+            </p>
+          ) : isCustomTime && defWin ? (
+            <p className={timeStyles.timeHint}>
+              Изменено · по графику сервиса {formatShiftWindowRange(defWin)}
+            </p>
+          ) : defWin ? (
+            <p className={timeStyles.timeHint}>
+              По графику сервиса · {formatShiftWindowRange(defWin)}
+            </p>
+          ) : (
+            <p className={timeStyles.timeHint}>
+              Часы сервиса на этот день не заданы
+            </p>
+          )}
+        </section>
+
         <div className={styles.composerToolbar}>
           <div className={styles.composerToolbarTop}>
             <div className={styles.composerCountBlock}>

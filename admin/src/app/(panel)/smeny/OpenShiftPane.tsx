@@ -1,14 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useToast } from '@/components/ToastProvider';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
 import type { ShiftRecord } from '@/lib/shifts-store';
 import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
 import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
-import { formatShiftWindowLabel, resolvePlannedShiftWindow } from '@/lib/shift-hours';
+import {
+  formatShiftDurationShort,
+  formatShiftWindowLabel,
+  formatShiftWindowRange,
+  resolvePlannedShiftWindow,
+} from '@/lib/shift-hours';
 import { openShiftAction } from './actions';
 import {
   empFullName,
@@ -42,6 +47,20 @@ function formatTodayDateLabel(workDate: string): string {
     day: 'numeric',
     month: 'long',
   }).format(d);
+}
+
+function formatTodayDateShort(workDate: string): string {
+  const parts = workDate.split('-');
+  if (parts.length !== 3) return workDate;
+  const d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12));
+  if (Number.isNaN(d.getTime())) return workDate;
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Minsk',
+    day: 'numeric',
+    month: 'short',
+  })
+    .format(d)
+    .replace(/\.$/, '');
 }
 
 function pluralShifts(n: number): string {
@@ -172,6 +191,88 @@ export function OpenShiftPane({
   const [overrideMode, setOverrideMode] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const submitLockRef = useRef(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const sheetPanelRef = useRef<HTMLDivElement | null>(null);
+  const lastFocusedBeforeSheetRef = useRef<HTMLElement | null>(null);
+
+  const openMobileSheet = useCallback(() => {
+    setError(null);
+    setMobileSheetOpen(true);
+  }, []);
+
+  const closeMobileSheet = useCallback(() => {
+    setQuery('');
+    setMobileSheetOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileSheetOpen) return;
+
+    lastFocusedBeforeSheetRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusSelector =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    const rafId = window.requestAnimationFrame(() => {
+      const panel = sheetPanelRef.current;
+      if (!panel) return;
+      const focusables = Array.from(
+        panel.querySelectorAll<HTMLElement>(focusSelector),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      } else {
+        panel.focus();
+      }
+    });
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMobileSheet();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const panel = sheetPanelRef.current;
+        if (!panel) return;
+        const focusables = Array.from(
+          panel.querySelectorAll<HTMLElement>(focusSelector),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          panel.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !panel.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !panel.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+      const prevEl = lastFocusedBeforeSheetRef.current;
+      if (prevEl && prevEl.isConnected) {
+        prevEl.focus();
+      }
+    };
+  }, [mobileSheetOpen, closeMobileSheet]);
 
   const activeEmployees = useMemo(
     () =>
@@ -517,6 +618,7 @@ export function OpenShiftPane({
   }
 
   const todayLabel = formatTodayDateLabel(todayDate);
+  const todayShortLabel = formatTodayDateShort(todayDate);
   const todayPlanWindow = useMemo(() => {
     if (todaySchedule?.isDayOff) return null;
     return resolvePlannedShiftWindow({
@@ -526,6 +628,40 @@ export function OpenShiftPane({
       plannedEndTime: todaySchedule?.plannedEndTime,
     });
   }, [todayDate, workHoursRaw, todaySchedule]);
+
+  const mobileMetaRow = (
+    <div className={styles.ospMobileMetaRow}>
+      <span className={styles.ospMobileMetaInfo}>
+        <span>{todayShortLabel}</span>
+        {todayPlanWindow ? (
+          <>
+            <span className={styles.ospMobileMetaSep} aria-hidden="true">
+              ·
+            </span>
+            <span className={styles.ospMobileMetaTime}>
+              {formatShiftWindowRange(todayPlanWindow)}
+            </span>
+            <span className={styles.ospMobileMetaDur}>
+              ({formatShiftDurationShort(todayPlanWindow.durationMinutes)})
+            </span>
+          </>
+        ) : (
+          <>
+            <span className={styles.ospMobileMetaSep} aria-hidden="true">
+              ·
+            </span>
+            <span>Смена закрыта</span>
+          </>
+        )}
+      </span>
+      <Link
+        href={'/grafik?day=' + todayDate}
+        className={styles.ospMobileScheduleLink}
+      >
+        График →
+      </Link>
+    </div>
+  );
 
   const modeSegment = hasValidPlan ? (
     <div
@@ -606,12 +742,19 @@ export function OpenShiftPane({
                 )}
               </div>
 
+              {mobileMetaRow}
+
               <div className={styles.ospHeroTitleBlock}>
-                <h2 className={styles.ospHeroTitle}>
-                  {todayPlanInfo.brigadeId !== null
-                    ? todayPlanInfo.brigadeName
-                    : 'Смена по графику'}
-                </h2>
+                <div className={styles.ospHeroTitleMainRow}>
+                  <h2 className={styles.ospHeroTitle}>
+                    {todayPlanInfo.brigadeId !== null
+                      ? todayPlanInfo.brigadeName
+                      : 'Смена по графику'}
+                  </h2>
+                  <span className={styles.ospMobileMemberCount}>
+                    {todayPlanInfo.validMembers.length} чел.
+                  </span>
+                </div>
                 <p className={styles.ospPlanHeroSub}>
                   <span className={styles.asbBrigadierStar} aria-hidden="true">
                     ★
@@ -807,6 +950,8 @@ export function OpenShiftPane({
                 )}
               </div>
 
+              {mobileMetaRow}
+
               <div className={styles.ospHeroTitleBlock}>
                 <h2 className={styles.ospHeroTitle}>Открыть смену</h2>
               </div>
@@ -836,6 +981,155 @@ export function OpenShiftPane({
                 )}
               </div>
             </div>
+          </div>
+
+          {/* Мобильная лента выбора команды (<= 640px) */}
+          <div
+            className={styles.ospMobileTeamStrip}
+            role="group"
+            aria-label="Выбор команды для запуска смены"
+          >
+            {todayPlanInfo?.canQuickLaunch && (
+              <button
+                type="button"
+                className={
+                  sourceKey === 'plan'
+                    ? styles.ospMobileChipOn
+                    : styles.ospMobileChip
+                }
+                aria-pressed={sourceKey === 'plan'}
+                onClick={selectPlanCard}
+              >
+                <span
+                  className={styles.ospMobileChipDotPlan}
+                  aria-hidden="true"
+                />
+                <span>{todayPlanInfo.brigadeName}</span>
+              </button>
+            )}
+
+            {brigadeCards.map((item) => {
+              const key: SourceKey = ('brigade:' + item.brigade.id) as SourceKey;
+              const active = sourceKey === key;
+              return (
+                <button
+                  key={item.brigade.id}
+                  type="button"
+                  className={
+                    active ? styles.ospMobileChipOn : styles.ospMobileChip
+                  }
+                  aria-pressed={active}
+                  onClick={() => selectBrigadeCard(item)}
+                >
+                  {!item.isReady && (
+                    <span
+                      className={styles.ospMobileChipDotWarn}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{item.brigade.name}</span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              className={
+                sourceKey === 'manual'
+                  ? styles.ospMobileChipManualOn
+                  : styles.ospMobileChipManual
+              }
+              aria-pressed={sourceKey === 'manual'}
+              onClick={() => {
+                selectManualCard();
+                openMobileSheet();
+              }}
+            >
+              + Вручную
+            </button>
+          </div>
+
+          {/* Мобильный компактный блок состава (<= 640px) */}
+          <div className={styles.ospMobileRosterBlock}>
+            <div className={styles.ospMobileRosterHead}>
+              <span className={styles.ospMobileRosterTitle}>
+                {memberIds.length > 0
+                  ? 'Состав · ' + memberIds.length + ' чел.'
+                  : 'Состав не выбран'}
+              </span>
+              <button
+                type="button"
+                className={styles.ospMobileEditBtn}
+                onClick={openMobileSheet}
+              >
+                Изменить
+              </button>
+            </div>
+
+            {memberIds.length > 0 && !canOpen && (
+              <button
+                type="button"
+                className={styles.ospMobileNeedBrigBtn}
+                onClick={openMobileSheet}
+              >
+                ★ Назначьте бригадира
+              </button>
+            )}
+
+            {selectedEmployees.length > 0 ? (
+              <div className={styles.ospPreviewGrid}>
+                {selectedEmployees.map((emp) => {
+                  const isBrig = emp.id === brigadierId;
+                  return (
+                    <div
+                      key={emp.id}
+                      className={
+                        isBrig
+                          ? styles.ospPreviewCardBrig
+                          : styles.ospPreviewCard
+                      }
+                    >
+                      <EmployeeAvatar
+                        firstName={emp.first_name}
+                        lastName={emp.last_name}
+                        avatarUrl={emp.avatar_url}
+                        tone={roleTone(emp.role)}
+                        size="sm"
+                      />
+                      <div className={styles.ospPreviewText}>
+                        <span className={styles.ospPreviewName}>
+                          {empFullName(emp)}
+                        </span>
+                        <span className={styles.ospPreviewRole}>
+                          {emp.role === 'мастер' ? 'Мастер' : emp.role}
+                        </span>
+                      </div>
+                      {isBrig && (
+                        <span className={styles.ospPreviewBrigBadge}>
+                          <span
+                            className={styles.ospPreviewBrigStar}
+                            aria-hidden="true"
+                          >
+                            ★
+                          </span>
+                          <span className={styles.ospPreviewBrigLabel}>
+                            Бригадир
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={styles.ospMobileEmptyRosterBtn}
+                onClick={openMobileSheet}
+              >
+                + Выбрать мастеров и бригадира
+              </button>
+            )}
           </div>
 
           {/* Шаг 01 — Карточки выбора команды */}
@@ -1530,7 +1824,198 @@ export function OpenShiftPane({
         </div>
       )}
 
+      {mobileSheetOpen && (
+        <div
+          className={styles.ospSheetOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="osp-sheet-title"
+        >
+          <button
+            type="button"
+            className={styles.ospSheetBackdrop}
+            aria-label="Закрыть выбор состава"
+            onClick={closeMobileSheet}
+          />
+          <div
+            ref={sheetPanelRef}
+            className={styles.ospSheetPanel}
+            tabIndex={-1}
+          >
+            <div className={styles.ospSheetHandle} aria-hidden="true" />
+
+            <div className={styles.ospSheetHead}>
+              <div className={styles.ospSheetHeadText}>
+                <h3 id="osp-sheet-title" className={styles.ospSheetTitle}>
+                  {sourceKey === 'manual' ? 'Состав смены' : teamLabel}
+                </h3>
+                <p className={styles.ospSheetSub}>
+                  Выберите мастеров и назначьте бригадира ★
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.ospSheetCloseBtn}
+                aria-label="Закрыть"
+                onClick={closeMobileSheet}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className={styles.ospSheetSearchWrap}>
+              <div className={styles.ospSearchWrap}>
+                <input
+                  type="search"
+                  className={styles.ospSearchInput}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Поиск по имени или телефону…"
+                  aria-label="Поиск сотрудника по имени или телефону"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className={styles.ospSearchClear}
+                    onClick={() => setQuery('')}
+                    aria-label="Очистить поиск"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              {memberIds.length > 0 && !canOpen && (
+                <div className={styles.ospSheetHintWarn}>
+                  ★ Назначьте бригадира — нажмите на звезду справа
+                </div>
+              )}
+            </div>
+
+            <div className={styles.ospSheetBody}>
+              {visibleEmployees.length > 0 ? (
+                <div className={styles.ospSheetList}>
+                  {visibleEmployees.map((emp) => {
+                    const checked = selectedSet.has(emp.id);
+                    const isBrigadier = brigadierId === emp.id;
+                    return (
+                      <div
+                        key={emp.id}
+                        className={[
+                          styles.ospSheetRow,
+                          checked ? styles.ospSheetRowOn : '',
+                          isBrigadier ? styles.ospSheetRowBrig : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                      >
+                        <button
+                          type="button"
+                          className={styles.ospSheetPickBtn}
+                          onClick={() => toggleMember(emp.id)}
+                          aria-pressed={checked}
+                        >
+                          <span
+                            className={
+                              checked ? styles.ospCheckOn : styles.ospCheck
+                            }
+                            aria-hidden="true"
+                          >
+                            {checked ? '✓' : ''}
+                          </span>
+                          <EmployeeAvatar
+                            firstName={emp.first_name}
+                            lastName={emp.last_name}
+                            avatarUrl={emp.avatar_url}
+                            tone={roleTone(emp.role)}
+                            size="sm"
+                          />
+                          <span className={styles.ospSheetEmpInfo}>
+                            <span className={styles.ospSheetEmpName}>
+                              {empFullName(emp)}
+                            </span>
+                            <span className={styles.ospSheetEmpRole}>
+                              {emp.role === 'мастер' ? 'Мастер' : emp.role}
+                              {isBrigadier ? ' · Бригадир' : ''}
+                            </span>
+                          </span>
+                        </button>
+
+                        {checked && (
+                          <button
+                            type="button"
+                            className={
+                              isBrigadier
+                                ? styles.ospSheetStarBtnOn
+                                : styles.ospSheetStarBtn
+                            }
+                            onClick={() => pickBrigadier(emp.id)}
+                            aria-pressed={isBrigadier}
+                            aria-label={
+                              isBrigadier
+                                ? 'Снять роль бригадира: ' + empFullName(emp)
+                                : 'Назначить бригадиром: ' + empFullName(emp)
+                            }
+                            title={
+                              isBrigadier
+                                ? 'Бригадир смены'
+                                : 'Назначить бригадиром'
+                            }
+                          >
+                            <span aria-hidden="true">★</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className={styles.ospEmptySearch}>
+                  <span>
+                    {query
+                      ? 'Никого не найдено по запросу «' + query.trim() + '»'
+                      : 'Нет активных сотрудников'}
+                  </span>
+                  {query && (
+                    <button
+                      type="button"
+                      className={styles.ospTextLink}
+                      onClick={() => setQuery('')}
+                    >
+                      Сбросить поиск
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className={styles.ospSheetFoot}>
+              <div className={styles.ospSheetFootLeft}>
+                <span className={styles.ospSheetFootCount}>
+                  {memberIds.length > 0
+                    ? 'Выбрано ' + memberIds.length + ' чел.'
+                    : 'Никто не выбран'}
+                </span>
+                {memberIds.length > 0 && (
+                  <button
+                    type="button"
+                    className={styles.ospSheetClearBtn}
+                    onClick={clearSelection}
+                  >
+                    Очистить
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className={styles.ospSheetDoneBtn}
+                onClick={closeMobileSheet}
+              >
+                Готово
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-

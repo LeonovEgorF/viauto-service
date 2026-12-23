@@ -1228,7 +1228,8 @@
 /* ---------- телефон ---------- */
 
 .bnav,
-.sheetLayer {
+.sheetLayer,
+.mBurgerBtn {
   display: none;
 }
 
@@ -1674,6 +1675,44 @@
 }
 
 @media (max-width: 760px) {
+  .scroll {
+    position: relative;
+  }
+
+  .mBurgerBtn {
+    position: absolute;
+    top: 10px;
+    right: 16px;
+    z-index: 20;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    border: 1px solid var(--line2);
+    background: var(--s2);
+    color: var(--t1);
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+
+  .mBurgerBtn:hover {
+    background: var(--s3);
+    border-color: rgba(236, 237, 238, 0.22);
+    color: #ffffff;
+  }
+
+  .mBurgerBtn:active {
+    transform: scale(0.96);
+  }
+
+  .mBurgerBtnOn {
+    border-color: rgba(245, 180, 0, 0.45);
+    background: rgba(245, 180, 0, 0.12);
+    color: var(--acc);
+  }
+
   .pageHead {
     padding: 14px 16px;
   }
@@ -2636,6 +2675,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hoursTimes > * {
+  min-width: 0;
 }
 
 .setPair,
@@ -2995,6 +3040,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px 10px;
+    padding-right: 52px;
   }
 
   .setStatusWrap {
@@ -3135,9 +3181,13 @@
   .setPair,
   .setLate,
   .phoneRow,
-  .legalRow,
+  .legalRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .hoursTimes {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
   }
 
   .pickCard,
@@ -3311,9 +3361,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
     border-radius: 50%;
     background: var(--s1);
     border: 1px solid var(--line2);

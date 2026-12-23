@@ -145,12 +145,26 @@ export function ActiveShiftBoard({
   const [openMenuPsId, setOpenMenuPsId] = useState<number | null>(null);
   // На мобилке (<=640px) блок мастеров свёрнут по умолчанию, чтобы «Загрузка постов» была на виду
   const [mobileMastersOpen, setMobileMastersOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
+  const boardActionLockRef = useRef(false);
+  const addDrawerPanelRef = useRef<HTMLElement | null>(null);
+  const closeDrawerPanelRef = useRef<HTMLElement | null>(null);
+  const lastFocusedBeforeDrawerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 30000);
     return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 640px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
   }, []);
 
   useEffect(() => {
@@ -176,16 +190,77 @@ export function ActiveShiftBoard({
   }, [openMenuPsId]);
 
   useEffect(() => {
-    if (!addModalOpen && !closeModalOpen) return;
+    const isAnyDrawerOpen = addModalOpen || closeModalOpen;
+    if (!isAnyDrawerOpen) return;
+
+    lastFocusedBeforeDrawerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const getActivePanel = () =>
+      closeModalOpen ? closeDrawerPanelRef.current : addDrawerPanelRef.current;
+
+    const focusSelector =
+      'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+    const rafId = window.requestAnimationFrame(() => {
+      const panel = getActivePanel();
+      if (!panel) return;
+      if (panel.contains(document.activeElement)) return;
+      const firstFocusable = panel.querySelector<HTMLElement>(focusSelector);
+      if (firstFocusable) firstFocusable.focus();
+      else panel.focus();
+    });
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Во время закрытия смены не даём случайно закрыть Drawer
+        if (closeModalOpen && boardPending) return;
         setAddModalOpen(false);
         setCloseModalOpen(false);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const panel = getActivePanel();
+        if (!panel) return;
+        const focusables = Array.from(
+          panel.querySelectorAll<HTMLElement>(focusSelector),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          panel.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !panel.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (!active || active === last || !panel.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
       }
     };
+
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [addModalOpen, closeModalOpen]);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+      const prevEl = lastFocusedBeforeDrawerRef.current;
+      if (prevEl && prevEl.isConnected) {
+        prevEl.focus();
+      }
+    };
+  }, [addModalOpen, closeModalOpen, boardPending]);
 
   const displayShift = useMemo(
     () => applyOptimisticPauses(shift, optimisticPauses),
@@ -239,7 +314,7 @@ export function ActiveShiftBoard({
         if (!q) return true;
         return (
           empFullName(e).toLowerCase().includes(q) ||
-          e.phone.toLowerCase().includes(q)
+          (e.phone ?? '').toLowerCase().includes(q)
         );
       })
       .sort((a, b) => empFullName(a).localeCompare(empFullName(b), 'ru'));
@@ -374,35 +449,50 @@ export function ActiveShiftBoard({
   }
 
   function handleMakeBrigadier(employeeId: number) {
-    if (boardPending) return;
+    if (boardPending || boardActionLockRef.current) return;
+    boardActionLockRef.current = true;
     setOpenMenuPsId(null);
     startBoardTransition(async () => {
-      const res = await changeActiveShiftBrigadierAction(shift.id, employeeId);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
+      try {
+        const res = await changeActiveShiftBrigadierAction(shift.id, employeeId);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        onShiftUpdated(res.shift);
+        toast.success('Бригадир смены обновлён');
+      } catch {
+        toast.error('Не удалось сменить бригадира. Проверьте соединение.');
+      } finally {
+        boardActionLockRef.current = false;
       }
-      onShiftUpdated(res.shift);
-      toast.success('Бригадир смены обновлён');
     });
   }
 
   function handleCloseMember(m: PersonalShiftRecord) {
-    if (boardPending) return;
+    if (boardPending || boardActionLockRef.current) return;
+    boardActionLockRef.current = true;
     setOpenMenuPsId(null);
     startBoardTransition(async () => {
-      const res = await closePersonalShiftAction(m.id);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
+      try {
+        const res = await closePersonalShiftAction(m.id);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        onShiftUpdated(res.shift);
+        toast.success('Выход сотрудника завершён');
+      } catch {
+        toast.error('Не удалось завершить выход сотрудника. Проверьте соединение.');
+      } finally {
+        boardActionLockRef.current = false;
       }
-      onShiftUpdated(res.shift);
-      toast.success('Выход сотрудника завершён');
     });
   }
 
   function handleAddMember(employeeId: number) {
-    if (boardPending || addingEmpId !== null) return;
+    if (boardPending || addingEmpId !== null || boardActionLockRef.current) return;
+    boardActionLockRef.current = true;
     setAddingEmpId(employeeId);
     startBoardTransition(async () => {
       try {
@@ -416,23 +506,33 @@ export function ActiveShiftBoard({
         setAddQuery('');
         const emp = empById.get(employeeId);
         toast.success((emp ? empFullName(emp) : 'Мастер') + ' добавлен в смену');
+      } catch {
+        toast.error('Не удалось добавить мастера в смену. Проверьте соединение.');
       } finally {
+        boardActionLockRef.current = false;
         setAddingEmpId(null);
       }
     });
   }
 
   function handleConfirmCloseShift() {
-    if (boardPending) return;
+    if (boardPending || boardActionLockRef.current) return;
+    boardActionLockRef.current = true;
     startBoardTransition(async () => {
-      const res = await closeShiftAction(shift.id, closeNote.trim() || null);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
+      try {
+        const res = await closeShiftAction(shift.id, closeNote.trim() || null);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        setCloseModalOpen(false);
+        toast.success('Смена закрыта');
+        onShiftClosed(res.shift, res.history);
+      } catch {
+        toast.error('Не удалось закрыть смену. Проверьте соединение.');
+      } finally {
+        boardActionLockRef.current = false;
       }
-      setCloseModalOpen(false);
-      toast.success('Смена закрыта');
-      onShiftClosed(res.shift, res.history);
     });
   }
 
@@ -488,6 +588,35 @@ export function ActiveShiftBoard({
         : null,
     [activePlanWindow, nowMs, displayShift.work_date],
   );
+
+  const closeTallyMembers = useMemo(() => {
+    return displayShift.members
+      .slice()
+      .sort((a, b) => {
+        const aOpen = a.ended_at === null ? 0 : 1;
+        const bOpen = b.ended_at === null ? 0 : 1;
+        if (aOpen !== bOpen) return aOpen - bOpen;
+        const aBrig = a.employee_id === displayShift.brigadier_id ? 0 : 1;
+        const bBrig = b.employee_id === displayShift.brigadier_id ? 0 : 1;
+        if (aBrig !== bBrig) return aBrig - bBrig;
+        return Date.parse(a.started_at) - Date.parse(b.started_at);
+      });
+  }, [displayShift.members, displayShift.brigadier_id]);
+
+  const closeDrawerSub = [
+    brigadeName ? 'Бригада: ' + brigadeName : null,
+    'Бригадир: ' + empFullName(brigadierEmp),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const earlyCloseHint =
+    activePlanStatus &&
+    activePlanWindow &&
+    !activePlanStatus.isOvertime &&
+    activePlanStatus.remainingMinutes > 15
+      ? 'Раньше плана (до ' + activePlanWindow.endTime + ')'
+      : null;
 
   return (
     <div className={styles.asbWrap}>
@@ -694,9 +823,12 @@ export function ActiveShiftBoard({
             <button
               type="button"
               className={styles.asbMastersToggle}
-              aria-expanded={mobileMastersOpen}
+              aria-expanded={isMobileViewport ? mobileMastersOpen : true}
+              tabIndex={isMobileViewport ? 0 : -1}
               aria-controls="asb-masters-body"
-              onClick={() => setMobileMastersOpen((v) => !v)}
+              onClick={() => {
+                if (isMobileViewport) setMobileMastersOpen((v) => !v);
+              }}
             >
               <div className={styles.asbMastersTitleCol}>
                 <div className={styles.asbMastersTitleRow}>
@@ -1084,10 +1216,7 @@ export function ActiveShiftBoard({
                             : slot.status === 'full'
                               ? 'Мест нет'
                               : 'Свободно ' + freeInSlot;
-                        const capBadge =
-                          slot.status === 'free'
-                            ? freeInSlot + '/' + slot.capacity
-                            : slot.booked + '/' + slot.capacity;
+                        const capBadge = slot.booked + '/' + slot.capacity;
                         const segTotal = Math.min(Math.max(slot.capacity, 1), 8);
                         const segFilled =
                           slot.status === 'full'
@@ -1212,7 +1341,11 @@ export function ActiveShiftBoard({
             aria-label="Закрыть"
             onClick={() => setAddModalOpen(false)}
           />
-          <aside className={styles.asbDrawerPanel}>
+          <aside
+            ref={addDrawerPanelRef}
+            tabIndex={-1}
+            className={styles.asbDrawerPanel}
+          >
             <div className={styles.asbDrawerHead}>
               <div>
                 <h2 className={styles.asbDrawerTitle}>Добавить мастера в смену</h2>
@@ -1233,6 +1366,7 @@ export function ActiveShiftBoard({
             <div className={styles.asbDrawerSearchWrap}>
               <input
                 type="search"
+                aria-label="Поиск сотрудника по имени или телефону"
                 className={styles.asbSearchInput}
                 placeholder="Поиск по имени или телефону…"
                 value={addQuery}
@@ -1305,55 +1439,195 @@ export function ActiveShiftBoard({
         </div>
       )}
 
-      {/* Модалка подтверждения закрытия смены */}
+      {/* Правая шторка итогов и закрытия смены */}
       {closeModalOpen && (
         <div
-          className={styles.asbModalOverlay}
+          className={styles.asbCloseDrawerOverlay}
           role="dialog"
           aria-modal="true"
-          aria-label="Закрыть текущую смену"
+          aria-label="Закрыть смену"
         >
           <button
             type="button"
-            className={styles.asbModalBackdrop}
+            className={styles.asbDrawerBackdrop}
             aria-label="Закрыть"
-            onClick={() => setCloseModalOpen(false)}
+            disabled={boardPending}
+            onClick={() => {
+              if (!boardPending) setCloseModalOpen(false);
+            }}
           />
-          <div className={styles.asbModal}>
-            <div className={styles.asbModalHead}>
+          <aside
+            ref={closeDrawerPanelRef}
+            tabIndex={-1}
+            className={styles.asbCloseDrawerPanel}
+          >
+            <div className={styles.asbDrawerHead}>
               <div>
-                <h2 className={styles.asbModalTitle}>Закрыть текущую смену?</h2>
-                <p className={styles.asbModalSub}>
-                  Автоматически завершатся активные выходы ({activeCount}) и открытые паузы ({pausedCount}).
-                </p>
+                <h2 className={styles.asbDrawerTitle}>Закрыть смену</h2>
+                <p className={styles.asbDrawerSub}>{closeDrawerSub}</p>
               </div>
               <button
                 type="button"
                 className={styles.asbModalClose}
                 aria-label="Закрыть"
-                onClick={() => setCloseModalOpen(false)}
+                disabled={boardPending}
+                onClick={() => {
+                  if (!boardPending) setCloseModalOpen(false);
+                }}
               >
-                ✕
+                ×
               </button>
             </div>
 
-            <label className={styles.asbFieldLabel} htmlFor="asb-close-note">
-              Итоговая заметка (необязательно)
-            </label>
-            <input
-              id="asb-close-note"
-              type="text"
-              className={styles.asbSearchInput}
-              maxLength={300}
-              placeholder="Например: задержались на выдаче авто"
-              value={closeNote}
-              onChange={(e) => setCloseNote(e.target.value)}
-            />
+            <div className={styles.asbCloseDrawerBody}>
+              <div className={styles.asbCloseSummaryGrid} aria-label="Итоги смены">
+                <div className={styles.asbCloseSummaryCard}>
+                  <span className={styles.asbCloseSummaryLabel}>Интервал</span>
+                  <span className={styles.asbCloseSummaryValue}>
+                    {formatMinskTime(displayShift.started_at)}
+                    {' – '}
+                    {nowMs > 0
+                      ? formatMinskTime(new Date(nowMs).toISOString())
+                      : '…'}
+                  </span>
+                  <span className={styles.asbCloseSummaryHint}>
+                    {nowMs > 0 ? formatDurationMinutes(shiftElapsedMin) : '—'}
+                  </span>
+                  {earlyCloseHint && (
+                    <span className={styles.asbCloseEarlyHint}>{earlyCloseHint}</span>
+                  )}
+                </div>
 
-            <div className={styles.asbModalFoot}>
+                <div className={styles.asbCloseSummaryCard}>
+                  <span className={styles.asbCloseSummaryLabel}>Чистыми в табель</span>
+                  <span className={styles.asbCloseSummaryValueAcc}>
+                    {formatHours(totalLiveHours)}
+                  </span>
+                </div>
+
+                <div className={styles.asbCloseSummaryCard}>
+                  <span className={styles.asbCloseSummaryLabel}>Паузы</span>
+                  <span className={styles.asbCloseSummaryValue}>
+                    {totalPauseMinutes > 0
+                      ? formatDurationMinutes(totalPauseMinutes)
+                      : 'Без пауз'}
+                  </span>
+                </div>
+
+                <div className={styles.asbCloseSummaryCard}>
+                  <span className={styles.asbCloseSummaryLabel}>Мастера</span>
+                  <span className={styles.asbCloseSummaryValue}>
+                    {activeCount}/{displayShift.members.length}
+                  </span>
+                  <span className={styles.asbCloseSummaryHint}>
+                    активных / всего
+                  </span>
+                </div>
+              </div>
+
+              {activeCount > 0 && (
+                <div
+                  className={[
+                    styles.asbCloseAutoNote,
+                    pausedCount > 0 ? styles.asbCloseAutoNoteWarn : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  При закрытии автоматически завершатся активные выходы (
+                  {activeCount})
+                  {pausedCount > 0
+                    ? ' и открытые паузы (' + pausedCount + ')'
+                    : ''}
+                  .
+                </div>
+              )}
+
+              <div className={styles.asbCloseSection}>
+                <h3 className={styles.asbCloseSectionTitle}>В табель по мастерам</h3>
+                <div className={styles.asbCloseMemberList}>
+                  {closeTallyMembers.map((m) => {
+                    const emp = empById.get(m.employee_id);
+                    const mins = liveMemberMinutes(m);
+                    const isBrigadier =
+                      m.employee_id === displayShift.brigadier_id;
+                    const isDone = m.ended_at !== null;
+                    const isPaused = !isDone && m.activePause !== null;
+                    return (
+                      <div key={m.id} className={styles.asbCloseMemberRow}>
+                        <div className={styles.asbCloseMemberLeft}>
+                          <EmployeeAvatar
+                            firstName={emp?.first_name ?? '?'}
+                            lastName={emp?.last_name ?? null}
+                            avatarUrl={emp?.avatar_url ?? null}
+                            tone={roleTone(emp?.role ?? 'мастер')}
+                            size="xs"
+                          />
+                          <div className={styles.asbCloseMemberText}>
+                            <span className={styles.asbCloseMemberName}>
+                              {empFullName(emp)}
+                              {isBrigadier && (
+                                <span
+                                  className={styles.asbCloseMemberStar}
+                                  aria-label="Бригадир"
+                                >
+                                  ★
+                                </span>
+                              )}
+                            </span>
+                            {(isDone || isPaused) && (
+                              <span
+                                className={
+                                  isPaused
+                                    ? styles.asbCloseMemberBadgePause
+                                    : styles.asbCloseMemberBadgeDone
+                                }
+                              >
+                                {isPaused ? 'На паузе' : 'Завершён'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className={styles.asbCloseMemberStats}>
+                          <span className={styles.asbCloseMemberHours}>
+                            {formatDurationMinutes(mins.worked)}
+                          </span>
+                          {mins.pauses > 0 && (
+                            <span className={styles.asbCloseMemberPauses}>
+                              пауза {formatDurationMinutes(mins.pauses)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className={styles.asbCloseSection}>
+                <label
+                  className={styles.asbCloseNoteLabel}
+                  htmlFor="asb-close-note"
+                >
+                  Итоговая заметка (необязательно)
+                </label>
+                <textarea
+                  id="asb-close-note"
+                  className={styles.asbCloseNoteInput}
+                  rows={3}
+                  maxLength={300}
+                  placeholder="Например: задержались на выдаче авто"
+                  value={closeNote}
+                  onChange={(e) => setCloseNote(e.target.value)}
+                  disabled={boardPending}
+                />
+              </div>
+            </div>
+
+            <div className={styles.asbCloseDrawerFoot}>
               <button
                 type="button"
-                className={styles.asbSecondaryBtn}
+                className={styles.asbCloseCancelBtn}
                 disabled={boardPending}
                 onClick={() => setCloseModalOpen(false)}
               >
@@ -1361,16 +1635,20 @@ export function ActiveShiftBoard({
               </button>
               <button
                 type="button"
-                className={styles.asbPrimaryBtn}
+                className={styles.asbCloseConfirmBtn}
                 disabled={boardPending}
                 onClick={handleConfirmCloseShift}
               >
-                {boardPending ? 'Закрываем…' : 'Подтвердить закрытие'}
+                {boardPending && (
+                  <span className={styles.asbSpinner} aria-hidden="true" />
+                )}
+                <span>{boardPending ? 'Закрываю…' : 'Закрыть смену'}</span>
               </button>
             </div>
-          </div>
+          </aside>
         </div>
       )}
+
     </div>
   );
 }

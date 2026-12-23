@@ -178,11 +178,11 @@ export function SmenyView({
     const allShifts = activeShift ? [activeShift, ...history] : history;
     let monthShifts = 0;
     let monthHours = 0;
-    const liveNow = nowMs > 0 ? nowMs : undefined;
     for (const s of allShifts) {
       if (s.work_date.startsWith(ym)) {
         monthShifts += 1;
-        monthHours += shiftDurationHours(s, liveNow);
+        const refNowMs = nowMs > 0 ? nowMs : Date.parse(s.started_at);
+        monthHours += shiftDurationHours(s, refNowMs);
       }
     }
     return { onShift, onPause, monthShifts, monthHours };
@@ -338,7 +338,7 @@ export function SmenyView({
                 onShiftUpdated={setActiveShift}
                 onShiftClosed={(closedShift, nextHistory) => {
                   setActiveShift(null);
-                  setHistory(nextHistory ?? [closedShift, ...history]);
+                  setHistory((prev) => nextHistory ?? [closedShift, ...prev]);
                   setSelectedShiftId(closedShift.id);
                   selectTab('current');
                 }}

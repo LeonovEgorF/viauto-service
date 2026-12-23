@@ -58,18 +58,79 @@ function empInitials(emp: Pick<EmployeeRecord, 'first_name' | 'last_name'>): str
   return f + l || '?';
 }
 
+function CalendarIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect
+        x="2"
+        y="3"
+        width="12"
+        height="11"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M5.25 1.75V4M10.75 1.75V4M2.25 6.5H13.75"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function ClockIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M8 4.75V8.25L10.5 9.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function MiniAvatarStack({
   members,
   max = 4,
+  size = 'sm',
 }: {
   members: EmployeeRecord[];
   max?: number;
+  size?: 'sm' | 'md';
 }) {
   if (members.length === 0) return null;
   const shown = members.slice(0, max);
   const extra = members.length - shown.length;
   return (
-    <span className={styles.ospAvatarStack} aria-hidden="true">
+    <span
+      className={[
+        styles.ospAvatarStack,
+        size === 'md' ? styles.ospAvatarStackMd : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      aria-hidden="true"
+    >
       {shown.map((emp) => (
         <span
           key={emp.id}
@@ -110,6 +171,7 @@ export function OpenShiftPane({
   const [launchSource, setLaunchSource] = useState<'plan' | 'custom' | null>(null);
   const [overrideMode, setOverrideMode] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const submitLockRef = useRef(false);
 
   const activeEmployees = useMemo(
     () =>
@@ -169,6 +231,12 @@ export function OpenShiftPane({
 
   const hasValidPlan = Boolean(todayPlanInfo?.canQuickLaunch);
   const showPlanHero = hasValidPlan && !overrideMode;
+  const hasDisabledPlanMembersOnly = Boolean(
+    todaySchedule &&
+      !todaySchedule.isDayOff &&
+      todaySchedule.memberIds.length > 0 &&
+      !todayPlanInfo,
+  );
 
   const brigadeCards = useMemo(() => {
     return brigades
@@ -355,14 +423,12 @@ export function OpenShiftPane({
 
   function toggleMember(empId: number) {
     setError(null);
-    setMemberIds((prev) => {
-      if (prev.includes(empId)) {
-        const next = prev.filter((id) => id !== empId);
-        if (brigadierId === empId) setBrigadierId(null);
-        return next;
-      }
-      return [...prev, empId];
-    });
+    if (selectedSet.has(empId)) {
+      setMemberIds((prev) => prev.filter((id) => id !== empId));
+      if (brigadierId === empId) setBrigadierId(null);
+    } else {
+      setMemberIds((prev) => (prev.includes(empId) ? prev : [...prev, empId]));
+    }
   }
 
   function pickBrigadier(empId: number) {
@@ -387,48 +453,66 @@ export function OpenShiftPane({
         : 'Свободный состав';
 
   function handleLaunchPlan() {
-    if (!todayPlanInfo?.canQuickLaunch || pending) return;
+    if (!todayPlanInfo?.canQuickLaunch || pending || submitLockRef.current) return;
+    submitLockRef.current = true;
     setError(null);
     setLaunchSource('plan');
     startTransition(async () => {
-      const res = await openShiftAction({
-        brigadeId: todayPlanInfo.brigadeId,
-        brigadierId: todayPlanInfo.brigadier!.id,
-        memberIds: todayPlanInfo.validMembers,
-        note: todayPlanInfo.note ?? null,
-      });
-      setLaunchSource(null);
-      if (!res.ok) {
-        setError(res.error);
-        toast.error(res.error);
-        return;
+      try {
+        const res = await openShiftAction({
+          brigadeId: todayPlanInfo.brigadeId,
+          brigadierId: todayPlanInfo.brigadier!.id,
+          memberIds: todayPlanInfo.validMembers,
+          note: todayPlanInfo.note ?? null,
+        });
+        if (!res.ok) {
+          setError(res.error);
+          toast.error(res.error);
+          return;
+        }
+        toast.success('Смена открыта по графику');
+        onShiftOpened(res.shift);
+      } catch {
+        const msg = 'Не удалось открыть смену. Проверьте соединение и попробуйте ещё раз.';
+        setError(msg);
+        toast.error(msg);
+      } finally {
+        submitLockRef.current = false;
+        setLaunchSource(null);
       }
-      toast.success('Смена открыта по графику');
-      onShiftOpened(res.shift);
     });
   }
 
   function handleOpenShift() {
-    if (!canOpen || pending) return;
+    if (!canOpen || pending || submitLockRef.current) return;
+    submitLockRef.current = true;
     setError(null);
     setLaunchSource('custom');
     startTransition(async () => {
-      const res = await openShiftAction({
-        brigadeId: selectedBrigadeId,
-        brigadierId,
-        memberIds,
-        note: sourceKey === 'plan' ? todayPlanInfo?.note ?? null : null,
-      });
-      setLaunchSource(null);
-      if (!res.ok) {
-        setError(res.error);
-        toast.error(res.error);
-        return;
+      try {
+        const res = await openShiftAction({
+          brigadeId: selectedBrigadeId,
+          brigadierId,
+          memberIds,
+          note: sourceKey === 'plan' ? todayPlanInfo?.note ?? null : null,
+        });
+        if (!res.ok) {
+          setError(res.error);
+          toast.error(res.error);
+          return;
+        }
+        toast.success(
+          sourceKey === 'plan' ? 'Смена открыта по графику' : 'Смена открыта',
+        );
+        onShiftOpened(res.shift);
+      } catch {
+        const msg = 'Не удалось открыть смену. Проверьте соединение и попробуйте ещё раз.';
+        setError(msg);
+        toast.error(msg);
+      } finally {
+        submitLockRef.current = false;
+        setLaunchSource(null);
       }
-      toast.success(
-        sourceKey === 'plan' ? 'Смена открыта по графику' : 'Смена открыта',
-      );
-      onShiftOpened(res.shift);
     });
   }
 
@@ -443,24 +527,68 @@ export function OpenShiftPane({
     });
   }, [todayDate, workHoursRaw, todaySchedule]);
 
+  const modeSegment = hasValidPlan ? (
+    <div
+      className={styles.ospModeSegment}
+      role="tablist"
+      aria-label="Режим открытия смены"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={!overrideMode}
+        className={
+          !overrideMode ? styles.ospModeSegmentOn : styles.ospModeSegmentBtn
+        }
+        onClick={returnToPlanMode}
+      >
+        По графику
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={overrideMode}
+        className={
+          overrideMode ? styles.ospModeSegmentOn : styles.ospModeSegmentBtn
+        }
+        onClick={enterOverrideMode}
+      >
+        <span className={styles.ospModeSegFull}>Другая / вручную</span>
+        <span className={styles.ospModeSegShort}>Вручную</span>
+      </button>
+    </div>
+  ) : null;
+
   return (
     <div ref={rootRef} className={styles.asbWrap}>
       {showPlanHero && todayPlanInfo ? (
         /* Режим 1: На сегодня есть валидный план — главный Hero-блок запуска по графику */
         <section
           key="hero-plan"
-          className={[styles.ospHeroMain, styles.ospSwapIn].join(' ')}
+          className={[
+            styles.ospHeroMain,
+            styles.ospHeroMainPlan,
+            styles.ospSwapIn,
+          ].join(' ')}
           aria-label="Смена по графику"
         >
           <div className={styles.asbHeroTop}>
             <div className={styles.asbHeroLead}>
               <div className={styles.asbHeroEyebrow}>
-                <span className={styles.ospChoicePlanTag}>По графику</span>
-                <span className={styles.ospStatusPillIdle}>
+                <span className={styles.ospHeroPlanPill}>По графику</span>
+                <span
+                  className={[
+                    styles.ospStatusPillIdle,
+                    styles.ospPlanStatusDesktop,
+                  ].join(' ')}
+                >
                   <span className={styles.ospStatusDot} aria-hidden="true" />
                   Смена закрыта
                 </span>
-                <span className={styles.asbOpenedAt}>{todayLabel}</span>
+                <span className={styles.ospHeroDatePill}>
+                  <CalendarIcon className={styles.ospHeroPillIcon} />
+                  <span>{todayLabel}</span>
+                </span>
                 {todayPlanWindow && (
                   <span
                     className={
@@ -469,6 +597,7 @@ export function OpenShiftPane({
                         : styles.ospPlanHoursPill
                     }
                   >
+                    <ClockIcon className={styles.ospHeroPillIconAcc} />
                     <span>{formatShiftWindowLabel(todayPlanWindow)}</span>
                     {todayPlanWindow.isCustom && (
                       <span className={styles.ospPlanHoursTag}>Изменено</span>
@@ -495,32 +624,37 @@ export function OpenShiftPane({
             </div>
 
             <div className={styles.ospHeroRightStack}>
-              {todayStats.count > 0 ? (
-                <div className={styles.ospDaySummaryPill}>
-                  <span className={styles.ospDaySummaryText}>
-                    Сегодня: {pluralShifts(todayStats.count)} ·{' '}
-                    {todayStats.hoursLabel}
+              {modeSegment}
+              <div className={styles.ospHeroPillsRow}>
+                {todayStats.count > 0 ? (
+                  <div className={styles.ospDaySummaryPill}>
+                    <span className={styles.ospDaySummaryText}>
+                      Сегодня: {pluralShifts(todayStats.count)} ·{' '}
+                      {todayStats.hoursLabel}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.ospTextLink}
+                      onClick={() => onOpenHistory()}
+                    >
+                      История →
+                    </button>
+                  </div>
+                ) : (
+                  <span className={styles.ospDaySummaryMuted}>
+                    Сегодня смен ещё не было
                   </span>
-                  <button
-                    type="button"
-                    className={styles.ospTextLink}
-                    onClick={() => onOpenHistory()}
-                  >
-                    История →
-                  </button>
-                </div>
-              ) : (
-                <span className={styles.ospDaySummaryMuted}>
-                  Сегодня смен ещё не было
-                </span>
-              )}
-
-              <Link
-                href={'/grafik?day=' + todayDate}
-                className={styles.ospTextLink}
-              >
-                Изменить в графике →
-              </Link>
+                )}
+                <Link
+                  href={'/grafik?day=' + todayDate}
+                  className={styles.ospSchedulePill}
+                >
+                  <span className={styles.ospTitleLinkFull}>
+                    Изменить в графике →
+                  </span>
+                  <span className={styles.ospTitleLinkShort}>В графике →</span>
+                </Link>
+              </div>
             </div>
           </div>
 
@@ -552,7 +686,15 @@ export function OpenShiftPane({
                     </div>
                     {isBrig && (
                       <span className={styles.ospPreviewBrigBadge}>
-                        ★ Бригадир
+                        <span
+                          className={styles.ospPreviewBrigStar}
+                          aria-hidden="true"
+                        >
+                          ★
+                        </span>
+                        <span className={styles.ospPreviewBrigLabel}>
+                          Бригадир
+                        </span>
                       </span>
                     )}
                   </div>
@@ -571,13 +713,44 @@ export function OpenShiftPane({
             </div>
           )}
 
-          <div className={styles.ospLaunchBar}>
+          <div
+            className={[styles.ospLaunchBar, styles.ospLaunchBarPlan].join(' ')}
+          >
             <div className={styles.ospLaunchLeft}>
-              <MiniAvatarStack members={todayPlanInfo.memberEmps} />
-              <span className={styles.ospStatusReady}>
-                <span className={styles.ospReadyDot} aria-hidden="true" />
-                <span>Готово к запуску по графику</span>
-              </span>
+              <MiniAvatarStack members={todayPlanInfo.memberEmps} size="md" />
+              <div className={styles.ospLaunchSummary}>
+                <div className={styles.ospLaunchTitleRow}>
+                  <span className={styles.ospReadyDot} aria-hidden="true" />
+                  <span className={styles.ospLaunchHeading}>
+                    Готово к запуску:{' '}
+                    <strong>{todayPlanInfo.brigadeName}</strong>
+                  </span>
+                </div>
+                <div className={styles.ospLaunchMetaRow}>
+                  {todayPlanInfo.brigadier ? (
+                    <>
+                      <span className={styles.ospLaunchMetaBrig}>
+                        <span
+                          className={styles.ospLaunchMetaStar}
+                          aria-hidden="true"
+                        >
+                          ★
+                        </span>
+                        {empFullName(todayPlanInfo.brigadier)}
+                      </span>
+                      <span
+                        className={styles.ospLaunchMetaSep}
+                        aria-hidden="true"
+                      >
+                        ·
+                      </span>
+                    </>
+                  ) : null}
+                  <span className={styles.ospLaunchMetaCount}>
+                    {todayPlanInfo.validMembers.length} чел.
+                  </span>
+                </div>
+              </div>
             </div>
 
             <button
@@ -598,6 +771,7 @@ export function OpenShiftPane({
           key={hasValidPlan ? 'hero-override' : 'hero-default'}
           className={[
             styles.ospHeroMain,
+            styles.ospHeroMainBuilder,
             hasValidPlan ? styles.ospSwapIn : '',
           ]
             .filter(Boolean)
@@ -612,7 +786,10 @@ export function OpenShiftPane({
                   <span className={styles.ospStatusDot} aria-hidden="true" />
                   Смена закрыта
                 </span>
-                <span className={styles.asbOpenedAt}>{todayLabel}</span>
+                <span className={styles.ospHeroDatePill}>
+                  <CalendarIcon className={styles.ospHeroPillIcon} />
+                  <span>{todayLabel}</span>
+                </span>
                 {todayPlanWindow && (
                   <span
                     className={
@@ -621,6 +798,7 @@ export function OpenShiftPane({
                         : styles.ospPlanHoursPill
                     }
                   >
+                    <ClockIcon className={styles.ospHeroPillIconAcc} />
                     <span>{formatShiftWindowLabel(todayPlanWindow)}</span>
                     {todayPlanWindow.isCustom && (
                       <span className={styles.ospPlanHoursTag}>Изменено</span>
@@ -634,36 +812,29 @@ export function OpenShiftPane({
               </div>
             </div>
 
-            <div className={styles.ospHeroDayMeta}>
-              {hasValidPlan && (
-                <button
-                  type="button"
-                  className={styles.ospReturnPlanBtn}
-                  onClick={returnToPlanMode}
-                >
-                  ← Вернуться к плану
-                </button>
-              )}
-
-              {todayStats.count > 0 ? (
-                <div className={styles.ospDaySummaryPill}>
-                  <span className={styles.ospDaySummaryText}>
-                    Сегодня: {pluralShifts(todayStats.count)} ·{' '}
-                    {todayStats.hoursLabel}
+            <div className={styles.ospHeroRightStack}>
+              {modeSegment}
+              <div className={styles.ospHeroPillsRow}>
+                {todayStats.count > 0 ? (
+                  <div className={styles.ospDaySummaryPill}>
+                    <span className={styles.ospDaySummaryText}>
+                      Сегодня: {pluralShifts(todayStats.count)} ·{' '}
+                      {todayStats.hoursLabel}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.ospTextLink}
+                      onClick={() => onOpenHistory()}
+                    >
+                      История →
+                    </button>
+                  </div>
+                ) : (
+                  <span className={styles.ospDaySummaryMuted}>
+                    Сегодня смен ещё не было
                   </span>
-                  <button
-                    type="button"
-                    className={styles.ospTextLink}
-                    onClick={() => onOpenHistory()}
-                  >
-                    История →
-                  </button>
-                </div>
-              ) : (
-                <span className={styles.ospDaySummaryMuted}>
-                  Сегодня смен ещё не было
-                </span>
-              )}
+                )}
+              </div>
             </div>
           </div>
 
@@ -691,7 +862,12 @@ export function OpenShiftPane({
                   onClick={selectPlanCard}
                 >
                   <div className={styles.ospChoiceTop}>
-                    <span className={styles.ospChoicePlanTag}>По графику</span>
+                    <div className={styles.ospChoiceTitleCluster}>
+                      <strong className={styles.ospChoiceName}>
+                        {todayPlanInfo.brigadeName}
+                      </strong>
+                      <span className={styles.ospChoicePlanTag}>По графику</span>
+                    </div>
                     <span
                       className={
                         sourceKey === 'plan' ? styles.ospRadioOn : styles.ospRadio
@@ -703,9 +879,6 @@ export function OpenShiftPane({
                   </div>
 
                   <div className={styles.ospChoiceMid}>
-                    <strong className={styles.ospChoiceName}>
-                      {todayPlanInfo.brigadeName}
-                    </strong>
                     <span className={styles.ospChoiceMeta}>
                       <span
                         className={styles.asbBrigadierStar}
@@ -715,13 +888,13 @@ export function OpenShiftPane({
                       </span>{' '}
                       {empFullName(todayPlanInfo.brigadier!)}
                     </span>
+                    <span className={styles.ospChoiceCount}>
+                      {todayPlanInfo.validMembers.length} чел.
+                    </span>
                   </div>
 
                   <div className={styles.ospChoiceFoot}>
                     <MiniAvatarStack members={todayPlanInfo.memberEmps} />
-                    <span className={styles.ospChoiceCount}>
-                      {todayPlanInfo.validMembers.length} чел.
-                    </span>
                   </div>
                 </button>
               )}
@@ -767,13 +940,13 @@ export function OpenShiftPane({
                           Нужен бригадир
                         </span>
                       )}
+                      <span className={styles.ospChoiceCount}>
+                        {item.validMembers.length} чел.
+                      </span>
                     </div>
 
                     <div className={styles.ospChoiceFoot}>
                       <MiniAvatarStack members={item.memberEmps} />
-                      <span className={styles.ospChoiceCount}>
-                        {item.validMembers.length} чел.
-                      </span>
                     </div>
                   </button>
                 );
@@ -790,16 +963,26 @@ export function OpenShiftPane({
                 onClick={selectManualCard}
               >
                 <div className={styles.ospChoiceTop}>
-                  <span
-                    className={
-                      sourceKey === 'manual'
-                        ? styles.ospManualIconOn
-                        : styles.ospManualIcon
-                    }
-                    aria-hidden="true"
-                  >
-                    +
-                  </span>
+                  <div className={styles.ospChoiceManualLead}>
+                    <span
+                      className={
+                        sourceKey === 'manual'
+                          ? styles.ospManualIconOn
+                          : styles.ospManualIcon
+                      }
+                      aria-hidden="true"
+                    >
+                      +
+                    </span>
+                    <div className={styles.ospChoiceMid}>
+                      <strong className={styles.ospChoiceName}>
+                        Собрать вручную
+                      </strong>
+                      <span className={styles.ospChoiceMeta}>
+                        Выбрать мастеров и бригадира
+                      </span>
+                    </div>
+                  </div>
                   <span
                     className={
                       sourceKey === 'manual'
@@ -809,15 +992,6 @@ export function OpenShiftPane({
                     aria-hidden="true"
                   >
                     {sourceKey === 'manual' ? '✓' : ''}
-                  </span>
-                </div>
-
-                <div className={styles.ospChoiceMid}>
-                  <strong className={styles.ospChoiceName}>
-                    Собрать вручную
-                  </strong>
-                  <span className={styles.ospChoiceMeta}>
-                    Выбрать мастеров и бригадира
                   </span>
                 </div>
               </button>
@@ -843,7 +1017,8 @@ export function OpenShiftPane({
                     className={styles.ospEditToggleBtn}
                     onClick={() => setIsEditingRoster(true)}
                   >
-                    Изменить состав
+                    <span className={styles.ospEditToggleFull}>Изменить состав</span>
+                    <span className={styles.ospEditToggleShort}>Изменить</span>
                   </button>
                 </div>
 
@@ -876,7 +1051,15 @@ export function OpenShiftPane({
                         </div>
                         {isBrig && (
                           <span className={styles.ospPreviewBrigBadge}>
-                            ★ Бригадир
+                            <span
+                              className={styles.ospPreviewBrigStar}
+                              aria-hidden="true"
+                            >
+                              ★
+                            </span>
+                            <span className={styles.ospPreviewBrigLabel}>
+                              Бригадир
+                            </span>
                           </span>
                         )}
                       </div>
@@ -934,7 +1117,8 @@ export function OpenShiftPane({
                           setIsEditingRoster(false);
                         }}
                       >
-                        Свернуть
+                        <span className={styles.ospEditToggleFull}>Свернуть</span>
+                        <span className={styles.ospEditToggleShort}>Готово</span>
                       </button>
                     )}
                   </div>
@@ -1008,21 +1192,14 @@ export function OpenShiftPane({
                               )}
                             </button>
 
-                            <button
-                              type="button"
+                            <span
                               className={
                                 checked ? styles.ospCheckOn : styles.ospCheck
                               }
-                              onClick={() => toggleMember(emp.id)}
-                              aria-pressed={checked}
-                              aria-label={
-                                checked
-                                  ? 'Убрать из смены: ' + empFullName(emp)
-                                  : 'Добавить в смену: ' + empFullName(emp)
-                              }
+                              aria-hidden="true"
                             >
                               {checked ? '✓' : ''}
-                            </button>
+                            </span>
                           </div>
                         </div>
                       );
@@ -1057,22 +1234,51 @@ export function OpenShiftPane({
           )}
 
           {/* Выразительная панель запуска */}
-          <div className={styles.ospLaunchBar}>
+          <div
+            className={[styles.ospLaunchBar, styles.ospLaunchBarBuilder].join(' ')}
+            data-mobile-info={
+              !canOpen
+                ? 'blocked'
+                : showEditMode && memberIds.length > 0
+                  ? 'editing'
+                  : 'hidden'
+            }
+          >
             <div className={styles.ospLaunchLeft}>
               {selectedEmployees.length > 0 && (
-                <MiniAvatarStack members={selectedEmployees} />
+                <MiniAvatarStack members={selectedEmployees} size="md" />
               )}
 
               <div className={styles.ospLaunchStatus}>
                 {canOpen ? (
-                  <span className={styles.ospStatusReady}>
-                    <span className={styles.ospReadyDot} aria-hidden="true" />
-                    <span>
-                      Готово к запуску:{' '}
-                      <strong>{teamLabel}</strong> · ★{' '}
-                      {empFullName(brigadierEmp!)} · {memberIds.length} чел.
-                    </span>
-                  </span>
+                  <div className={styles.ospLaunchSummary}>
+                    <div className={styles.ospLaunchTitleRow}>
+                      <span className={styles.ospReadyDot} aria-hidden="true" />
+                      <span className={styles.ospLaunchHeading}>
+                        Готово к запуску: <strong>{teamLabel}</strong>
+                      </span>
+                    </div>
+                    <div className={styles.ospLaunchMetaRow}>
+                      <span className={styles.ospLaunchMetaBrig}>
+                        <span
+                          className={styles.ospLaunchMetaStar}
+                          aria-hidden="true"
+                        >
+                          ★
+                        </span>
+                        {empFullName(brigadierEmp!)}
+                      </span>
+                      <span
+                        className={styles.ospLaunchMetaSep}
+                        aria-hidden="true"
+                      >
+                        ·
+                      </span>
+                      <span className={styles.ospLaunchMetaCount}>
+                        {memberIds.length} чел.
+                      </span>
+                    </div>
+                  </div>
                 ) : memberIds.length > 0 ? (
                   <span className={styles.ospStatusNeedBrig}>
                     <span className={styles.ospNeedBrigPill}>
@@ -1115,231 +1321,216 @@ export function OpenShiftPane({
         </section>
       )}
 
-      {/* Второстепенные спокойные блоки дня — 2 равные колонки */}
-      <div className={styles.ospBottomGrid}>
-        {/* Левая карточка: меняется местами с главным блоком при наличии плана */}
-        {showPlanHero ? (
-          <section
-            key="left-override-trigger"
-            className={[styles.ospSecondaryPanel, styles.ospSwapIn].join(' ')}
-            aria-label="Другая бригада или состав"
-          >
-            <div className={styles.asbPanelHead}>
-              <h2 className={styles.asbPanelTitle}>Другая бригада или состав</h2>
-            </div>
-
-            <div className={styles.ospPlanStub}>
-              <p className={styles.ospPlanStubDesc}>
-                Нужно заменить мастера, выбрать другую бригаду или собрать
-                состав вручную?
-              </p>
-              <button
-                type="button"
-                className={styles.ospPlanStubBtn}
-                onClick={enterOverrideMode}
-              >
-                Изменить состав / выбрать другую
-              </button>
-            </div>
-          </section>
-        ) : (
-          <section
-            key={hasValidPlan ? 'left-plan-folded' : 'left-plan-default'}
-            className={[
-              styles.ospSecondaryPanel,
-              hasValidPlan ? styles.ospSwapIn : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            aria-label="План на сегодня"
-          >
-            <div className={styles.asbPanelHead}>
-              <h2 className={styles.asbPanelTitle}>План на сегодня</h2>
-              {todayPlanInfo && (
-                <Link
-                  href={'/grafik?day=' + todayDate}
-                  className={styles.ospTextLink}
-                >
-                  Изменить в графике →
-                </Link>
-              )}
-            </div>
-
-            {todayPlanInfo ? (
-              <div className={styles.ospPlanBody}>
-                <div className={styles.ospPlanHeadRow}>
-                  <strong className={styles.ospPlanBrigade}>
-                    {todayPlanInfo.brigadeName}
-                  </strong>
-                  <span className={styles.asbCountPill}>
-                    {todayPlanInfo.validMembers.length} чел.
-                  </span>
-                </div>
-
-                <div className={styles.ospPlanBrigadier}>
-                  {todayPlanInfo.brigadier ? (
-                    <>
-                      <span
-                        className={styles.asbBrigadierStar}
-                        aria-hidden="true"
-                      >
-                        ★
-                      </span>
-                      <span className={styles.asbBrigadierLabel}>
-                        Бригадир:
-                      </span>
-                      <span className={styles.asbBrigadierName}>
-                        {empFullName(todayPlanInfo.brigadier)}
-                      </span>
-                    </>
-                  ) : (
-                    <span className={styles.ospPlanWarn}>
-                      Бригадир не назначен
-                    </span>
-                  )}
-                </div>
-
-                <div className={styles.ospPlanChips}>
-                  {todayPlanInfo.validMembers.map((id) => {
-                    const emp = empById.get(id);
-                    if (!emp) return null;
-                    const isPlanBrig = todayPlanInfo.brigadier?.id === id;
-                    return (
-                      <span
-                        key={id}
-                        className={
-                          isPlanBrig
-                            ? styles.ospPlanChipBrig
-                            : styles.ospPlanChip
-                        }
-                      >
-                        {isPlanBrig && (
-                          <span
-                            className={styles.ospPlanChipStar}
-                            aria-hidden="true"
-                          >
-                            ★
-                          </span>
-                        )}
-                        {empFullName(emp)}
-                      </span>
-                    );
-                  })}
-                </div>
-
-                {todayPlanInfo.note && (
-                  <p className={styles.ospPlanNote}>{todayPlanInfo.note}</p>
-                )}
-
-                {hasValidPlan && (
-                  <div className={styles.ospPlanFoldActions}>
-                    <button
-                      type="button"
-                      className={styles.ospEditToggleBtn}
-                      disabled={pending}
-                      onClick={returnToPlanMode}
-                    >
-                      ← Вернуть план наверх
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.ospPlanFoldLaunchBtn}
-                      disabled={pending}
-                      onClick={handleLaunchPlan}
-                    >
-                      {pending && launchSource === 'plan'
-                        ? 'Открываем…'
-                        : '▶ Запустить по графику'}
-                    </button>
-                  </div>
+      {/* Второстепенные спокойные блоки дня */}
+      {(!showPlanHero || todayClosedShifts.length > 0) && (
+        <div
+          className={[
+            styles.ospBottomGrid,
+            showPlanHero ? styles.ospBottomGridSingle : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {!showPlanHero && (
+            <section
+              key={hasValidPlan ? 'left-plan-folded' : 'left-plan-default'}
+              className={[
+                styles.ospSecondaryPanel,
+                hasValidPlan ? styles.ospSwapIn : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              aria-label="План на сегодня"
+            >
+              <div className={styles.asbPanelHead}>
+                <h2 className={styles.asbPanelTitle}>План на сегодня</h2>
+                {todayPlanInfo && (
+                  <Link
+                    href={'/grafik?day=' + todayDate}
+                    className={styles.ospTextLink}
+                  >
+                    Изменить в графике →
+                  </Link>
                 )}
               </div>
+
+              {todayPlanInfo ? (
+                <div className={styles.ospPlanBody}>
+                  <div className={styles.ospPlanHeadRow}>
+                    <strong className={styles.ospPlanBrigade}>
+                      {todayPlanInfo.brigadeName}
+                    </strong>
+                    <span className={styles.asbCountPill}>
+                      {todayPlanInfo.validMembers.length} чел.
+                    </span>
+                  </div>
+
+                  <div className={styles.ospPlanBrigadier}>
+                    {todayPlanInfo.brigadier ? (
+                      <>
+                        <span
+                          className={styles.asbBrigadierStar}
+                          aria-hidden="true"
+                        >
+                          ★
+                        </span>
+                        <span className={styles.asbBrigadierLabel}>
+                          Бригадир:
+                        </span>
+                        <span className={styles.asbBrigadierName}>
+                          {empFullName(todayPlanInfo.brigadier)}
+                        </span>
+                      </>
+                    ) : (
+                      <span className={styles.ospPlanWarn}>
+                        Бригадир не назначен
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={styles.ospPlanChips}>
+                    {todayPlanInfo.validMembers.map((id) => {
+                      const emp = empById.get(id);
+                      if (!emp) return null;
+                      const isPlanBrig = todayPlanInfo.brigadier?.id === id;
+                      return (
+                        <span
+                          key={id}
+                          className={
+                            isPlanBrig
+                              ? styles.ospPlanChipBrig
+                              : styles.ospPlanChip
+                          }
+                        >
+                          {isPlanBrig && (
+                            <span
+                              className={styles.ospPlanChipStar}
+                              aria-hidden="true"
+                            >
+                              ★
+                            </span>
+                          )}
+                          {empFullName(emp)}
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  {todayPlanInfo.note && (
+                    <p className={styles.ospPlanNote}>{todayPlanInfo.note}</p>
+                  )}
+
+                  {hasValidPlan && (
+                    <div className={styles.ospPlanFoldActions}>
+                      <button
+                        type="button"
+                        className={styles.ospPlanFoldLaunchBtn}
+                        disabled={pending}
+                        onClick={handleLaunchPlan}
+                      >
+                        {pending && launchSource === 'plan'
+                          ? 'Открываем…'
+                          : '▶ Запустить по графику'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className={styles.ospPlanStub}>
+                  <p className={styles.ospPlanStubTitle}>
+                    {todaySchedule?.isDayOff
+                      ? 'По графику сегодня выходной'
+                      : hasDisabledPlanMembersOnly
+                        ? 'В плане на сегодня нет активных мастеров'
+                        : 'На сегодня план не задан'}
+                  </p>
+                  <p className={styles.ospPlanStubDesc}>
+                    {todaySchedule?.isDayOff
+                      ? 'При необходимости можно изменить день в графике или открыть смену вручную.'
+                      : hasDisabledPlanMembersOnly
+                        ? 'Все сотрудники из запланированной смены сейчас отключены. Обновите план в графике или откройте смену вручную.'
+                        : 'Назначьте бригаду в графике, чтобы запускать смену в один клик.'}
+                  </p>
+                  <Link
+                    href={'/grafik?day=' + todayDate}
+                    className={styles.ospPlanStubBtn}
+                  >
+                    {todaySchedule?.isDayOff || hasDisabledPlanMembersOnly
+                      ? 'Изменить в графике'
+                      : 'Настроить план на сегодня'}
+                  </Link>
+                </div>
+              )}
+            </section>
+          )}
+
+          <section
+            className={styles.ospSecondaryPanel}
+            aria-label="Смены сегодня"
+          >
+            <div className={styles.asbPanelHead}>
+              <h2 className={styles.asbPanelTitle}>Смены сегодня</h2>
+              <button
+                type="button"
+                className={styles.ospTextLink}
+                onClick={() => onOpenHistory()}
+              >
+                Вся история →
+              </button>
+            </div>
+
+            {todayClosedShifts.length > 0 ? (
+              <div className={styles.ospClosedList}>
+                {todayClosedShifts.map((s) => {
+                  const bName =
+                    s.brigade_id !== null
+                      ? brigadeById.get(s.brigade_id)?.name ??
+                        'Свободный состав'
+                      : 'Свободный состав';
+                  const brigEmp = allEmpById.get(s.brigadier_id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={styles.ospClosedItem}
+                      onClick={() => onOpenHistory(s.id)}
+                    >
+                      <div className={styles.ospClosedTop}>
+                        <span className={styles.ospClosedBrigade}>{bName}</span>
+                        <span className={styles.ospClosedHours}>
+                          {formatHours(shiftDurationHours(s))}
+                        </span>
+                      </div>
+                      <div className={styles.ospClosedMeta}>
+                        <span>
+                          {formatMinskTime(s.started_at)} –{' '}
+                          {formatMinskTime(s.closed_at)}
+                        </span>
+                        <span>·</span>
+                        <span>★ {empFullName(brigEmp)}</span>
+                        <span>·</span>
+                        <span>{s.members.length} чел.</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
-              <div className={styles.ospPlanStub}>
-                <p className={styles.ospPlanStubTitle}>
-                  {todaySchedule?.isDayOff
-                    ? 'По графику сегодня выходной'
-                    : 'На сегодня план не задан'}
+              <div className={styles.ospCalmStub}>
+                <p className={styles.ospCalmStubTitle}>
+                  Сегодня смен ещё не было
                 </p>
-                <p className={styles.ospPlanStubDesc}>
-                  {todaySchedule?.isDayOff
-                    ? 'При необходимости можно изменить день в графике или открыть смену вручную.'
-                    : 'Назначьте бригаду в графике, чтобы запускать смену в один клик.'}
+                <p className={styles.ospCalmStubDesc}>
+                  Завершённые за сегодня смены появятся здесь со временем и
+                  часами.
                 </p>
-                <Link
-                  href={'/grafik?day=' + todayDate}
-                  className={styles.ospPlanStubBtn}
-                >
-                  {todaySchedule?.isDayOff
-                    ? 'Изменить в графике'
-                    : 'Настроить план на сегодня'}
-                </Link>
               </div>
             )}
           </section>
-        )}
+        </div>
+      )}
 
-        {/* Правая карточка: Смены сегодня */}
-        <section
-          className={styles.ospSecondaryPanel}
-          aria-label="Смены сегодня"
-        >
-          <div className={styles.asbPanelHead}>
-            <h2 className={styles.asbPanelTitle}>Смены сегодня</h2>
-            <button
-              type="button"
-              className={styles.ospTextLink}
-              onClick={() => onOpenHistory()}
-            >
-              Вся история →
-            </button>
-          </div>
-
-          {todayClosedShifts.length > 0 ? (
-            <div className={styles.ospClosedList}>
-              {todayClosedShifts.map((s) => {
-                const bName =
-                  s.brigade_id !== null
-                    ? brigadeById.get(s.brigade_id)?.name ?? 'Свободный состав'
-                    : 'Свободный состав';
-                const brigEmp = allEmpById.get(s.brigadier_id);
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={styles.ospClosedItem}
-                    onClick={() => onOpenHistory(s.id)}
-                  >
-                    <div className={styles.ospClosedTop}>
-                      <span className={styles.ospClosedBrigade}>{bName}</span>
-                      <span className={styles.ospClosedHours}>
-                        {formatHours(shiftDurationHours(s))}
-                      </span>
-                    </div>
-                    <div className={styles.ospClosedMeta}>
-                      <span>
-                        {formatMinskTime(s.started_at)} –{' '}
-                        {formatMinskTime(s.closed_at)}
-                      </span>
-                      <span>·</span>
-                      <span>★ {empFullName(brigEmp)}</span>
-                      <span>·</span>
-                      <span>{s.members.length} чел.</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className={styles.ospCalmStub}>
-              <p className={styles.ospCalmStubTitle}>Сегодня смен ещё не было</p>
-              <p className={styles.ospCalmStubDesc}>
-                Завершённые за сегодня смены появятся здесь со временем и часами.
-              </p>
-            </div>
-          )}
-        </section>
-      </div>
     </div>
   );
 }
+

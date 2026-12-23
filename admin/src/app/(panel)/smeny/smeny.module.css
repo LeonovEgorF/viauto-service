@@ -8039,21 +8039,22 @@
     gap: 16px;
   }
 
-  /* Раскрываем HeroTop, чтобы «Закрыть смену» ушла под KPI */
-  .asbHeroTop {
+  /* Только ActiveShiftBoard: «Закрыть смену» уходит под KPI.
+     Не трогаем OpenShiftPane (.ospHeroMain), иначе шапка плана уезжает вниз. */
+  .asbHero > .asbHeroTop {
     display: contents;
   }
 
-  .asbHeroLead {
+  .asbHero .asbHeroLead {
     flex: 0 0 auto;
     order: 1;
   }
 
-  .asbKpiGrid {
+  .asbHero .asbKpiGrid {
     order: 2;
   }
 
-  .asbHeroActionsSingle {
+  .asbHero .asbHeroActionsSingle {
     order: 3;
     width: 100%;
   }
@@ -8170,25 +8171,79 @@
   pointer-events: none;
 }
 
+.ospHeroPlanPill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  background: rgba(245, 180, 0, 0.14);
+  border: 1px solid rgba(245, 180, 0, 0.38);
+  box-shadow: inset 0 1px 0 rgba(245, 180, 0, 0.14);
+  color: var(--acc);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .ospStatusPillIdle {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 11px;
-  border-radius: 999px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 9px;
   background: var(--s2);
   border: 1px solid var(--line2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   color: var(--t2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .ospStatusDot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   border: 1.5px solid var(--t2);
+  flex-shrink: 0;
+}
+
+.ospHeroDatePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 5px 13px;
+  border-radius: 9px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: var(--t1);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ospHeroPillIcon {
+  width: 14px;
+  height: 14px;
+  color: var(--t2);
+  flex-shrink: 0;
+}
+
+.ospHeroPillIconAcc {
+  width: 14px;
+  height: 14px;
+  color: var(--acc);
   flex-shrink: 0;
 }
 
@@ -8321,6 +8376,21 @@
   display: block;
 }
 
+.ospAvatarStackMd .ospMiniAvatar,
+.ospAvatarStackMd .ospMiniAvatarExtra {
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--s1);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.ospAvatarStackMd .ospMiniAvatar + .ospMiniAvatar,
+.ospAvatarStackMd .ospMiniAvatar + .ospMiniAvatarExtra {
+  margin-left: -9px;
+}
+
 /* ---------- Шаг 01: Живые карточки выбора команд ---------- */
 
 .ospChoiceGrid {
@@ -8408,6 +8478,16 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+
+/* В карточках бригад: бригадир слева, счётчик справа */
+.ospChoiceCard .ospChoiceMid,
+.ospChoiceCardOn .ospChoiceMid {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
 }
 
 .ospChoiceFoot {
@@ -8661,6 +8741,7 @@
 .ospPreviewBrigBadge {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   padding: 3px 8px;
   border-radius: 999px;
   background: rgba(245, 180, 0, 0.16);
@@ -8669,6 +8750,16 @@
   font-weight: 600;
   color: var(--acc);
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ospPreviewBrigStar {
+  display: inline-flex;
+  line-height: 1;
+}
+
+.ospPreviewBrigLabel {
+  display: inline;
 }
 
 /* Поиск и тактильная 3-колоночная сетка карточек мастеров */
@@ -8872,7 +8963,8 @@
   justify-content: center;
   font-size: 11.5px;
   font-weight: 800;
-  cursor: pointer;
+  cursor: default;
+  pointer-events: none;
   flex-shrink: 0;
   transition:
     background-color 160ms ease,
@@ -8923,35 +9015,101 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
-  padding: 12px 15px;
-  border-radius: 14px;
+  gap: 16px 20px;
+  padding: 16px 20px;
+  border-radius: 13px;
   background: var(--s2);
   border: 1px solid var(--line2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   flex-wrap: wrap;
 }
 
 .ospLaunchLeft {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
-  flex: 1 1 280px;
+  flex: 1 1 300px;
 }
 
 .ospLaunchStatus {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   min-width: 0;
+}
+
+.ospLaunchSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ospLaunchTitleRow {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ospLaunchTitleRow .ospReadyDot {
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.ospLaunchHeading {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--t2);
+  line-height: 1.3;
+}
+
+.ospLaunchHeading strong {
+  color: var(--t1);
+  font-weight: 700;
+}
+
+.ospLaunchMetaRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ospLaunchMetaBrig {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--t1);
+  font-weight: 600;
+}
+
+.ospLaunchMetaStar {
+  color: var(--acc);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.ospLaunchMetaSep {
+  color: var(--t3);
+}
+
+.ospLaunchMetaCount {
+  color: var(--t2);
+  font-weight: 500;
 }
 
 .ospStatusReady {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--t2);
   line-height: 1.35;
 }
@@ -8962,55 +9120,68 @@
 }
 
 .ospReadyDot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(93, 187, 122, 0.16);
   flex-shrink: 0;
 }
 
 .ospStatusNeedBrig {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .ospNeedBrigPill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 8px;
   background: rgba(245, 180, 0, 0.14);
-  border: 1px solid rgba(245, 180, 0, 0.4);
+  border: 1px solid rgba(245, 180, 0, 0.42);
   color: var(--acc);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .ospNeedBrigCount {
-  font-size: 13px;
-  color: var(--t2);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
 }
 
 .ospFootSummary {
-  font-size: 13.5px;
-  color: var(--t3);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--t2);
   line-height: 1.35;
 }
 
 .ospClearLink {
-  border: none;
-  background: transparent;
-  padding: 2px 4px;
-  color: var(--t3);
+  border: 1px solid var(--line);
+  background: var(--s1);
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--t2);
   font-family: var(--ui);
   font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .ospClearLink:hover:not(:disabled) {
   color: var(--t1);
+  border-color: var(--line2);
+  background: var(--s3);
 }
 
 .ospClearLink:disabled {
@@ -9019,14 +9190,16 @@
 }
 
 .ospLaunchPrimaryBtn {
-  min-height: 44px;
-  padding: 0 24px;
+  min-width: 240px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 28px;
   border-radius: 11px;
   background: var(--acc);
   border: 1px solid var(--acc);
   color: var(--acc-ink);
   font-family: var(--ui);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -9035,16 +9208,18 @@
   white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
-  box-shadow: 0 8px 24px -6px rgba(245, 180, 0, 0.45);
+  box-shadow: 0 4px 16px rgba(245, 180, 0, 0.22);
   transition:
     transform 140ms ease,
     box-shadow 140ms ease,
-    opacity 140ms ease;
+    opacity 140ms ease,
+    filter 140ms ease;
 }
 
 .ospLaunchPrimaryBtn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 12px 28px -6px rgba(245, 180, 0, 0.56);
+  box-shadow: 0 8px 22px rgba(245, 180, 0, 0.32);
+  filter: brightness(1.03);
 }
 
 .ospLaunchPrimaryBtn:active:not(:disabled) {
@@ -9317,13 +9492,14 @@
 }
 
 @media (max-width: 640px) {
+  /* Базовый адаптив OpenShiftPane; компактный builder/plan — в отдельных блоках ниже */
   .ospHeroMain {
-    padding: 18px 16px 16px;
-    gap: 18px;
+    padding: 14px 14px 12px;
+    gap: 12px;
   }
 
   .ospHeroTitle {
-    font-size: 24px;
+    font-size: 20px;
   }
 
   .ospHeroDayMeta {
@@ -9337,20 +9513,16 @@
 
   .ospChoiceGrid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
   }
 
   .ospChoiceCard,
   .ospChoiceCardOn,
   .ospChoiceCardManual,
   .ospChoiceCardManualOn {
-    min-height: 104px;
-    padding: 13px 14px;
-  }
-
-  .ospRosterHead {
-    flex-direction: column;
-    align-items: stretch;
+    min-height: 0;
+    padding: 10px 12px;
+    gap: 6px;
   }
 
   .ospRosterTools {
@@ -9364,12 +9536,7 @@
   }
 
   .ospSearchInput {
-    height: 40px;
-  }
-
-  .ospEditToggleBtn {
-    width: 100%;
-    min-height: 42px;
+    height: 38px;
   }
 
   .ospMemberGrid {
@@ -9377,27 +9544,27 @@
   }
 
   .ospEmpCard {
-    min-height: 48px;
-    padding: 10px 12px;
+    min-height: 0;
+    padding: 8px 10px;
   }
 
   .ospStarBtn,
   .ospStarBtnOn {
-    min-width: 36px;
-    height: 36px;
-    padding: 0 10px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
   }
 
   .ospCheck,
   .ospCheckOn {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
 
   .ospLaunchBar {
     flex-direction: column;
     align-items: stretch;
-    padding: 14px;
+    padding: 12px;
   }
 
   .ospLaunchLeft {
@@ -9407,21 +9574,25 @@
 
   .ospLaunchPrimaryBtn {
     width: 100%;
+    min-width: 0;
+    height: 46px;
     min-height: 46px;
+    padding: 0 18px;
+    font-size: 15px;
   }
 
   .ospSecondaryPanel {
-    padding: 15px 14px;
+    padding: 12px 14px;
   }
 
   .ospPlanStub,
   .ospCalmStub {
-    padding: 18px 14px;
+    padding: 12px;
   }
 
   .ospPlanStubBtn {
     width: 100%;
-    min-height: 44px;
+    min-height: 40px;
   }
 }
 
@@ -9453,12 +9624,168 @@
   flex-wrap: wrap;
 }
 
+.ospHeroTitleRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ospHeroTitleRow .ospHeroTitle {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ospHeroTitleActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ospModeSegment {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.ospModeSegmentBtn,
+.ospModeSegmentOn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--t2);
+  font-family: var(--ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.ospModeSegmentBtn:hover {
+  color: var(--t1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ospModeSegmentOn {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--acc-ink);
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(245, 180, 0, 0.28);
+}
+
+.ospModeSegFull {
+  display: inline;
+}
+
+.ospModeSegShort {
+  display: none;
+}
+
+.ospBottomGridSingle {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ospHeroPillsRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.ospSchedulePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 13px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  color: var(--acc);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.2;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.ospSchedulePill:hover {
+  background: rgba(245, 180, 0, 0.1);
+  border-color: rgba(245, 180, 0, 0.4);
+}
+
+.ospTitleScheduleLink {
+  display: inline-flex;
+  align-items: center;
+  color: var(--acc);
+  font-family: var(--ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.2;
+}
+
+.ospTitleScheduleLink:hover {
+  opacity: 0.85;
+}
+
+.ospTitleLinkFull {
+  display: inline;
+}
+
+.ospTitleLinkShort {
+  display: none;
+}
+
+.ospPlanStatusDesktop {
+  /* visible by default; hidden on mobile plan card */
+}
+
+.ospHeroMainPlan {
+  /* marker class for plan-mode mobile layout */
+}
+
+.ospLaunchBarPlan {
+  /* marker class for plan launch bar mobile simplification */
+}
+
 .ospHeroRightStack {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 10px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .ospPlanHeroSub {
@@ -9503,6 +9830,56 @@
   border-color: rgba(245, 180, 0, 0.56);
 }
 
+.ospReturnPlanFull {
+  display: inline;
+}
+
+.ospReturnPlanShort {
+  display: none;
+}
+
+.ospEditToggleFull {
+  display: inline;
+}
+
+.ospEditToggleShort {
+  display: none;
+}
+
+.ospChoiceTitleCluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ospChoiceTitleCluster .ospChoiceName {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ospChoiceManualLead {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ospChoiceManualLead .ospChoiceMid {
+  gap: 2px;
+}
+
+.ospLaunchBarBuilder {
+  /* marker class for builder launch bar mobile simplification */
+}
+
+.ospHeroMainBuilder {
+  /* marker class for constructor-mode mobile layout */
+}
+
+
 .ospPlanFoldActions {
   display: flex;
   align-items: center;
@@ -9511,6 +9888,14 @@
   padding-top: 6px;
   border-top: 1px solid var(--line);
   margin-top: 2px;
+}
+
+.ospPlanFoldActions .ospPlanFoldLaunchBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 40px;
 }
 
 .ospPlanFoldLaunchBtn {
@@ -9543,9 +9928,14 @@
     align-items: flex-start;
   }
 
+  /* Не растягиваем «← К плану» на всю ширину — компактная кнопка в строке заголовка */
   .ospReturnPlanBtn {
-    width: 100%;
-    min-height: 44px;
+    width: auto;
+    min-height: 30px;
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 8px;
   }
 
   .ospPlanFoldActions {
@@ -9556,6 +9946,732 @@
   .ospPlanFoldLaunchBtn {
     width: 100%;
     min-height: 44px;
+  }
+
+  /* ---- Закрытая смена по графику: логичный компактный порядок ---- */
+  .ospHeroMainPlan {
+    padding: 14px 14px 12px;
+    gap: 12px;
+  }
+
+  .ospHeroMainPlan > .asbHeroTop {
+    display: contents;
+  }
+
+  .ospHeroMainPlan .asbHeroLead {
+    order: 1;
+    flex: 0 0 auto;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .ospHeroMainPlan .ospPlanHeroBody {
+    padding-top: 10px;
+    gap: 8px;
+  }
+
+  .ospHeroMainPlan .ospHeroRightStack {
+    display: contents;
+  }
+
+  .ospHeroMainPlan .ospModeSegment {
+    order: 2;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 2px;
+  }
+
+  .ospHeroMainPlan .ospModeSegmentBtn,
+  .ospHeroMainPlan .ospModeSegmentOn {
+    flex: 1 1 0;
+    justify-content: center;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ospHeroMainPlan .ospPlanHeroBody {
+    order: 3;
+  }
+
+  .ospHeroMainPlan .ospErrorBar {
+    order: 4;
+  }
+
+  .ospHeroMainPlan .ospLaunchBarPlan {
+    order: 5;
+  }
+
+  .ospHeroMainPlan .ospHeroPillsRow {
+    order: 6;
+    width: 100%;
+    justify-content: stretch;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .ospHeroMainPlan .ospHeroPillsRow .ospDaySummaryPill,
+  .ospHeroMainPlan .ospHeroPillsRow .ospDaySummaryMuted,
+  .ospHeroMainPlan .ospHeroPillsRow .ospSchedulePill {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ospHeroMainPlan .ospHeroPillsRow .ospSchedulePill {
+    justify-content: center;
+  }
+
+  .ospHeroMainPlan .ospPlanStatusDesktop {
+    display: none;
+  }
+
+  .ospHeroMainPlan .asbHeroEyebrow {
+    gap: 6px;
+  }
+
+  .ospHeroMainPlan .ospHeroPlanPill,
+  .ospHeroMainPlan .ospHeroDatePill,
+  .ospHeroMainPlan .ospPlanHoursPill,
+  .ospHeroMainPlan .ospPlanHoursPillCustom {
+    min-height: 28px;
+    font-size: 12px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    gap: 5px;
+  }
+
+  .ospHeroMainPlan .ospHeroPlanPill {
+    font-size: 11.5px;
+  }
+
+  .ospHeroMainPlan .ospHeroPillIcon,
+  .ospHeroMainPlan .ospHeroPillIconAcc {
+    width: 12.5px;
+    height: 12.5px;
+  }
+
+  .ospHeroMainPlan .ospHeroTitleRow {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .ospHeroMainPlan .ospHeroTitle {
+    font-size: 22px;
+    line-height: 1.15;
+  }
+
+  .ospTitleLinkFull {
+    display: none;
+  }
+
+  .ospTitleLinkShort {
+    display: inline;
+  }
+
+  .ospTitleScheduleLink,
+  .ospSchedulePill {
+    font-size: 12.5px;
+  }
+
+  .ospSchedulePill {
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+
+  .ospHeroMainPlan .ospPlanHeroSub {
+    font-size: 13px;
+  }
+
+  /* Состав: ровная 2-колоночная сетка, без «Мастер» */
+  .ospHeroMainPlan .ospPreviewGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .ospHeroMainPlan .ospPreviewCard,
+  .ospHeroMainPlan .ospPreviewCardBrig {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 9px;
+    border-radius: 9px;
+  }
+
+  .ospHeroMainPlan .ospPreviewCard > span:first-child,
+  .ospHeroMainPlan .ospPreviewCardBrig > span:first-child {
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    font-size: 10px !important;
+    flex-shrink: 0;
+  }
+
+  .ospHeroMainPlan .ospPreviewName {
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ospHeroMainPlan .ospPreviewRole {
+    display: none;
+  }
+
+  .ospHeroMainPlan .ospPreviewBrigBadge {
+    padding: 0;
+    background: transparent;
+    border: none;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .ospHeroMainPlan .ospPreviewBrigLabel {
+    display: none;
+  }
+
+  /* Кнопка запуска без громоздкой коробки и мини-аватаров */
+  .ospHeroMainPlan .ospLaunchBarPlan {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    gap: 0;
+  }
+
+  .ospHeroMainPlan .ospLaunchBarPlan .ospLaunchLeft {
+    display: none;
+  }
+
+  .ospHeroMainPlan .ospLaunchBarPlan .ospLaunchPrimaryBtn {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+    border-radius: 11px;
+    font-size: 15px;
+  }
+
+  .ospHeroMainPlan .ospDaySummaryPill {
+    width: 100%;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 10px;
+    gap: 8px;
+  }
+
+  .ospHeroMainPlan .ospDaySummaryText,
+  .ospHeroMainPlan .ospDaySummaryMuted {
+    font-size: 12.5px;
+  }
+
+  /* Компактный блок «Другая бригада или состав» */
+  .ospBottomGrid .ospSecondaryPanel {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .ospBottomGrid .ospSecondaryPanel .asbPanelTitle {
+    font-size: 15px;
+  }
+
+  .ospBottomGrid .ospPlanStub {
+    padding: 0;
+    border: none;
+    background: transparent;
+    gap: 8px;
+    align-items: stretch;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .ospBottomGrid .ospPlanStubDesc {
+    font-size: 12.5px;
+    margin: 0;
+  }
+
+  .ospBottomGrid .ospPlanStubBtn {
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 420px) {
+  .ospHeroMainPlan {
+    padding: 12px 12px 10px;
+    gap: 10px;
+  }
+
+  .ospHeroMainPlan .ospHeroTitle {
+    font-size: 20px;
+  }
+
+  .ospHeroMainPlan .ospPreviewCard,
+  .ospHeroMainPlan .ospPreviewCardBrig {
+    padding: 6px 8px;
+    gap: 7px;
+  }
+
+  .ospHeroMainPlan .ospPreviewName {
+    font-size: 12px;
+  }
+
+  .ospHeroMainPlan .ospLaunchBarPlan .ospLaunchPrimaryBtn {
+    font-size: 15px;
+    padding: 0 14px;
+  }
+}
+
+
+/* ---- Конструктор «Открыть смену»: компактная мобилка (как план) ---- */
+@media (max-width: 640px) {
+  .ospHeroMainBuilder {
+    padding: 14px 14px 12px;
+    gap: 12px;
+  }
+
+  .ospHeroMainBuilder > .asbHeroTop {
+    display: contents;
+  }
+
+  .ospHeroMainBuilder .asbHeroLead {
+    order: 1;
+    flex: 0 0 auto;
+    width: 100%;
+    gap: 8px;
+  }
+
+
+  .ospHeroMainBuilder .ospStepBlock {
+    order: 3;
+  }
+
+  .ospHeroMainBuilder .ospRosterSection {
+    order: 4;
+  }
+
+  .ospHeroMainBuilder .ospErrorBar {
+    order: 5;
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder {
+    order: 6;
+  }
+
+  .ospHeroMainBuilder .ospHeroRightStack {
+    display: contents;
+  }
+
+  .ospHeroMainBuilder .ospModeSegment {
+    order: 2;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 2px;
+  }
+
+  .ospHeroMainBuilder .ospModeSegmentBtn,
+  .ospHeroMainBuilder .ospModeSegmentOn {
+    flex: 1 1 0;
+    justify-content: center;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ospHeroMainBuilder .ospHeroPillsRow {
+    order: 7;
+    width: 100%;
+    justify-content: stretch;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .ospHeroMainBuilder .ospHeroPillsRow .ospDaySummaryPill,
+  .ospHeroMainBuilder .ospHeroPillsRow .ospDaySummaryMuted {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ospHeroMainBuilder .asbHeroEyebrow {
+    gap: 6px;
+  }
+
+  .ospHeroMainBuilder .ospStatusPillIdle,
+  .ospHeroMainBuilder .ospHeroDatePill,
+  .ospHeroMainBuilder .ospPlanHoursPill,
+  .ospHeroMainBuilder .ospPlanHoursPillCustom {
+    min-height: 28px;
+    font-size: 12px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    gap: 5px;
+  }
+
+  .ospHeroMainBuilder .ospHeroPillIcon,
+  .ospHeroMainBuilder .ospHeroPillIconAcc {
+    width: 12.5px;
+    height: 12.5px;
+  }
+
+  .ospHeroMainBuilder .ospHeroTitleRow {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .ospHeroMainBuilder .ospHeroTitle {
+    font-size: 20px;
+    line-height: 1.15;
+  }
+
+  .ospReturnPlanFull {
+    display: none;
+  }
+
+  .ospReturnPlanShort {
+    display: inline;
+  }
+
+  .ospEditToggleFull {
+    display: none;
+  }
+
+  .ospEditToggleShort {
+    display: inline;
+  }
+
+  .ospHeroMainBuilder .ospReturnPlanBtn {
+    width: auto;
+    flex-shrink: 0;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+
+  .ospHeroMainBuilder .ospDaySummaryPill {
+    width: 100%;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 10px;
+    gap: 8px;
+  }
+
+  .ospHeroMainBuilder .ospDaySummaryText,
+  .ospHeroMainBuilder .ospDaySummaryMuted {
+    font-size: 12.5px;
+  }
+
+  .ospHeroMainBuilder .ospStepBlock {
+    gap: 8px;
+  }
+
+  .ospHeroMainBuilder .ospStepLabel {
+    font-size: 12px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceGrid {
+    gap: 8px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceCard,
+  .ospHeroMainBuilder .ospChoiceCardOn {
+    min-height: 64px;
+    padding: 10px 12px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceName {
+    font-size: 14.5px;
+  }
+
+  .ospHeroMainBuilder .ospChoicePlanTag {
+    font-size: 10px;
+    padding: 2px 6px;
+    letter-spacing: 0.02em;
+  }
+
+  .ospHeroMainBuilder .ospChoiceMeta {
+    font-size: 12px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceMid {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceFoot {
+    display: none;
+  }
+
+  .ospHeroMainBuilder .ospChoiceCardManual,
+  .ospHeroMainBuilder .ospChoiceCardManualOn {
+    min-height: 0;
+    padding: 10px 12px;
+    gap: 0;
+    justify-content: center;
+  }
+
+  .ospHeroMainBuilder .ospChoiceManualLead {
+    gap: 10px;
+  }
+
+  .ospHeroMainBuilder .ospManualIcon,
+  .ospHeroMainBuilder .ospManualIconOn {
+    width: 28px;
+    height: 28px;
+    font-size: 16px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceCardManual .ospChoiceName,
+  .ospHeroMainBuilder .ospChoiceCardManualOn .ospChoiceName {
+    font-size: 14px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceCardManual .ospChoiceMeta,
+  .ospHeroMainBuilder .ospChoiceCardManualOn .ospChoiceMeta {
+    font-size: 11.5px;
+  }
+
+  .ospHeroMainBuilder .ospRosterSection {
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .ospHeroMainBuilder .ospRosterHead {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ospHeroMainBuilder .ospRosterHeadLeft {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ospHeroMainBuilder .ospEditToggleBtn {
+    width: auto;
+    flex-shrink: 0;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+
+  .ospHeroMainBuilder .ospRosterTools {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ospHeroMainBuilder .ospRosterTools .ospSearchWrap {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  .ospHeroMainBuilder .ospRosterTools .ospEditToggleBtn {
+    margin-left: auto;
+  }
+
+  .ospHeroMainBuilder .ospPreviewGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .ospHeroMainBuilder .ospPreviewCard,
+  .ospHeroMainBuilder .ospPreviewCardBrig {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 9px;
+    border-radius: 9px;
+  }
+
+  .ospHeroMainBuilder .ospPreviewCard > *:first-child,
+  .ospHeroMainBuilder .ospPreviewCardBrig > *:first-child {
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    font-size: 10px !important;
+    flex-shrink: 0;
+  }
+
+  .ospHeroMainBuilder .ospPreviewName {
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ospHeroMainBuilder .ospPreviewRole {
+    display: none;
+  }
+
+  .ospHeroMainBuilder .ospPreviewBrigBadge {
+    padding: 0;
+    background: transparent;
+    border: none;
+    font-size: 13px;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  .ospHeroMainBuilder .ospPreviewBrigLabel {
+    display: none;
+  }
+
+  .ospHeroMainBuilder .ospMemberGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .ospHeroMainBuilder .ospEmpCard {
+    padding: 8px 10px;
+    gap: 8px;
+    border-radius: 10px;
+  }
+
+  .ospHeroMainBuilder .ospEmpRole {
+    display: none;
+  }
+
+  .ospHeroMainBuilder .ospEmpName {
+    font-size: 13px;
+  }
+
+  .ospHeroMainBuilder .ospStarBtn,
+  .ospHeroMainBuilder .ospStarBtnOn {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .ospHeroMainBuilder .ospStarLabel {
+    font-size: 10.5px;
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    gap: 0;
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder .ospLaunchLeft {
+    display: none;
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder .ospLaunchPrimaryBtn {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+    border-radius: 11px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 420px) {
+  .ospHeroMainBuilder {
+    padding: 12px 12px 10px;
+    gap: 10px;
+  }
+
+  .ospHeroMainBuilder .ospHeroTitle {
+    font-size: 18px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceCard,
+  .ospHeroMainBuilder .ospChoiceCardOn {
+    padding: 9px 10px;
+    min-height: 60px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceName {
+    font-size: 13.5px;
+  }
+
+  .ospHeroMainBuilder .ospPreviewCard,
+  .ospHeroMainBuilder .ospPreviewCardBrig {
+    padding: 6px 8px;
+    gap: 7px;
+  }
+
+  .ospHeroMainBuilder .ospPreviewName {
+    font-size: 12px;
+  }
+
+  .ospHeroMainBuilder .ospStarLabel {
+    display: none;
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder .ospLaunchPrimaryBtn {
+    font-size: 15px;
+    padding: 0 14px;
+  }
+}
+
+
+@media (max-width: 640px) {
+  .ospModeSegment {
+    max-width: 100%;
+  }
+
+  .ospModeSegmentBtn,
+  .ospModeSegmentOn {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 380px) {
+  .ospModeSegFull {
+    display: none;
+  }
+
+  .ospModeSegShort {
+    display: inline;
+  }
+
+  .ospModeSegmentBtn,
+  .ospModeSegmentOn {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
   }
 }
 
@@ -10574,10 +11690,15 @@
   position: absolute;
   inset: 0;
   border: 0;
-  background: rgba(8, 10, 12, 0.62);
-  backdrop-filter: blur(3px);
+  background: rgba(7, 9, 12, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   cursor: pointer;
   animation: asbDrawerBackdropIn 180ms ease both;
+}
+
+.asbDrawerBackdrop:disabled {
+  cursor: default;
 }
 
 @keyframes asbDrawerSlideIn {
@@ -10940,31 +12061,43 @@
 .ospPlanHoursPillCustom {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.25;
+  gap: 7px;
+  min-height: 32px;
+  padding: 5px 13px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .ospPlanHoursPill {
-  background: var(--s2);
-  border: 1px solid var(--line2);
-  color: var(--t2);
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.045) 0%,
+      rgba(255, 255, 255, 0.015) 100%
+    ),
+    var(--s2);
+  border: 1px solid rgba(236, 237, 238, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--t1);
 }
 
 .ospPlanHoursPillCustom {
-  background: rgba(245, 180, 0, 0.1);
-  border: 1px solid rgba(245, 180, 0, 0.32);
+  background: rgba(245, 180, 0, 0.12);
+  border: 1px solid rgba(245, 180, 0, 0.4);
+  box-shadow: inset 0 1px 0 rgba(245, 180, 0, 0.14);
   color: var(--t1);
 }
 
 .ospPlanHoursTag {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(245, 180, 0, 0.16);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--acc);
 }
 
@@ -11156,7 +12289,14 @@
   }
 
   .ospPlanHoursPill,
-  .ospPlanHoursPillCustom,
+  .ospPlanHoursPillCustom {
+    min-height: 28px;
+    font-size: 12px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    gap: 5px;
+  }
+
   .asbPlanCustomBadge {
     font-size: 11.5px;
     padding: 3px 8px;
@@ -11613,5 +12753,646 @@
   .asbKpiVal,
   .asbKpiValAcc {
     font-size: 17px;
+  }
+}
+
+/* ---------- Drawer закрытия смены (итоги) ---------- */
+
+.asbCloseDrawerOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.asbCloseDrawerPanel {
+  position: relative;
+  z-index: 1;
+  width: min(460px, 100vw);
+  height: 100dvh;
+  background: var(--s1);
+  border-left: 1px solid var(--line2);
+  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  animation: asbDrawerSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asbCloseDrawerPanel {
+    animation: none;
+  }
+}
+
+.asbCloseDrawerBody {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(236, 237, 238, 0.18) transparent;
+}
+
+.asbCloseDrawerBody::-webkit-scrollbar {
+  width: 6px;
+}
+
+.asbCloseDrawerBody::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.asbCloseDrawerBody::-webkit-scrollbar-thumb {
+  background: rgba(236, 237, 238, 0.16);
+  border-radius: 999px;
+}
+
+.asbCloseDrawerBody::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 180, 0, 0.45);
+}
+
+.asbCloseSummaryGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.asbCloseSummaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+}
+
+.asbCloseSummaryLabel {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--t3);
+  letter-spacing: 0.01em;
+}
+
+.asbCloseSummaryValue {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.asbCloseSummaryValueAcc {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--acc);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.asbCloseSummaryHint {
+  font-size: 11.5px;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+}
+
+.asbCloseEarlyHint {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #d4a24a;
+  line-height: 1.3;
+}
+
+.asbCloseAutoNote {
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--t2);
+}
+
+.asbCloseAutoNoteWarn {
+  border-color: rgba(212, 162, 74, 0.36);
+  background: rgba(212, 162, 74, 0.08);
+  color: #e6c48a;
+}
+
+.asbCloseSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.asbCloseSectionTitle {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t2);
+  letter-spacing: 0.01em;
+}
+
+.asbCloseMemberList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.asbCloseMemberRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+}
+
+.asbCloseMemberLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.asbCloseMemberText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.asbCloseMemberName {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--t1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asbCloseMemberStar {
+  color: var(--acc);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.asbCloseMemberBadgePause,
+.asbCloseMemberBadgeDone {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.asbCloseMemberBadgePause {
+  background: rgba(212, 162, 74, 0.14);
+  border: 1px solid rgba(212, 162, 74, 0.32);
+  color: #e6c48a;
+}
+
+.asbCloseMemberBadgeDone {
+  background: rgba(236, 237, 238, 0.06);
+  border: 1px solid var(--line);
+  color: var(--t3);
+}
+
+.asbCloseMemberStats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.asbCloseMemberHours {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.asbCloseMemberPauses {
+  font-size: 11px;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.asbCloseNoteLabel {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t2);
+}
+
+.asbCloseNoteInput {
+  width: 100%;
+  min-height: 78px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 13.5px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.asbCloseNoteInput::placeholder {
+  color: var(--t3);
+}
+
+.asbCloseNoteInput:focus {
+  border-color: rgba(245, 180, 0, 0.55);
+  box-shadow: 0 0 0 3px rgba(245, 180, 0, 0.12);
+}
+
+.asbCloseNoteInput:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.asbCloseDrawerFoot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 10px;
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--s1);
+}
+
+.asbCloseCancelBtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.asbCloseCancelBtn:hover:not(:disabled) {
+  background: var(--s3);
+  border-color: rgba(236, 237, 238, 0.24);
+}
+
+.asbCloseCancelBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.asbCloseConfirmBtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 11px;
+  background: #d44d4d;
+  border: 1px solid rgba(212, 77, 77, 0.7);
+  color: #fff;
+  font-family: var(--ui);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.asbCloseConfirmBtn:hover:not(:disabled) {
+  background: #c94343;
+  border-color: rgba(201, 67, 67, 0.85);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -8px rgba(212, 77, 77, 0.55);
+}
+
+.asbCloseConfirmBtn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+@keyframes asbCloseDrawerSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .asbCloseDrawerOverlay {
+    align-items: flex-end;
+    justify-content: stretch;
+  }
+
+  .asbCloseDrawerPanel {
+    width: 100%;
+    height: auto;
+    max-height: 88dvh;
+    border-left: 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.55);
+    animation: asbCloseDrawerSlideUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .asbCloseDrawerBody {
+    padding: 14px 16px 16px;
+    gap: 14px;
+  }
+
+  .asbCloseSummaryGrid {
+    gap: 8px;
+  }
+
+  .asbCloseSummaryCard {
+    padding: 11px 12px;
+  }
+
+  .asbCloseSummaryValue {
+    font-size: 14px;
+  }
+
+  .asbCloseSummaryValueAcc {
+    font-size: 16px;
+  }
+
+  .asbCloseDrawerFoot {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .asbCloseCancelBtn,
+  .asbCloseConfirmBtn {
+    min-height: 46px;
+  }
+}
+
+@media (max-width: 420px) {
+  .asbCloseSummaryGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .asbCloseMemberRow {
+    padding: 9px 10px;
+  }
+
+  .asbCloseMemberHours {
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asbCloseDrawerPanel {
+    animation: none;
+  }
+}
+
+/* Планшет (<= 980px): объёмные плашки шапки и полоса запуска OpenShiftPane */
+@media (max-width: 980px) and (min-width: 641px) {
+  .ospHeroPlanPill,
+  .ospStatusPillIdle,
+  .ospHeroDatePill,
+  .ospPlanHoursPill,
+  .ospPlanHoursPillCustom {
+    min-height: 30px;
+    padding: 4px 11px;
+    font-size: 13px;
+  }
+
+  .ospHeroPlanPill {
+    font-size: 12px;
+  }
+
+  .ospLaunchBar {
+    padding: 14px 16px;
+    gap: 12px 16px;
+  }
+
+  .ospAvatarStackMd .ospMiniAvatar,
+  .ospAvatarStackMd .ospMiniAvatarExtra {
+    width: 30px;
+    height: 30px;
+    font-size: 11px;
+  }
+
+  .ospLaunchHeading {
+    font-size: 14px;
+  }
+
+  .ospLaunchMetaRow {
+    font-size: 13px;
+  }
+
+  /* Планшет: 2 колонки карточек выбора бригад, чтобы «Собрать вручную» не обрезалось и не висело сиротой */
+  .ospChoiceGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Планшет: шапка OpenShiftPane без пустоты по краям */
+  .ospHeroMain > .asbHeroTop {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 14px 16px;
+  }
+
+  .ospHeroMain .asbHeroLead {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 720px) and (min-width: 641px) {
+  .ospHeroMain > .asbHeroTop {
+    flex-wrap: wrap;
+  }
+
+  .ospHeroMain .ospHeroRightStack {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+}
+
+/* Аудит P0/P1: мобильные исправления вёрстки, читаемости и тач-таргетов (<= 640px) */
+@media (max-width: 640px) {
+  /* P0 #1: «Лента смены» / боковые панели — заголовок и счётчик в одну строку, без растягивания .asbCountPill */
+  .asbSidePanel > .asbPanelHead,
+  .ospSecondaryPanel > .asbPanelHead {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .asbCountPill {
+    width: auto;
+    align-self: flex-start;
+    flex-shrink: 0;
+  }
+
+  /* P0 #2: конструктор смены — при !canOpen или редактировании показываем причину и кнопку «Очистить» над кнопкой запуска */
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='blocked'],
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='editing'] {
+    gap: 10px;
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='blocked'] .ospLaunchLeft,
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='editing'] .ospLaunchLeft {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--s2);
+    border: 1px solid var(--line);
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='blocked'] .ospAvatarStackMd,
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='editing'] .ospAvatarStackMd {
+    display: none;
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='blocked'] .ospLaunchStatus,
+  .ospHeroMainBuilder .ospLaunchBarBuilder[data-mobile-info='editing'] .ospLaunchStatus {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .ospHeroMainBuilder .ospLaunchBarBuilder .ospClearLink {
+    min-height: 36px;
+    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* P1 #5: карточка «Собрать вручную» на мобилке — заголовок и подпись в столбик без обрезки */
+  .ospHeroMainBuilder .ospChoiceManualLead .ospChoiceMid {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .ospHeroMainBuilder .ospChoiceCardManual .ospChoiceName,
+  .ospHeroMainBuilder .ospChoiceCardManualOn .ospChoiceName,
+  .ospHeroMainBuilder .ospChoiceCardManual .ospChoiceMeta,
+  .ospHeroMainBuilder .ospChoiceCardManualOn .ospChoiceMeta {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  /* P1 #6: KPI-заголовки в активной смене читаются целиком без обрезки многоточием */
+  .asbKpiLabel {
+    font-size: 10px;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+
+  /* P1 #9: комфортные тач-таргеты на мобилке */
+  .ospTextLink {
+    min-height: 36px;
+    padding: 6px 4px;
+    margin: -6px -4px;
+  }
+
+  .asbLoadLink {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    margin: -6px -10px 0 0;
+  }
+
+  .ospHeroMainBuilder .ospStarBtn,
+  .ospHeroMainBuilder .ospStarBtnOn {
+    min-width: 36px;
+    min-height: 36px;
+    height: 36px;
+    padding: 0 10px;
+  }
+
+  .ospHeroMainBuilder .ospEditToggleBtn {
+    min-height: 36px;
+    height: 36px;
+    padding: 0 12px;
+  }
+
+  .asbModalClose {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 18px;
+  }
+
+  .asbMoreBtn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .asbPauseBtn,
+  .asbResumeBtn {
+    min-height: 38px;
+    height: 38px;
+    padding: 0 13px;
+  }
+
+  .asbAddMasterBtn {
+    min-height: 38px;
+  }
+
+  .ospModeSegmentBtn,
+  .ospModeSegmentOn {
+    min-height: 38px;
   }
 }

@@ -107,6 +107,7 @@ export async function startPauseAction(
   try {
     const res = await startPause(personalShiftId, reason);
     if (!res.ok) return res;
+    revalidateShiftRoutes();
     return { ok: true, shift: res.shift };
   } catch {
     return { ok: false, error: 'Не удалось поставить мастера на паузу.' };
@@ -118,6 +119,7 @@ export async function endPauseAction(personalShiftId: number): Promise<ShiftActi
   try {
     const res = await endPause(personalShiftId);
     if (!res.ok) return res;
+    revalidateShiftRoutes();
     return { ok: true, shift: res.shift };
   } catch {
     return { ok: false, error: 'Не удалось вернуть мастера с паузы.' };

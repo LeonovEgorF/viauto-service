@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MONTHS,
   WEEKDAYS,
@@ -10,6 +10,7 @@ import {
   timeChoices,
   type WorkHours,
 } from '@/lib/hours';
+import { TimeSelect } from './TimeSelect';
 import styles from './admin.module.css';
 
 function toggle(list: number[], id: number): number[] {
@@ -20,8 +21,21 @@ export function HoursFields({ value }: { value: string }) {
   const initial = useMemo(() => parseWorkHours(value), [value]);
   const [hours, setHours] = useState<WorkHours>(initial);
   const [touched, setTouched] = useState(false);
+  const hiddenRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setHours(initial);
+    setTouched(false);
+  }, [initial]);
+
   const error = touched ? hoursError(hours) : null;
   const stored = composeWorkHours(hours);
+
+  useEffect(() => {
+    const el = hiddenRef.current;
+    if (!el || !touched) return;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [stored, touched]);
 
   function patch(next: Partial<WorkHours>) {
     setHours((prev) => ({ ...prev, ...next }));
@@ -51,34 +65,24 @@ export function HoursFields({ value }: { value: string }) {
       </div>
 
       <div className={styles.hoursTimes}>
-        <label className={styles.setSub}>
+        <div className={styles.setSub}>
           <span>Открытие</span>
-          <select
-            className={styles.select}
+          <TimeSelect
             value={hours.from}
-            onChange={(e) => patch({ from: e.target.value })}
-          >
-            {timeChoices(hours.from).map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.setSub}>
+            options={timeChoices(hours.from)}
+            onChange={(next) => patch({ from: next })}
+            ariaLabel="Время открытия"
+          />
+        </div>
+        <div className={styles.setSub}>
           <span>Закрытие</span>
-          <select
-            className={styles.select}
+          <TimeSelect
             value={hours.to}
-            onChange={(e) => patch({ to: e.target.value })}
-          >
-            {timeChoices(hours.to).map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={timeChoices(hours.to)}
+            onChange={(next) => patch({ to: next })}
+            ariaLabel="Время закрытия"
+          />
+        </div>
       </div>
 
       <label className={styles.setCheck}>
@@ -112,39 +116,29 @@ export function HoursFields({ value }: { value: string }) {
             </div>
           </div>
           <div className={styles.hoursTimes}>
-            <label className={styles.setSub}>
+            <div className={styles.setSub}>
               <span>Сезон: открытие</span>
-              <select
-                className={styles.select}
+              <TimeSelect
                 value={hours.seasonFrom}
-                onChange={(e) => patch({ seasonFrom: e.target.value })}
-              >
-                {timeChoices(hours.seasonFrom).map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.setSub}>
+                options={timeChoices(hours.seasonFrom)}
+                onChange={(next) => patch({ seasonFrom: next })}
+                ariaLabel="Сезон: время открытия"
+              />
+            </div>
+            <div className={styles.setSub}>
               <span>Сезон: закрытие</span>
-              <select
-                className={styles.select}
+              <TimeSelect
                 value={hours.seasonTo}
-                onChange={(e) => patch({ seasonTo: e.target.value })}
-              >
-                {timeChoices(hours.seasonTo).map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={timeChoices(hours.seasonTo)}
+                onChange={(next) => patch({ seasonTo: next })}
+                ariaLabel="Сезон: время закрытия"
+              />
+            </div>
           </div>
         </>
       )}
 
-      <input type="hidden" name="work_hours" value={stored} />
+      <input ref={hiddenRef} type="hidden" name="work_hours" value={stored} />
       {error ? (
         <span className={styles.fieldError}>{error}</span>
       ) : (

@@ -4,6 +4,7 @@ import { storeMode } from './store';
 import { listBrigades, type BrigadeRecord } from './brigades-store';
 import { listEmployees } from './employees-store';
 import { getActiveShift, minskWorkDate } from './shifts-store';
+import { normalizeShiftTime, parseShiftTimeMinutes } from './shift-hours';
 
 /**
  * Хранилище планового графика смен (таблица public.shift_schedule).
@@ -22,6 +23,8 @@ export interface ShiftScheduleEntry {
   memberIds: number[];
   isDayOff: boolean;
   note: string | null;
+  plannedStartTime?: string | null;
+  plannedEndTime?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -33,6 +36,8 @@ export interface UpsertScheduleDayInput {
   memberIds?: number[];
   isDayOff?: boolean;
   note?: string | null;
+  plannedStartTime?: string | null;
+  plannedEndTime?: string | null;
 }
 
 export interface ApplySchedulePatternInput {
@@ -154,6 +159,8 @@ interface RawScheduleRow {
   member_ids: number[] | null;
   is_day_off: boolean;
   note: string | null;
+  planned_start_time?: string | null;
+  planned_end_time?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -175,6 +182,8 @@ function toEntry(row: RawScheduleRow): ShiftScheduleEntry {
     memberIds,
     isDayOff: Boolean(row.is_day_off),
     note: row.note ? String(row.note).trim() : null,
+    plannedStartTime: normalizeShiftTime(row.planned_start_time),
+    plannedEndTime: normalizeShiftTime(row.planned_end_time),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -195,6 +204,8 @@ function normalizeUpsertPayload(input: UpsertScheduleDayInput, nowIso: string) {
       member_ids: [] as number[],
       is_day_off: true,
       note,
+      planned_start_time: null as string | null,
+      planned_end_time: null as string | null,
       updated_at: nowIso,
     };
   }
@@ -212,6 +223,16 @@ function normalizeUpsertPayload(input: UpsertScheduleDayInput, nowIso: string) {
     memberIds.push(brigadierId);
   }
 
+  const plannedStart = normalizeShiftTime(input.plannedStartTime);
+  const plannedEnd = normalizeShiftTime(input.plannedEndTime);
+  if (plannedStart && plannedEnd) {
+    const sm = parseShiftTimeMinutes(plannedStart);
+    const em = parseShiftTimeMinutes(plannedEnd);
+    if (sm !== null && em !== null && em <= sm) {
+      throw new Error('Время окончания смены должно быть позже начала.');
+    }
+  }
+
   return {
     work_date: input.workDate,
     brigade_id: brigadeId,
@@ -219,6 +240,8 @@ function normalizeUpsertPayload(input: UpsertScheduleDayInput, nowIso: string) {
     member_ids: memberIds,
     is_day_off: false,
     note,
+    planned_start_time: plannedStart,
+    planned_end_time: plannedEnd,
     updated_at: nowIso,
   };
 }
@@ -226,7 +249,7 @@ function normalizeUpsertPayload(input: UpsertScheduleDayInput, nowIso: string) {
 /* ---------- Supabase REST ---------- */
 
 const SCHEDULE_SELECT =
-  'work_date,brigade_id,brigadier_id,member_ids,is_day_off,note,created_at,updated_at';
+  'work_date,brigade_id,brigadier_id,member_ids,is_day_off,note,planned_start_time,planned_end_time,created_at,updated_at';
 
 async function sb(pathAndQuery: string, init: RequestInit = {}): Promise<Response> {
   const base = process.env.SUPABASE_URL!.replace(/\/$/, '');

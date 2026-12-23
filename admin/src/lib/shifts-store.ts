@@ -2,6 +2,8 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { storeMode } from './store';
 import { listEmployees } from './employees-store';
+import { getSettings } from './settings-store';
+import { normalizeShiftTime, resolvePlannedShiftWindow } from './shift-hours';
 
 /**
  * Хранилище общих смен (brigade_shifts), личных смен (personal_shifts) и пауз (pauses)
@@ -51,6 +53,8 @@ export interface ShiftRecord {
   closed_by: number | null;
   opened_by: number | null;
   note: string | null;
+  planned_start_time?: string | null;
+  planned_end_time?: string | null;
   members: PersonalShiftRecord[];
   totalHours: number;
   totalPausesMinutes: number;
@@ -62,6 +66,8 @@ export interface OpenShiftInput {
   memberIds: number[];
   note?: string | null;
   openedBy?: number | null;
+  plannedStartTime?: string | null;
+  plannedEndTime?: string | null;
 }
 
 export type ShiftMutationResult =
@@ -132,6 +138,8 @@ interface RawShiftRow {
   closed_by: number | null;
   opened_by: number | null;
   note: string | null;
+  planned_start_time?: string | null;
+  planned_end_time?: string | null;
 }
 
 interface RawPersonalShiftRow {
@@ -239,6 +247,8 @@ function hydrateShift(
     closed_by: toNum(rawShift.closed_by),
     opened_by: toNum(rawShift.opened_by),
     note: rawShift.note ? String(rawShift.note).trim() : null,
+    planned_start_time: normalizeShiftTime(rawShift.planned_start_time),
+    planned_end_time: normalizeShiftTime(rawShift.planned_end_time),
     members,
     totalHours: Math.round((totalMinutes / 60) * 10) / 10,
     totalPausesMinutes,
@@ -268,7 +278,7 @@ async function sb(pathAndQuery: string, init: RequestInit = {}): Promise<Respons
 }
 
 const SHIFT_SELECT =
-  'id,work_date,brigade_id,brigadier_id,status,started_at,closed_at,closed_by,opened_by,note';
+  'id,work_date,brigade_id,brigadier_id,status,started_at,closed_at,closed_by,opened_by,note,planned_start_time,planned_end_time';
 const PS_SELECT =
   'id,employee_id,brigade_shift_id,work_date,started_at,ended_at,hours,manual_hours,hours_note,opened_by_brigadier_no_geo';
 const PAUSE_SELECT = 'id,personal_shift_id,started_at,ended_at,planned_minutes,reason';
@@ -507,6 +517,31 @@ export async function openShift(input: OpenShiftInput): Promise<ShiftMutationRes
       ? input.brigadeId
       : null;
 
+  // Плановое окно смены: приоритет у явного/графика на сегодня, иначе из общих часов сервиса
+  let plannedStartTime: string | null = normalizeShiftTime(input.plannedStartTime);
+  let plannedEndTime: string | null = normalizeShiftTime(input.plannedEndTime);
+  if (!plannedStartTime || !plannedEndTime) {
+    try {
+      const [{ getScheduleForDate }, settings] = await Promise.all([
+        import('./shift-schedule-store'),
+        getSettings().catch(() => null),
+      ]);
+      const sched = await getScheduleForDate(workDate).catch(() => null);
+      const resolved = resolvePlannedShiftWindow({
+        dateYmd: workDate,
+        workHoursRaw: settings?.work_hours,
+        plannedStartTime: plannedStartTime ?? (sched && !sched.isDayOff ? sched.plannedStartTime : null),
+        plannedEndTime: plannedEndTime ?? (sched && !sched.isDayOff ? sched.plannedEndTime : null),
+      });
+      if (resolved) {
+        plannedStartTime = resolved.startTime;
+        plannedEndTime = resolved.endTime;
+      }
+    } catch {
+      // не блокируем открытие смены при ошибке чтения настроек
+    }
+  }
+
   if (storeMode() === 'supabase') {
     const res = await sb('brigade_shifts?select=' + SHIFT_SELECT, {
       method: 'POST',
@@ -519,6 +554,8 @@ export async function openShift(input: OpenShiftInput): Promise<ShiftMutationRes
         started_at: nowIso,
         note,
         opened_by: input.openedBy ?? null,
+        planned_start_time: plannedStartTime,
+        planned_end_time: plannedEndTime,
       }),
     });
     const createdRows = (await res.json()) as RawShiftRow[];
@@ -559,6 +596,8 @@ export async function openShift(input: OpenShiftInput): Promise<ShiftMutationRes
     closed_by: null,
     opened_by: input.openedBy ?? null,
     note,
+    planned_start_time: plannedStartTime,
+    planned_end_time: plannedEndTime,
   };
 
   const newMembers: RawPersonalShiftRow[] = uniqueMembers.map((employee_id) => ({

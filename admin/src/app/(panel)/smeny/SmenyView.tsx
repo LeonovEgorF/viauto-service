@@ -25,6 +25,7 @@ interface SmenyViewProps {
   todayDate: string;
   initialTodaySchedule: ShiftScheduleEntry | null;
   todayPostsLoad: TodayPostsLoadSummary;
+  workHoursRaw?: string | null;
   initialTab?: SmenyTab;
   initialShiftId?: number | null;
   workingDays?: number[];
@@ -44,6 +45,7 @@ export function SmenyView({
   todayDate,
   initialTodaySchedule,
   todayPostsLoad,
+  workHoursRaw = null,
   initialTab = 'current',
   initialShiftId = null,
 }: SmenyViewProps) {
@@ -332,6 +334,7 @@ export function SmenyView({
                 brigades={initialBrigades}
                 employees={initialEmployees}
                 postsLoad={todayPostsLoad}
+                workHoursRaw={workHoursRaw}
                 onShiftUpdated={setActiveShift}
                 onShiftClosed={(closedShift, nextHistory) => {
                   setActiveShift(null);
@@ -348,6 +351,7 @@ export function SmenyView({
                 todayDate={todayDate}
                 todaySchedule={todaySchedule}
                 todayClosedShifts={todayClosedShifts}
+                workHoursRaw={workHoursRaw}
                 onShiftOpened={(opened) => {
                   setActiveShift(opened);
                   selectTab('current');

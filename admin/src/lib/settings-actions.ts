@@ -312,6 +312,9 @@ export async function saveSiteSettingsAction(
   }
 
   revalidatePath('/nastroyki');
+  revalidatePath('/smeny');
+  revalidatePath('/grafik');
+  revalidatePath('/');
   return done(fd, { message: 'Данные сайта сохранены.', warnings, bookings });
 }
 

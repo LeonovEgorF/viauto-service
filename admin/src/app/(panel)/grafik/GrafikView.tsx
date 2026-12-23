@@ -28,6 +28,7 @@ interface GrafikViewProps {
   todayDate: string;
   initialSelectedDay?: string | null;
   workingDays?: number[];
+  workHoursRaw?: string | null;
 }
 
 export function GrafikView({
@@ -40,6 +41,7 @@ export function GrafikView({
   todayDate,
   initialSelectedDay = null,
   workingDays,
+  workHoursRaw = null,
 }: GrafikViewProps) {
   const router = useRouter();
 
@@ -505,6 +507,7 @@ export function GrafikView({
             activeShift={activeShift}
             nowMs={nowMs}
             workingDays={workingDays}
+            workHoursRaw={workHoursRaw}
             onMonthDayUrlChange={(m, d) => {
               setViewMonth(m);
               setSelectedDay(d);

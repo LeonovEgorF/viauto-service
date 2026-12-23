@@ -28,6 +28,8 @@ import styles from '@/components/admin.module.css';
  * Вкладки: контент сайта, процессы, цены, допы.
  */
 
+export const dynamic = 'force-dynamic';
+
 const TABS = [
   { id: 'sayt', title: 'Контент сайта', short: 'Сайт', icon: 'site' },
   { id: 'processy', title: 'Запись и слоты', short: 'Слоты', icon: 'smeny' },

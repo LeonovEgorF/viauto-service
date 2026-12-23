@@ -11,6 +11,12 @@ import type {
   ShiftRecord,
 } from '@/lib/shifts-store';
 import type { TodayPostsLoadSummary } from '@/lib/shift-bookings-summary';
+import {
+  computeActiveShiftPlanStatus,
+  formatShiftDurationShort,
+  formatShiftWindowRange,
+  resolvePlannedShiftWindow,
+} from '@/lib/shift-hours';
 import { buildShiftTimeline } from '@/lib/shift-timeline';
 import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
 import {
@@ -36,6 +42,7 @@ interface ActiveShiftBoardProps {
   brigades: BrigadeRecord[];
   employees: EmployeeRecord[];
   postsLoad: TodayPostsLoadSummary;
+  workHoursRaw?: string | null;
   onShiftUpdated: (next: ShiftRecord) => void;
   onShiftClosed: (closedShift: ShiftRecord, nextHistory?: ShiftRecord[]) => void;
 }
@@ -43,6 +50,31 @@ interface ActiveShiftBoardProps {
 type OptimisticPauseOverride =
   | { type: 'start'; startedAt: string }
   | { type: 'end'; endedAt: string };
+
+function formatFreePostsNote(count: number): string {
+  const abs = Math.abs(count) % 100;
+  const last = abs % 10;
+  if (count === 1) return 'На сегодня активных записей пока нет — пост свободен.';
+  if (abs >= 11 && abs <= 19) {
+    return 'На сегодня активных записей пока нет — все ' + count + ' постов свободны.';
+  }
+  if (last === 1) {
+    return 'На сегодня активных записей пока нет — все ' + count + ' пост свободны.';
+  }
+  if (last >= 2 && last <= 4) {
+    return 'На сегодня активных записей пока нет — все ' + count + ' поста свободны.';
+  }
+  return 'На сегодня активных записей пока нет — все ' + count + ' постов свободны.';
+}
+
+function pluralSlots(n: number): string {
+  const abs = Math.abs(n) % 100;
+  const last = abs % 10;
+  if (abs >= 11 && abs <= 19) return 'слотов';
+  if (last === 1) return 'слот';
+  if (last >= 2 && last <= 4) return 'слота';
+  return 'слотов';
+}
 
 function applyOptimisticPauses(
   shift: ShiftRecord,
@@ -93,6 +125,7 @@ export function ActiveShiftBoard({
   brigades,
   employees,
   postsLoad,
+  workHoursRaw = null,
   onShiftUpdated,
   onShiftClosed,
 }: ActiveShiftBoardProps) {
@@ -110,6 +143,8 @@ export function ActiveShiftBoard({
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   const [closeNote, setCloseNote] = useState(shift.note ?? '');
   const [openMenuPsId, setOpenMenuPsId] = useState<number | null>(null);
+  // На мобилке (<=640px) блок мастеров свёрнут по умолчанию, чтобы «Загрузка постов» была на виду
+  const [mobileMastersOpen, setMobileMastersOpen] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -261,6 +296,23 @@ export function ActiveShiftBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [displayShift.members, nowMs]);
 
+  const totalPauseMinutes = useMemo(() => {
+    let totalMin = 0;
+    for (const m of displayShift.members) {
+      totalMin += liveMemberMinutes(m).pauses;
+    }
+    return totalMin;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayShift.members, nowMs]);
+
+  const pauseEventsCount = useMemo(() => {
+    let count = 0;
+    for (const m of displayShift.members) {
+      count += m.pauses.length;
+    }
+    return count;
+  }, [displayShift.members]);
+
   const timeline = useMemo(
     () =>
       buildShiftTimeline(displayShift, {
@@ -391,10 +443,51 @@ export function ActiveShiftBoard({
         ? workingCount + ' в работе · ' + pausedCount + ' на паузе'
         : 'все в работе · без пауз';
 
+  const pausesSubLabel = (() => {
+    if (pausedCount > 0) return 'сейчас на паузе: ' + pausedCount;
+    if (pauseEventsCount <= 0) return 'сейчас без пауз';
+    const abs = Math.abs(pauseEventsCount) % 100;
+    const last = abs % 10;
+    let word = 'пауз';
+    if (abs < 11 || abs > 19) {
+      if (last === 1) word = 'пауза';
+      else if (last >= 2 && last <= 4) word = 'паузы';
+    }
+    return 'прошло ' + pauseEventsCount + ' ' + word;
+  })();
+
   const workSharePct =
     activeCount > 0 ? Math.round((workingCount / activeCount) * 100) : 0;
   const pauseSharePct =
     activeCount > 0 ? Math.max(0, 100 - workSharePct) : 0;
+
+  const activePlanWindow = useMemo(
+    () =>
+      resolvePlannedShiftWindow({
+        dateYmd: displayShift.work_date,
+        workHoursRaw,
+        plannedStartTime: displayShift.planned_start_time,
+        plannedEndTime: displayShift.planned_end_time,
+      }),
+    [
+      displayShift.work_date,
+      displayShift.planned_start_time,
+      displayShift.planned_end_time,
+      workHoursRaw,
+    ],
+  );
+
+  const activePlanStatus = useMemo(
+    () =>
+      activePlanWindow && nowMs > 0
+        ? computeActiveShiftPlanStatus(
+            activePlanWindow,
+            nowMs,
+            displayShift.work_date,
+          )
+        : null,
+    [activePlanWindow, nowMs, displayShift.work_date],
+  );
 
   return (
     <div className={styles.asbWrap}>
@@ -425,17 +518,11 @@ export function ActiveShiftBoard({
                 {allPaused ? 'Все на паузе' : 'Смена идёт'}
               </span>
               {brigadeName && (
-                <span className={styles.asbBrigadeTag}>{brigadeName}</span>
+                <span className={styles.asbBrigadeTag}>
+                  <span className={styles.asbBrigadeLabel}>Бригада:</span>
+                  <strong className={styles.asbBrigadeName}>{brigadeName}</strong>
+                </span>
               )}
-              <span className={styles.asbOpenedAt}>
-                Открыта в {formatMinskTime(displayShift.started_at)}
-              </span>
-            </div>
-
-            <div className={styles.asbHeroTitleRow}>
-              <div className={styles.asbTimer} aria-live="off">
-                {nowMs > 0 ? formatDurationMinutes(shiftElapsedMin) : '—'}
-              </div>
               <div className={styles.asbBrigadierPill}>
                 <span className={styles.asbBrigadierStar} aria-hidden="true">
                   ★
@@ -444,6 +531,76 @@ export function ActiveShiftBoard({
                 <strong className={styles.asbBrigadierName}>
                   {empFullName(brigadierEmp)}
                 </strong>
+              </div>
+              {activePlanWindow?.isCustom && (
+                <span
+                  className={styles.asbPlanCustomBadge}
+                  title={'План дня: ' + formatShiftWindowRange(activePlanWindow)}
+                >
+                  План {formatShiftWindowRange(activePlanWindow)}
+                </span>
+              )}
+            </div>
+
+            <div
+              className={styles.asbTimeMetrics}
+              data-cols={activePlanWindow ? '3' : '2'}
+              aria-label="Временные показатели смены"
+            >
+              <div className={styles.asbTimeMetric}>
+                <span className={styles.asbTimeMetricLabel}>Идёт смена</span>
+                <span className={styles.asbTimeMetricVal} aria-live="off">
+                  {nowMs > 0 ? formatDurationMinutes(shiftElapsedMin) : '—'}
+                </span>
+              </div>
+
+              {activePlanWindow && (
+                <div
+                  className={[
+                    styles.asbTimeMetric,
+                    styles.asbTimeMetricPlan,
+                    activePlanStatus?.isOvertime ? styles.asbTimeMetricOvertime : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  title={'Плановая смена: ' + formatShiftWindowRange(activePlanWindow)}
+                >
+                  <span className={styles.asbTimeMetricLabel}>
+                    <span className={styles.asbTimeLabelDesktop}>
+                      {activePlanStatus?.isOvertime
+                        ? 'Сверх плана (до ' + activePlanWindow.endTime + ')'
+                        : 'Осталось до ' + activePlanWindow.endTime}
+                    </span>
+                    <span className={styles.asbTimeLabelMobile}>
+                      {activePlanStatus?.isOvertime
+                        ? 'Сверх ' + activePlanWindow.endTime
+                        : 'До ' + activePlanWindow.endTime}
+                    </span>
+                  </span>
+                  <span
+                    className={
+                      activePlanStatus?.isOvertime
+                        ? styles.asbTimeMetricValOvertime
+                        : styles.asbTimeMetricValAcc
+                    }
+                    aria-live="off"
+                  >
+                    {activePlanStatus
+                      ? activePlanStatus.isOvertime
+                        ? '+' + formatShiftDurationShort(activePlanStatus.overtimeMinutes)
+                        : activePlanStatus.remainingMinutes > 0
+                          ? formatShiftDurationShort(activePlanStatus.remainingMinutes)
+                          : 'пора закрывать'
+                      : '—'}
+                  </span>
+                </div>
+              )}
+
+              <div className={styles.asbTimeMetric}>
+                <span className={styles.asbTimeMetricLabel}>Открыта</span>
+                <span className={styles.asbTimeMetricValMono}>
+                  {formatMinskTime(displayShift.started_at)}
+                </span>
               </div>
             </div>
           </div>
@@ -463,7 +620,7 @@ export function ActiveShiftBoard({
           </div>
         </div>
 
-        {/* 4-колоночная KPI-полоса: живые показатели выделены, будущие спокойные */}
+        {/* 3 живые KPI-карточки: мастера, часы, паузы */}
         <div className={styles.asbKpiGrid}>
           <div className={styles.asbKpiCellLive}>
             <span className={styles.asbKpiLabel}>Мастера сейчас</span>
@@ -503,22 +660,24 @@ export function ActiveShiftBoard({
             <span className={styles.asbKpiSub}>чистыми без пауз</span>
           </div>
 
-          <div className={styles.asbKpiCellSoon}>
-            <div className={styles.asbKpiHeadRow}>
-              <span className={styles.asbKpiLabel}>Касса смены</span>
-              <span className={styles.asbKpiSoonBadge}>Скоро</span>
-            </div>
-            <span className={styles.asbKpiValMuted}>—</span>
-            <span className={styles.asbKpiSubMuted}>после запуска кассы</span>
-          </div>
-
-          <div className={styles.asbKpiCellSoon}>
-            <div className={styles.asbKpiHeadRow}>
-              <span className={styles.asbKpiLabel}>Автомобили</span>
-              <span className={styles.asbKpiSoonBadge}>Скоро</span>
-            </div>
-            <span className={styles.asbKpiValMuted}>—</span>
-            <span className={styles.asbKpiSubMuted}>после заказ-нарядов</span>
+          <div className={styles.asbKpiCellLive}>
+            <span className={styles.asbKpiLabel}>Паузы за смену</span>
+            <span
+              className={
+                pausedCount > 0 ? styles.asbKpiValAcc : styles.asbKpiVal
+              }
+            >
+              {totalPauseMinutes === 0
+                ? '0 мин'
+                : formatDurationMinutes(totalPauseMinutes)}
+            </span>
+            <span
+              className={
+                pausedCount > 0 ? styles.asbKpiSubWarn : styles.asbKpiSub
+              }
+            >
+              {pausesSubLabel}
+            </span>
           </div>
         </div>
       </section>
@@ -526,14 +685,34 @@ export function ActiveShiftBoard({
       {/* Основная 2-колоночная сетка */}
       <div className={styles.asbGrid}>
         {/* Левая колонка: мастера на смене */}
-        <section className={styles.asbPanel} aria-label="Мастера на смене">
-          <div className={styles.asbPanelHead}>
-            <div>
-              <h2 className={styles.asbPanelTitle}>Мастера на смене</h2>
-              <p className={styles.asbPanelSub}>
-                Пауза и возврат в 1 клик · время Минска
-              </p>
-            </div>
+        <section
+          className={styles.asbPanel}
+          aria-label="Мастера на смене"
+          data-mobile-open={mobileMastersOpen ? 'true' : 'false'}
+        >
+          <div className={[styles.asbPanelHead, styles.asbMastersHead].join(' ')}>
+            <button
+              type="button"
+              className={styles.asbMastersToggle}
+              aria-expanded={mobileMastersOpen}
+              aria-controls="asb-masters-body"
+              onClick={() => setMobileMastersOpen((v) => !v)}
+            >
+              <div className={styles.asbMastersTitleCol}>
+                <div className={styles.asbMastersTitleRow}>
+                  <h2 className={styles.asbPanelTitle}>Мастера на смене</h2>
+                  <span className={styles.asbCountBadgeMobile}>
+                    {activeCount}
+                  </span>
+                  <span className={styles.asbMastersChevron} aria-hidden="true">
+                    ▾
+                  </span>
+                </div>
+                <p className={styles.asbPanelSub}>
+                  Пауза и возврат в 1 клик · время Минска
+                </p>
+              </div>
+            </button>
             <div className={styles.asbPanelHeadRight}>
               <span className={styles.asbCountPill}>
                 {pluralMasters(activeCount)}
@@ -566,17 +745,24 @@ export function ActiveShiftBoard({
                   <line x1="12" y1="5" x2="12" y2="19" />
                   <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
-                <span>Добавить мастера</span>
+                <span className={styles.asbAddBtnDesktop}>Добавить мастера</span>
+                <span className={styles.asbAddBtnMobile}>Добавить</span>
               </button>
             </div>
           </div>
 
           {sortedMembers.length === 0 ? (
-            <p className={styles.asbEmptyTimeline}>
+            <p
+              id="asb-masters-body"
+              className={[styles.asbEmptyTimeline, styles.asbMastersBody].join(' ')}
+            >
               Сейчас нет активных мастеров на смене.
             </p>
           ) : (
-            <div className={styles.asbMemberGrid}>
+            <div
+              id="asb-masters-body"
+              className={[styles.asbMemberGrid, styles.asbMastersBody].join(' ')}
+            >
               {sortedMembers.map((m) => {
                 const emp = empById.get(m.employee_id);
                 const isBrig = m.employee_id === displayShift.brigadier_id;
@@ -657,6 +843,7 @@ export function ActiveShiftBoard({
                       </span>
                     </div>
 
+                    <div className={styles.asbMemberFoot}>
                     {/* Воздушная строка времени + тонкий прогресс-бар работа/пауза */}
                     <div className={styles.asbMetricsBlock}>
                       <div className={styles.asbTimeRow}>
@@ -715,8 +902,11 @@ export function ActiveShiftBoard({
                             aria-hidden="true"
                           />
                         )}
-                        <span>
+                        <span className={styles.asbBtnLabelDesktop}>
                           {isPaused ? '▶ Вернуть в работу' : 'На паузу'}
+                        </span>
+                        <span className={styles.asbBtnLabelMobile}>
+                          {isPaused ? '▶ Вернуть' : 'На паузу'}
                         </span>
                       </button>
 
@@ -771,6 +961,7 @@ export function ActiveShiftBoard({
                         )}
                       </div>
                     </div>
+                    </div>
                   </article>
                 );
               })}
@@ -781,7 +972,7 @@ export function ActiveShiftBoard({
         {/* Правая колонка: спокойные блоки контекста — Сводка + Таймлайн */}
         <aside className={styles.asbSideCol}>
           <section
-            className={styles.asbSidePanel}
+            className={[styles.asbSidePanel, styles.asbLoadPanel].join(' ')}
             aria-label="Загрузка постов сегодня"
           >
             <div className={styles.asbLoadHead}>
@@ -792,7 +983,15 @@ export function ActiveShiftBoard({
                   data-level={postsLoad.loadLevel}
                 >
                   <span className={styles.asbLoadBadgeDot} aria-hidden="true" />
-                  {postsLoad.loadLevelLabel} · {postsLoad.loadPercent}%
+                  <span className={styles.asbLoadBadgeText}>
+                    {postsLoad.loadLevelLabel}
+                  </span>
+                  <span className={styles.asbLoadBadgeSep} aria-hidden="true">
+                    ·
+                  </span>
+                  <strong className={styles.asbLoadBadgePct}>
+                    {postsLoad.loadPercent}%
+                  </strong>
                 </span>
               </div>
               <Link href="/" className={styles.asbLoadLink}>
@@ -826,18 +1025,31 @@ export function ActiveShiftBoard({
                     <span className={styles.asbLoadStat}>
                       Занято{' '}
                       <strong className={styles.asbLoadStatVal}>
-                        {postsLoad.bookedSlots} из {postsLoad.totalSlots}
+                        {postsLoad.bookedSlots} из {postsLoad.totalSlots}{' '}
+                        {pluralSlots(postsLoad.totalSlots)}
                       </strong>
                     </span>
                     <span className={styles.asbLoadStat}>
                       Свободно{' '}
-                      <strong className={styles.asbLoadStatVal}>
-                        {postsLoad.freeSlots}
+                      <strong
+                        className={
+                          postsLoad.freeSlots > 0
+                            ? styles.asbLoadStatValOk
+                            : styles.asbLoadStatVal
+                        }
+                      >
+                        {postsLoad.freeSlots} {pluralSlots(postsLoad.freeSlots)}
                       </strong>
                     </span>
                     <span className={styles.asbLoadStat}>
                       Впереди{' '}
-                      <strong className={styles.asbLoadStatVal}>
+                      <strong
+                        className={
+                          postsLoad.upcomingBookingsCount > 0
+                            ? styles.asbLoadStatValAcc
+                            : styles.asbLoadStatVal
+                        }
+                      >
                         {postsLoad.upcomingBookingsCount} зап.
                       </strong>
                     </span>
@@ -865,12 +1077,27 @@ export function ActiveShiftBoard({
                   ) : (
                     <div className={styles.asbSlotsGrid}>
                       {postsLoad.upcomingSlots.map((slot) => {
+                        const freeInSlot = Math.max(0, slot.capacity - slot.booked);
                         const statusText =
                           slot.status === 'free'
                             ? 'Свободно'
                             : slot.status === 'full'
-                              ? 'Занято'
-                              : slot.booked + ' из ' + slot.capacity;
+                              ? 'Мест нет'
+                              : 'Свободно ' + freeInSlot;
+                        const capBadge =
+                          slot.status === 'free'
+                            ? freeInSlot + '/' + slot.capacity
+                            : slot.booked + '/' + slot.capacity;
+                        const segTotal = Math.min(Math.max(slot.capacity, 1), 8);
+                        const segFilled =
+                          slot.status === 'full'
+                            ? segTotal
+                            : slot.capacity > 0
+                              ? Math.min(
+                                  segTotal,
+                                  Math.round((slot.booked / slot.capacity) * segTotal),
+                                )
+                              : 0;
                         return (
                           <div
                             key={slot.time}
@@ -882,14 +1109,13 @@ export function ActiveShiftBoard({
                                 : slot.time + ' — ' + statusText
                             }
                           >
-                            <div className={styles.asbSlotChipTop}>
+                            <div className={styles.asbSlotTop}>
                               <span className={styles.asbSlotTime}>
                                 {slot.time}
                               </span>
-                              <span
-                                className={styles.asbSlotDot}
-                                aria-hidden="true"
-                              />
+                              <span className={styles.asbSlotCap}>
+                                {capBadge}
+                              </span>
                             </div>
                             <span className={styles.asbSlotStatus}>
                               {statusText}
@@ -899,6 +1125,18 @@ export function ActiveShiftBoard({
                                 {slot.hint}
                               </span>
                             )}
+                            <span
+                              className={styles.asbSlotSegments}
+                              aria-hidden="true"
+                            >
+                              {Array.from({ length: segTotal }, (_, i) => (
+                                <span
+                                  key={i}
+                                  className={styles.asbSlotSeg}
+                                  data-filled={i < segFilled ? 'true' : 'false'}
+                                />
+                              ))}
+                            </span>
                           </div>
                         );
                       })}
@@ -908,7 +1146,7 @@ export function ActiveShiftBoard({
 
                 {postsLoad.bookedSlots === 0 && !postsLoad.fallback && (
                   <div className={styles.asbLoadSubtleNote}>
-                    На сегодня активных записей пока нет — все {postsLoad.postsCount} поста свободны.
+                    {formatFreePostsNote(postsLoad.postsCount)}
                   </div>
                 )}
 

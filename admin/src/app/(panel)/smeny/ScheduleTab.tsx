@@ -24,6 +24,13 @@ import {
 } from './actions';
 import { empFullName, formatDurationMinutes, formatHours, formatMinskTime, pluralMasters, roleTone, formatMonthTitle, shiftMonth, shiftDurationHours } from './smeny-helpers';
 import {
+  formatShiftDurationShort,
+  formatShiftWindowRange,
+  getDefaultShiftWindowForDate,
+  parseShiftTimeMinutes,
+  resolvePlannedShiftWindow,
+} from '@/lib/shift-hours';
+import {
   buildMonthPickerGrid,
   monthBounds,
   formatWeekDayLabel,
@@ -79,6 +86,8 @@ interface ScheduleTabProps {
   nowMs?: number;
   /** Рабочие дни СТО: 1=Пн … 7=Вс */
   workingDays?: number[];
+  /** Общие часы работы сервиса из service_settings.work_hours */
+  workHoursRaw?: string | null;
   onMonthDayUrlChange: (month: string, day: string | null) => void;
   onTodayScheduleChange: (entry: ShiftScheduleEntry | null) => void;
   onOpenTodayFromPlan: (entry: ShiftScheduleEntry) => void;
@@ -224,6 +233,7 @@ export function ScheduleTab({
   activeShift = null,
   nowMs = 0,
   workingDays: workingDaysProp,
+  workHoursRaw = null,
   onMonthDayUrlChange,
   onTodayScheduleChange,
   onOpenTodayFromPlan,
@@ -273,6 +283,9 @@ export function ScheduleTab({
   const [dayMemberIds, setDayMemberIds] = useState<number[]>([]);
   const [dayBrigadierId, setDayBrigadierId] = useState<number | null>(null);
   const [dayNote, setDayNote] = useState('');
+  const [dayPlannedStart, setDayPlannedStart] = useState<string | null>(null);
+  const [dayPlannedEnd, setDayPlannedEnd] = useState<string | null>(null);
+  const [hoursEditing, setHoursEditing] = useState(false);
   const [manualNotice, setManualNotice] = useState<string | null>(null);
   /** overview = просмотр плана; edit = настройки дня; manual = состав вручную; note = заметка */
   const [drawerPanel, setDrawerPanel] = useState<'overview' | 'edit' | 'manual' | 'note'>('edit');
@@ -410,7 +423,9 @@ export function ScheduleTab({
         dayMode !== 'none' ||
         dayMemberIds.length > 0 ||
         dayBrigadierId !== null ||
-        dayNote.trim().length > 0
+        dayNote.trim().length > 0 ||
+        dayPlannedStart !== null ||
+        dayPlannedEnd !== null
       );
     }
     if (saved.isDayOff) {
@@ -421,13 +436,26 @@ export function ScheduleTab({
     if ((saved.brigadeId ?? null) !== (dayMode === 'brigade' ? dayBrigadeId : null)) return true;
     if ((saved.brigadierId ?? null) !== (dayBrigadierId ?? null)) return true;
     if ((saved.note ?? '') !== dayNote.trim()) return true;
+    if ((saved.plannedStartTime ?? null) !== (dayPlannedStart ?? null)) return true;
+    if ((saved.plannedEndTime ?? null) !== (dayPlannedEnd ?? null)) return true;
     if (saved.memberIds.length !== dayMemberIds.length) return true;
     const savedSet = new Set(saved.memberIds);
     for (const id of dayMemberIds) {
       if (!savedSet.has(id)) return true;
     }
     return false;
-  }, [openDay, todayDate, entriesMap, dayMode, dayBrigadeId, dayMemberIds, dayBrigadierId, dayNote]);
+  }, [
+    openDay,
+    todayDate,
+    entriesMap,
+    dayMode,
+    dayBrigadeId,
+    dayMemberIds,
+    dayBrigadierId,
+    dayNote,
+    dayPlannedStart,
+    dayPlannedEnd,
+  ]);
 
   const hasUnsavedNote = useMemo(() => {
     if (!openDay || openDay < todayDate || drawerPanel !== 'note') return false;
@@ -550,6 +578,7 @@ export function ScheduleTab({
     setManualNotice(null);
     setInspectEmployeeId(null);
     setClearDayConfirm(false);
+    setHoursEditing(false);
     if (!entry) {
       setDrawerPanel(
         panelOverride ?? (hasOverviewContent(isoDate, null) ? 'overview' : 'edit'),
@@ -559,6 +588,8 @@ export function ScheduleTab({
       setDayMemberIds([]);
       setDayBrigadierId(null);
       setDayNote('');
+      setDayPlannedStart(null);
+      setDayPlannedEnd(null);
       return;
     }
     setDrawerPanel(panelOverride ?? 'overview');
@@ -568,8 +599,12 @@ export function ScheduleTab({
       setDayMemberIds([]);
       setDayBrigadierId(null);
       setDayNote(entry.note ?? '');
+      setDayPlannedStart(null);
+      setDayPlannedEnd(null);
       return;
     }
+    setDayPlannedStart(entry.plannedStartTime ?? null);
+    setDayPlannedEnd(entry.plannedEndTime ?? null);
     if (entry.brigadeId !== null) {
       setDayMode('brigade');
       setDayBrigadeId(entry.brigadeId);
@@ -1001,6 +1036,27 @@ export function ScheduleTab({
       setDayMode(opts.forceMode);
       if (opts.forceMode === 'manual') setDayBrigadeId(null);
     }
+    let plannedStartForSave: string | null = null;
+    let plannedEndForSave: string | null = null;
+    if (mode !== 'dayoff' && (dayPlannedStart || dayPlannedEnd)) {
+      const defWin = getDefaultShiftWindowForDate(targetDay, workHoursRaw);
+      const startVal = dayPlannedStart ?? defWin?.startTime ?? null;
+      const endVal = dayPlannedEnd ?? defWin?.endTime ?? null;
+      if (startVal && endVal) {
+        const sm = parseShiftTimeMinutes(startVal);
+        const em = parseShiftTimeMinutes(endVal);
+        if (sm !== null && em !== null && em <= sm) {
+          toast.error('Время окончания смены должно быть позже начала.');
+          return;
+        }
+        const matchesDefault =
+          defWin !== null && startVal === defWin.startTime && endVal === defWin.endTime;
+        if (!matchesDefault) {
+          plannedStartForSave = startVal;
+          plannedEndForSave = endVal;
+        }
+      }
+    }
     startTransition(async () => {
       const res = await saveScheduleDayAction({
         workDate: targetDay,
@@ -1009,6 +1065,8 @@ export function ScheduleTab({
         brigadierId: mode === 'dayoff' ? null : dayBrigadierId,
         memberIds: mode === 'dayoff' ? [] : dayMemberIds,
         note: dayNote.trim() || null,
+        plannedStartTime: plannedStartForSave,
+        plannedEndTime: plannedEndForSave,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -1043,6 +1101,8 @@ export function ScheduleTab({
       brigadierId: number | null;
       memberIds: number[];
       note: string | null;
+      plannedStartTime?: string | null;
+      plannedEndTime?: string | null;
     };
     if (entry) {
       payload = {
@@ -1052,6 +1112,8 @@ export function ScheduleTab({
         brigadierId: entry.brigadierId,
         memberIds: entry.memberIds,
         note: cleaned,
+        plannedStartTime: entry.plannedStartTime ?? null,
+        plannedEndTime: entry.plannedEndTime ?? null,
       };
     } else {
       const live =
@@ -1863,6 +1925,30 @@ export function ScheduleTab({
                   ) : (
                     <span className={styles.popBrigWarn}>Нужен бригадир</span>
                   )}
+                  {(() => {
+                    const planWin = resolvePlannedShiftWindow({
+                      dateYmd: isoDate,
+                      workHoursRaw,
+                      plannedStartTime: entry.plannedStartTime,
+                      plannedEndTime: entry.plannedEndTime,
+                    });
+                    if (!planWin) return null;
+                    return (
+                      <>
+                        <span>·</span>
+                        <span
+                          className={
+                            planWin.isCustom
+                              ? styles.overviewHoursCustom
+                              : styles.overviewHoursDefault
+                          }
+                        >
+                          {formatShiftWindowRange(planWin)}
+                          {planWin.isCustom ? ' (изм.)' : ''}
+                        </span>
+                      </>
+                    );
+                  })()}
                 </span>
               </span>
               <span className={styles.overviewHeadEditPill}>
@@ -2231,6 +2317,114 @@ export function ScheduleTab({
             )}
           </section>
         )}
+
+        {dayMode !== 'dayoff' &&
+          (() => {
+            const defWin = getDefaultShiftWindowForDate(isoDate, workHoursRaw);
+            const curWin = resolvePlannedShiftWindow({
+              dateYmd: isoDate,
+              workHoursRaw,
+              plannedStartTime: dayPlannedStart,
+              plannedEndTime: dayPlannedEnd,
+            });
+            const startInputVal = dayPlannedStart ?? defWin?.startTime ?? '09:00';
+            const endInputVal = dayPlannedEnd ?? defWin?.endTime ?? '20:00';
+            const isEditing = hoursEditing || Boolean(curWin?.isCustom);
+
+            return (
+              <section className={styles.dayDrawerSection}>
+                <div className={styles.dayHoursHead}>
+                  <h3 className={styles.dayDrawerLabel}>Часы смены</h3>
+                  {curWin?.isCustom && (
+                    <button
+                      type="button"
+                      className={styles.dayHoursResetBtn}
+                      onClick={() => {
+                        setDayPlannedStart(null);
+                        setDayPlannedEnd(null);
+                        setHoursEditing(false);
+                      }}
+                    >
+                      Сбросить к графику
+                    </button>
+                  )}
+                </div>
+
+                {!isEditing ? (
+                  <div className={styles.dayHoursSummaryRow}>
+                    <span className={styles.dayHoursSummaryText}>
+                      {defWin
+                        ? 'По графику сервиса: ' +
+                          formatShiftWindowRange(defWin) +
+                          ' (' +
+                          formatShiftDurationShort(defWin.durationMinutes) +
+                          ')'
+                        : 'Часы сервиса на этот день не заданы'}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.dayHoursEditBtn}
+                      onClick={() => {
+                        setDayPlannedStart(startInputVal);
+                        setDayPlannedEnd(endInputVal);
+                        setHoursEditing(true);
+                      }}
+                    >
+                      Изменить время
+                    </button>
+                  </div>
+                ) : (
+                  <div className={styles.dayHoursEditor}>
+                    <div className={styles.dayHoursInputsRow}>
+                      <label className={styles.dayHoursField}>
+                        <span className={styles.dayHoursFieldLabel}>Начало</span>
+                        <input
+                          type="time"
+                          className={styles.dayHoursInput}
+                          value={startInputVal}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setDayPlannedStart(v || null);
+                            if (!dayPlannedEnd) setDayPlannedEnd(endInputVal);
+                          }}
+                        />
+                      </label>
+                      <span className={styles.dayHoursDash} aria-hidden="true">
+                        —
+                      </span>
+                      <label className={styles.dayHoursField}>
+                        <span className={styles.dayHoursFieldLabel}>Конец</span>
+                        <input
+                          type="time"
+                          className={styles.dayHoursInput}
+                          value={endInputVal}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setDayPlannedEnd(v || null);
+                            if (!dayPlannedStart) setDayPlannedStart(startInputVal);
+                          }}
+                        />
+                      </label>
+                    </div>
+                    {curWin && (
+                      <div className={styles.dayHoursMeta}>
+                        <span>
+                          Длительность: {formatShiftDurationShort(curWin.durationMinutes)}
+                        </span>
+                        {curWin.isCustom ? (
+                          <span className={styles.dayHoursCustomPill}>Изменено</span>
+                        ) : (
+                          <span className={styles.dayHoursDefaultPill}>
+                            Совпадает с графиком
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })()}
 
       </div>
     );
@@ -4016,6 +4210,25 @@ export function ScheduleTab({
                         ) : missingBrigadier ? (
                           <span className={styles.calNoBrigText}>Нет бригадира</span>
                         ) : null}
+                        {!useFact &&
+                          entry &&
+                          (() => {
+                            const cellWin = resolvePlannedShiftWindow({
+                              dateYmd: cell.isoDate,
+                              workHoursRaw,
+                              plannedStartTime: entry.plannedStartTime,
+                              plannedEndTime: entry.plannedEndTime,
+                            });
+                            if (!cellWin || !cellWin.isCustom) return null;
+                            return (
+                              <span
+                                className={styles.calCustomHoursTag}
+                                title="Изменённое время смены"
+                              >
+                                {formatShiftWindowRange(cellWin)}
+                              </span>
+                            );
+                          })()}
                       </span>
 
                       <span className={styles.calCellFoot}>

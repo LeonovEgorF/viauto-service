@@ -8,6 +8,7 @@ import type { BrigadeRecord } from '@/lib/brigades-store';
 import type { ShiftRecord } from '@/lib/shifts-store';
 import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
 import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
+import { formatShiftWindowLabel, resolvePlannedShiftWindow } from '@/lib/shift-hours';
 import { openShiftAction } from './actions';
 import {
   empFullName,
@@ -24,6 +25,7 @@ interface OpenShiftPaneProps {
   todayDate: string;
   todaySchedule?: ShiftScheduleEntry | null;
   todayClosedShifts?: ShiftRecord[];
+  workHoursRaw?: string | null;
   onShiftOpened: (shift: ShiftRecord) => void;
   onOpenHistory: (shiftId?: number) => void;
 }
@@ -99,6 +101,7 @@ export function OpenShiftPane({
   todayDate,
   todaySchedule = null,
   todayClosedShifts = [],
+  workHoursRaw = null,
   onShiftOpened,
   onOpenHistory,
 }: OpenShiftPaneProps) {
@@ -430,6 +433,15 @@ export function OpenShiftPane({
   }
 
   const todayLabel = formatTodayDateLabel(todayDate);
+  const todayPlanWindow = useMemo(() => {
+    if (todaySchedule?.isDayOff) return null;
+    return resolvePlannedShiftWindow({
+      dateYmd: todayDate,
+      workHoursRaw,
+      plannedStartTime: todaySchedule?.plannedStartTime,
+      plannedEndTime: todaySchedule?.plannedEndTime,
+    });
+  }, [todayDate, workHoursRaw, todaySchedule]);
 
   return (
     <div ref={rootRef} className={styles.asbWrap}>
@@ -449,6 +461,20 @@ export function OpenShiftPane({
                   Смена закрыта
                 </span>
                 <span className={styles.asbOpenedAt}>{todayLabel}</span>
+                {todayPlanWindow && (
+                  <span
+                    className={
+                      todayPlanWindow.isCustom
+                        ? styles.ospPlanHoursPillCustom
+                        : styles.ospPlanHoursPill
+                    }
+                  >
+                    <span>{formatShiftWindowLabel(todayPlanWindow)}</span>
+                    {todayPlanWindow.isCustom && (
+                      <span className={styles.ospPlanHoursTag}>Изменено</span>
+                    )}
+                  </span>
+                )}
               </div>
 
               <div className={styles.ospHeroTitleBlock}>
@@ -587,6 +613,20 @@ export function OpenShiftPane({
                   Смена закрыта
                 </span>
                 <span className={styles.asbOpenedAt}>{todayLabel}</span>
+                {todayPlanWindow && (
+                  <span
+                    className={
+                      todayPlanWindow.isCustom
+                        ? styles.ospPlanHoursPillCustom
+                        : styles.ospPlanHoursPill
+                    }
+                  >
+                    <span>{formatShiftWindowLabel(todayPlanWindow)}</span>
+                    {todayPlanWindow.isCustom && (
+                      <span className={styles.ospPlanHoursTag}>Изменено</span>
+                    )}
+                  </span>
+                )}
               </div>
 
               <div className={styles.ospHeroTitleBlock}>

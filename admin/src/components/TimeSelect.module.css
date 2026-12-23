@@ -1,0 +1,135 @@
+.wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.trigger {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font-family: var(--mono);
+  font-size: 15.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.trigger:hover {
+  border-color: rgba(236, 237, 238, 0.24);
+}
+
+.trigger:focus-visible,
+.triggerOpen {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px rgba(245, 180, 0, 0.14);
+  outline: none;
+}
+
+.valueText {
+  line-height: 1;
+}
+
+.chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--t2);
+  flex-shrink: 0;
+  transition: transform 180ms ease, color 150ms ease;
+}
+
+.triggerOpen .chevron {
+  transform: rotate(180deg);
+  color: var(--acc);
+}
+
+.popover {
+  position: fixed;
+  z-index: 1200;
+  background: var(--s1);
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.58),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+  padding: 5px;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: timeSelectIn 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes timeSelectIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.option {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--t1);
+  font-family: var(--mono);
+  font-size: 14.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.option:hover,
+.optionActive {
+  background: var(--s2);
+}
+
+.optionSelected {
+  background: rgba(245, 180, 0, 0.13);
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.optionSelected:hover,
+.optionSelected.optionActive {
+  background: rgba(245, 180, 0, 0.19);
+}
+
+.check {
+  font-size: 13px;
+  line-height: 1;
+  color: var(--acc);
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .option {
+    min-height: 40px;
+    font-size: 15px;
+  }
+}

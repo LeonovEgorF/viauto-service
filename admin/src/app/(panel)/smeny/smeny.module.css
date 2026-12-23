@@ -1610,6 +1610,10 @@
 }
 
 @media (max-width: 980px) {
+  .teamSummary {
+    display: none;
+  }
+
   .layout {
     flex-direction: column;
   }
@@ -7131,13 +7135,23 @@
 .asbBrigadeTag {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   padding: 4px 10px;
   border-radius: 8px;
   background: var(--s2);
   border: 1px solid var(--line2);
-  color: var(--t1);
   font-size: 12px;
-  font-weight: 600;
+  min-width: 0;
+}
+
+.asbBrigadeLabel {
+  color: var(--t3);
+  font-weight: 500;
+}
+
+.asbBrigadeName {
+  color: var(--t1);
+  font-weight: 700;
 }
 
 .asbOpenedAt {
@@ -7246,11 +7260,11 @@
   cursor: not-allowed;
 }
 
-/* ---------- 4-колоночная KPI-полоса внутри Hero ---------- */
+/* ---------- 3 живые KPI-карточки внутри Hero ---------- */
 
 .asbKpiGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
@@ -7276,6 +7290,7 @@
 }
 
 .asbKpiVal,
+.asbKpiValAcc,
 .asbKpiValMuted {
   font-family: var(--disp);
   font-size: 22px;
@@ -7286,6 +7301,10 @@
 
 .asbKpiVal {
   color: var(--t1);
+}
+
+.asbKpiValAcc {
+  color: var(--acc);
 }
 
 .asbKpiValMuted {
@@ -8004,7 +8023,7 @@
 
 @media (max-width: 1120px) {
   .asbKpiGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -8020,13 +8039,23 @@
     gap: 16px;
   }
 
+  /* Раскрываем HeroTop, чтобы «Закрыть смену» ушла под KPI */
   .asbHeroTop {
-    flex-direction: column;
-    align-items: stretch;
+    display: contents;
   }
 
   .asbHeroLead {
     flex: 0 0 auto;
+    order: 1;
+  }
+
+  .asbKpiGrid {
+    order: 2;
+  }
+
+  .asbHeroActionsSingle {
+    order: 3;
+    width: 100%;
   }
 
   .asbTimer {
@@ -8057,6 +8086,7 @@
   }
 
   .asbKpiVal,
+  .asbKpiValAcc,
   .asbKpiValMuted {
     font-size: 19px;
   }
@@ -9667,7 +9697,7 @@
   cursor: not-allowed;
 }
 
-/* KPI: живые метрики выражены, будущие — спокойные */
+/* KPI: три живые метрики смены */
 .asbKpiCellLive {
   background: var(--s2);
   border: 1px solid var(--line2);
@@ -9964,6 +9994,31 @@
 
 /* ---------- Правая колонка: Загрузка постов сегодня ---------- */
 
+.asbLoadPanel {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 42% at 14% 0%, rgba(245, 180, 0, 0.065), transparent 70%),
+    var(--s1);
+}
+
+.asbLoadPanel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 180, 0, 0.44) 28%,
+    rgba(93, 187, 122, 0.28) 72%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
 .asbLoadHead {
   display: flex;
   align-items: flex-start;
@@ -9984,49 +10039,60 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
   font-size: 12px;
-  font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.asbLoadBadge[data-level='low'] {
-  background: rgba(93, 187, 122, 0.12);
-  border: 1px solid rgba(93, 187, 122, 0.3);
-  color: var(--ok);
+.asbLoadBadgeText {
+  color: var(--t2);
+  font-weight: 500;
 }
 
-.asbLoadBadge[data-level='medium'] {
-  background: rgba(245, 180, 0, 0.12);
-  border: 1px solid rgba(245, 180, 0, 0.32);
-  color: var(--acc);
+.asbLoadBadgeSep {
+  color: var(--t3);
 }
 
-.asbLoadBadge[data-level='critical'] {
-  background: rgba(224, 90, 90, 0.14);
-  border: 1px solid rgba(224, 90, 90, 0.36);
-  color: #e05a5a;
+.asbLoadBadgePct {
+  color: var(--t1);
+  font-weight: 700;
 }
 
 .asbLoadBadgeDot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: currentColor;
   flex-shrink: 0;
+}
+
+.asbLoadBadge[data-level='low'] .asbLoadBadgeDot {
+  background: var(--ok);
+  box-shadow: 0 0 8px rgba(93, 187, 122, 0.5);
+}
+
+.asbLoadBadge[data-level='medium'] .asbLoadBadgeDot {
+  background: var(--acc);
+  box-shadow: 0 0 8px rgba(245, 180, 0, 0.45);
+}
+
+.asbLoadBadge[data-level='critical'] .asbLoadBadgeDot {
+  background: #f06a6a;
+  box-shadow: 0 0 8px rgba(240, 106, 106, 0.5);
 }
 
 .asbLoadLink {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--t2);
+  color: var(--acc);
   text-decoration: none;
   white-space: nowrap;
-  padding: 4px 8px;
-  margin: -4px -8px 0 0;
+  padding: 4px 9px;
+  margin: -4px -9px 0 0;
   border-radius: 8px;
   transition:
     color 150ms ease,
@@ -10034,8 +10100,8 @@
 }
 
 .asbLoadLink:hover {
-  color: var(--acc);
-  background: rgba(245, 180, 0, 0.08);
+  color: #ffd24d;
+  background: rgba(245, 180, 0, 0.12);
 }
 
 .asbLoadMeterBlock {
@@ -10049,6 +10115,7 @@
   height: 6px;
   border-radius: 999px;
   background: var(--s3);
+  border: 1px solid var(--line);
   overflow: hidden;
 }
 
@@ -10059,16 +10126,13 @@
   transition: width 280ms ease;
 }
 
-.asbLoadBarFill[data-level='low'] {
-  background: var(--ok);
-}
-
+.asbLoadBarFill[data-level='low'],
 .asbLoadBarFill[data-level='medium'] {
-  background: var(--acc);
+  background: linear-gradient(90deg, #f5b400, #ffd24d);
 }
 
 .asbLoadBarFill[data-level='critical'] {
-  background: #e05a5a;
+  background: linear-gradient(90deg, #e05a5a, #f27a7a);
 }
 
 .asbLoadStats {
@@ -10085,15 +10149,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+.asbLoadStatVal,
+.asbLoadStatValOk,
+.asbLoadStatValAcc {
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .asbLoadStatVal {
-  font-weight: 600;
   color: var(--t1);
+}
+
+.asbLoadStatValOk {
+  color: var(--ok);
+}
+
+.asbLoadStatValAcc {
+  color: var(--acc);
 }
 
 .asbSlotsSection {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
@@ -10127,63 +10205,79 @@
 }
 
 .asbSlotChip {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 8px 10px;
+  gap: 5px;
+  padding: 9px 10px 9px 13px;
   border-radius: 10px;
   background: var(--s2);
-  border: 1px solid var(--line);
-  border-left-width: 2px;
+  border: 1px solid var(--line2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   min-width: 0;
-  transition: border-color 150ms ease;
+  overflow: hidden;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.asbSlotChip[data-status='free'] {
-  border-left-color: var(--ok);
+.asbSlotChip::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
 }
 
-.asbSlotChip[data-status='partial'] {
-  border-left-color: var(--acc);
+.asbSlotChip[data-status='free']::before {
+  background: var(--ok);
 }
 
-.asbSlotChip[data-status='full'] {
-  border-left-color: #e05a5a;
+.asbSlotChip[data-status='partial']::before {
+  background: var(--acc);
 }
 
-.asbSlotChipTop {
+.asbSlotChip[data-status='full']::before {
+  background: #e05a5a;
+}
+
+.asbSlotChip:hover {
+  border-color: rgba(236, 237, 238, 0.22);
+}
+
+.asbSlotTop {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
 }
 
 .asbSlotTime {
   font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14.5px;
+  font-weight: 700;
   color: var(--t1);
-  line-height: 1.2;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 
-.asbSlotDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
+.asbSlotCap {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--t2);
+  white-space: nowrap;
 }
 
-.asbSlotChip[data-status='free'] .asbSlotDot {
-  background: var(--ok);
+.asbSlotChip[data-status='partial'] .asbSlotCap {
+  color: var(--acc);
 }
 
-.asbSlotChip[data-status='partial'] .asbSlotDot {
-  background: var(--acc);
-}
-
-.asbSlotChip[data-status='full'] .asbSlotDot {
-  background: #e05a5a;
+.asbSlotChip[data-status='full'] .asbSlotCap {
+  color: #f06a6a;
 }
 
 .asbSlotStatus {
@@ -10193,10 +10287,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.asbSlotChip[data-status='free'] .asbSlotStatus {
-  color: var(--ok);
+  color: var(--t2);
 }
 
 .asbSlotChip[data-status='partial'] .asbSlotStatus {
@@ -10204,7 +10295,34 @@
 }
 
 .asbSlotChip[data-status='full'] .asbSlotStatus {
-  color: #e05a5a;
+  color: #f06a6a;
+}
+
+.asbSlotSegments {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  width: 100%;
+}
+
+.asbSlotSeg {
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.asbSlotChip[data-status='free'] .asbSlotSeg {
+  background: rgba(93, 187, 122, 0.28);
+}
+
+.asbSlotChip[data-status='partial'] .asbSlotSeg[data-filled='true'] {
+  background: var(--acc);
+}
+
+.asbSlotChip[data-status='full'] .asbSlotSeg {
+  background: #e05a5a;
 }
 
 .asbSlotHint {
@@ -10646,4 +10764,854 @@
 
 .asbSideCol > .asbSidePanel:last-child {
   flex: 1 1 auto;
+}
+
+/* ---------- Плановые часы смены (График + Открытая/Закрытая смена) ---------- */
+
+.dayHoursHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dayHoursResetBtn {
+  background: transparent;
+  border: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t2);
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.dayHoursResetBtn:hover {
+  color: var(--acc);
+  background: rgba(245, 180, 0, 0.08);
+}
+
+.dayHoursSummaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+}
+
+.dayHoursSummaryText {
+  font-size: 12.5px;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.dayHoursEditBtn {
+  flex-shrink: 0;
+  background: var(--s3);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t1);
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.dayHoursEditBtn:hover {
+  border-color: rgba(245, 180, 0, 0.45);
+  color: var(--acc);
+}
+
+.dayHoursEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+}
+
+.dayHoursInputsRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.dayHoursField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.dayHoursFieldLabel {
+  font-size: 11.5px;
+  color: var(--t3);
+}
+
+.dayHoursInput {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--s1);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+}
+
+.dayHoursInput:focus {
+  outline: none;
+  border-color: var(--acc);
+}
+
+.dayHoursDash {
+  padding-bottom: 8px;
+  color: var(--t3);
+  font-size: 13px;
+}
+
+.dayHoursMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.dayHoursCustomPill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.14);
+  border: 1px solid rgba(245, 180, 0, 0.34);
+  color: var(--acc);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dayHoursDefaultPill {
+  font-size: 11.5px;
+  color: var(--t3);
+}
+
+.overviewHoursDefault {
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.overviewHoursCustom {
+  color: var(--acc);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.calCustomHoursTag {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(245, 180, 0, 0.13);
+  border: 1px solid rgba(245, 180, 0, 0.32);
+  color: var(--acc);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Плановые часы в OpenShiftPane */
+.ospPlanHoursPill,
+.ospPlanHoursPillCustom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ospPlanHoursPill {
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t2);
+}
+
+.ospPlanHoursPillCustom {
+  background: rgba(245, 180, 0, 0.1);
+  border: 1px solid rgba(245, 180, 0, 0.32);
+  color: var(--t1);
+}
+
+.ospPlanHoursTag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--acc);
+}
+
+/* Пропорциональный ряд временных метрик в ActiveShiftBoard Hero */
+.asbPlanCustomBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.1);
+  border: 1px solid rgba(245, 180, 0, 0.3);
+  color: var(--acc);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.asbTimeMetrics {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 12px 0;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.asbTimeMetric {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 24px;
+}
+
+.asbTimeMetric + .asbTimeMetric {
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+}
+
+.asbTimeMetric:last-child {
+  padding-right: 0;
+}
+
+.asbTimeMetricLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--t2);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.asbTimeMetricOvertime .asbTimeMetricLabel {
+  color: #e05a5a;
+}
+
+.asbTimeMetricVal,
+.asbTimeMetricValAcc,
+.asbTimeMetricValOvertime {
+  font-family: var(--disp);
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.asbTimeMetricVal {
+  color: var(--t1);
+}
+
+.asbTimeMetricValAcc {
+  color: var(--acc);
+}
+
+.asbTimeMetricValOvertime {
+  color: #e05a5a;
+}
+
+.asbTimeMetricValMono {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .asbTimeMetric {
+    padding-right: 18px;
+  }
+
+  .asbTimeMetric + .asbTimeMetric {
+    padding-left: 18px;
+  }
+
+  .asbTimeMetricVal,
+  .asbTimeMetricValAcc,
+  .asbTimeMetricValOvertime {
+    font-size: 22px;
+  }
+
+  .asbTimeMetricValMono {
+    font-size: 20px;
+  }
+}
+
+.asbTimeLabelMobile,
+.asbCountBadgeMobile,
+.asbAddBtnMobile,
+.asbBtnLabelMobile {
+  display: none;
+}
+
+.asbMastersTitleCol {
+  min-width: 0;
+}
+
+.asbMastersTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.asbMastersToggle {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.asbMastersToggle:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.asbMastersChevron {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--t3);
+  transition: transform 0.2s ease;
+}
+
+/* Десктоп / планшет: заголовок не кликабелен, список всегда виден */
+@media (min-width: 641px) {
+  .asbMastersToggle {
+    pointer-events: none;
+    cursor: default;
+  }
+
+  .asbMastersToggle:focus-visible {
+    outline: none;
+  }
+}
+
+.asbMemberFoot {
+  display: contents;
+}
+
+@media (max-width: 640px) {
+  .dayHoursSummaryRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ospPlanHoursPill,
+  .ospPlanHoursPillCustom,
+  .asbPlanCustomBadge {
+    font-size: 11.5px;
+    padding: 3px 8px;
+  }
+
+  /* Компактный Hero на мобилке */
+  .asbHero {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .asbHeroTop {
+    gap: 10px;
+  }
+
+  .asbHeroLead {
+    gap: 10px;
+  }
+
+  .asbHeroEyebrow {
+    gap: 6px;
+  }
+
+  .asbStatusPillLive,
+  .asbStatusPillPause {
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+
+  .asbBrigadeTag {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+
+  .asbBrigadierPill {
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+
+  /* Единая компактная 3-колоночная полоса времени */
+  .asbTimeLabelDesktop {
+    display: none;
+  }
+
+  .asbTimeLabelMobile {
+    display: inline;
+  }
+
+  .asbTimeMetrics {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, 0.82fr);
+    gap: 0;
+    margin-top: 0;
+    padding: 10px 0 2px;
+    border-top: 1px solid var(--line);
+  }
+
+  .asbTimeMetrics[data-cols='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .asbTimeMetric {
+    padding: 0 10px 0 0;
+    gap: 3px;
+  }
+
+  .asbTimeMetric + .asbTimeMetric {
+    padding-left: 10px;
+    border-left: 1px solid var(--line);
+  }
+
+  .asbTimeMetric:last-child {
+    padding-right: 0;
+  }
+
+  .asbTimeMetricLabel {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .asbTimeMetricVal,
+  .asbTimeMetricValAcc,
+  .asbTimeMetricValOvertime {
+    font-size: 18px;
+  }
+
+  .asbTimeMetricValMono {
+    font-size: 17px;
+  }
+
+  .asbCloseShiftBtn {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  /* Компактные 3 KPI-карточки без переполнения на 390px */
+  .asbKpiGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .asbKpiCellLive {
+    padding: 8px 9px;
+    border-radius: 10px;
+    gap: 3px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .asbKpiCellSoon {
+    padding: 8px 10px;
+    border-radius: 10px;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .asbKpiHeadRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .asbKpiLabel {
+    font-size: 10px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .asbKpiSoonBadge {
+    flex-shrink: 0;
+    font-size: 8.5px;
+    padding: 1px 5px;
+    letter-spacing: 0.04em;
+  }
+
+  .asbKpiVal,
+  .asbKpiValAcc {
+    font-size: 18px;
+    line-height: 1.15;
+  }
+
+  .asbKpiBar {
+    height: 3px;
+    margin: 4px 0 2px;
+  }
+
+  .asbKpiSub,
+  .asbKpiSubWarn {
+    font-size: 11px;
+    line-height: 1.25;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .asbKpiValMuted {
+    display: none;
+  }
+
+  .asbKpiSubMuted {
+    font-size: 10.5px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  /* Компактный блок «Мастера на смене» на мобилке */
+  .asbPanel {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .asbMastersHead {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .asbMastersHead .asbPanelTitle {
+    font-size: 15px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .asbMastersHead .asbPanelSub,
+  .asbMastersHead .asbCountPill {
+    display: none;
+  }
+
+  .asbCountBadgeMobile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--s2);
+    border: 1px solid var(--line2);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--t1);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  .asbMastersHead .asbPanelHeadRight {
+    width: auto;
+    flex-shrink: 0;
+    gap: 0;
+  }
+
+  .asbMastersToggle {
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 2px 0;
+    border-radius: 8px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .asbMastersToggle:active {
+    opacity: 0.85;
+  }
+
+  .asbMastersChevron {
+    display: inline-flex;
+  }
+
+  .asbPanel[data-mobile-open='true'] .asbMastersChevron {
+    transform: rotate(180deg);
+    color: var(--acc);
+  }
+
+  /* Свёрнуто: только плашка-заголовок, «Загрузка постов» сразу на виду */
+  .asbPanel[data-mobile-open='false'] .asbMastersBody {
+    display: none;
+  }
+
+  .asbPanel[data-mobile-open='false'] {
+    gap: 0;
+  }
+
+  .asbAddMasterBtn {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 11px;
+    font-size: 12.5px;
+    border-radius: 9px;
+    gap: 5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .asbAddBtnDesktop {
+    display: none;
+  }
+
+  .asbAddBtnMobile {
+    display: inline;
+  }
+
+  /* Плотная 2-строчная карточка мастера (~86px вместо ~190px) */
+  .asbMemberGrid {
+    gap: 8px;
+  }
+
+  .asbMemberCard {
+    padding: 10px 11px;
+    gap: 8px;
+    border-radius: 11px;
+  }
+
+  .asbMemberTop {
+    align-items: center;
+    gap: 8px;
+  }
+
+  .asbMemberIdentity {
+    gap: 9px;
+  }
+
+  .asbAvatarWrap > *,
+  .asbAvatarBrigRing > * {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+  }
+
+  .asbMemberName {
+    font-size: 13.5px;
+    line-height: 1.2;
+  }
+
+  .asbMemberMeta {
+    gap: 5px;
+    margin-top: 2px;
+  }
+
+  .asbBrigBadge {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  .asbMemberSince {
+    font-size: 11px;
+  }
+
+  .asbStateWork,
+  .asbStatePause {
+    font-size: 11px;
+    padding: 2px 7px;
+    flex-shrink: 0;
+  }
+
+  .asbMemberFoot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    min-width: 0;
+  }
+
+  .asbMetricsBlock {
+    padding: 0;
+    gap: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .asbRatioBar {
+    display: none;
+  }
+
+  .asbTimeRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .asbMetricItem,
+  .asbMetricItemRight {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 4px;
+    text-align: left;
+  }
+
+  .asbMetricItem .asbTimeLabel {
+    display: none;
+  }
+
+  .asbMetricItemRight .asbTimeLabel {
+    font-size: 11px;
+    text-transform: lowercase;
+    letter-spacing: 0;
+    color: var(--t3);
+  }
+
+  .asbTimeVal {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--t1);
+  }
+
+  .asbTimeValAcc,
+  .asbTimeValMuted {
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .asbMemberActions {
+    width: auto;
+    flex-shrink: 0;
+    gap: 6px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .asbPauseBtn,
+  .asbResumeBtn {
+    width: auto;
+    flex: 0 0 auto;
+    min-height: 34px;
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    border-radius: 9px;
+    white-space: nowrap;
+  }
+
+  .asbMoreBtn {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+
+  .asbBtnLabelDesktop {
+    display: none;
+  }
+
+  .asbBtnLabelMobile {
+    display: inline;
+  }
+}
+
+@media (max-width: 420px) {
+  .asbHero {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .asbTimeMetric {
+    padding-right: 8px;
+  }
+
+  .asbTimeMetric + .asbTimeMetric {
+    padding-left: 8px;
+  }
+
+  .asbTimeMetricLabel {
+    font-size: 9.5px;
+  }
+
+  .asbTimeMetricVal,
+  .asbTimeMetricValAcc,
+  .asbTimeMetricValOvertime {
+    font-size: 16.5px;
+  }
+
+  .asbTimeMetricValMono {
+    font-size: 15.5px;
+  }
+
+  .asbKpiVal,
+  .asbKpiValAcc {
+    font-size: 17px;
+  }
 }

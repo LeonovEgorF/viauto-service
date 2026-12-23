@@ -25,8 +25,8 @@ export const MONTHS = [
   { id: 12, short: 'дек' },
 ] as const;
 
-export const TIME_OPTIONS = Array.from({ length: 35 }, (_, i) => {
-  const minutes = 6 * 60 + i * 30;
+export const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
+  const minutes = i * 30;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;

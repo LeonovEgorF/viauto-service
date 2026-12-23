@@ -286,7 +286,7 @@ export function SiteSettingsForm({ v, isNew }: { v: SiteFormValues; isNew: boole
   const nameSummary = [w('service_name').trim(), w('h1').trim()].filter(Boolean).join(' · ');
   const phoneSummary = w('contacts').trim();
   const addrSummary = w('address').trim();
-  const hoursSummary = w('work_hours').trim();
+  const hoursSummary = lv('work_hours', w('work_hours')).trim();
   const legalSummary = [legalName.trim(), unp.trim() ? 'УНП ' + unp.trim() : '']
     .filter(Boolean)
     .join(' · ');

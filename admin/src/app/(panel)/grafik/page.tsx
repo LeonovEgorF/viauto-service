@@ -63,6 +63,7 @@ export default async function GrafikPage({
       todayDate={todayDate}
       initialSelectedDay={initialSelectedDay}
       workingDays={workingDays}
+      workHoursRaw={settings?.work_hours ?? null}
     />
   );
 }

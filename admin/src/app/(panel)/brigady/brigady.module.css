@@ -9,7 +9,7 @@
 /* Стили раздела «Персонал» (/brigady). Честные 70/30 на десктопе, Bottom Sheet на мобильном. */
 
 .pageHead {
-  padding: 18px 28px 0;
+  padding: 18px 28px;
   border-bottom: 1px solid var(--line);
   max-width: 100%;
   min-width: 0;
@@ -2272,15 +2272,11 @@
 
 @media (max-width: 760px) {
   .pageHead {
-    padding: 16px 18px 0;
+    padding: 14px 16px;
   }
 
   .mBrandRow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 6px;
-    min-height: 22px;
+    display: none !important;
   }
 
   .pageTitle {

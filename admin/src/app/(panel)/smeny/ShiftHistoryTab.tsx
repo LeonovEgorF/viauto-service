@@ -1,27 +1,38 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
 import type { ShiftRecord } from '@/lib/shifts-store';
+import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
+import {
+  buildMonthlyTimesheet,
+  buildTimesheetCsv,
+} from '@/lib/smeny-timesheet';
+import { fetchScheduleMonthAction } from './actions';
 import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
 import {
   empFullName,
   formatDurationMinutes,
   formatHours,
   formatMinskTime,
+  formatMonthTitle,
   formatShiftDate,
   pluralMasters,
   roleTone,
-} from './smeny-helpers';
+  shiftMonth, shiftDurationHours } from './smeny-helpers';
 import styles from './smeny.module.css';
 
 type PeriodFilter = '7' | '30' | 'all';
 
+type HistoryViewMode = 'journal' | 'timesheet';
+
 interface ShiftHistoryTabProps {
   history: ShiftRecord[];
+  schedule: ShiftScheduleEntry[];
   brigades: BrigadeRecord[];
   employees: EmployeeRecord[];
+  initialMonth: string;
   selectedShiftId: number | null;
   mobileDrillId: number | null;
   onSelectShift: (id: number) => void;
@@ -30,14 +41,64 @@ interface ShiftHistoryTabProps {
 
 export function ShiftHistoryTab({
   history,
+  schedule: initialSchedule,
   brigades,
   employees,
+  initialMonth,
   selectedShiftId,
   mobileDrillId,
   onSelectShift,
   onCloseMobileDrill,
 }: ShiftHistoryTabProps) {
   const [period, setPeriod] = useState<PeriodFilter>('30');
+  const [viewMode, setViewMode] = useState<HistoryViewMode>('journal');
+  const [sheetMonth, setSheetMonth] = useState(initialMonth);
+  const [sheetSchedule, setSheetSchedule] = useState(initialSchedule);
+  const [sheetLoading, startSheetLoad] = useTransition();
+
+  useEffect(() => {
+    setSheetSchedule(initialSchedule);
+  }, [initialSchedule]);
+
+  useEffect(() => {
+    setSheetMonth(initialMonth);
+  }, [initialMonth]);
+
+  useEffect(() => {
+    if (viewMode !== 'timesheet') return;
+    startSheetLoad(async () => {
+      const res = await fetchScheduleMonthAction(sheetMonth);
+      if (res.ok) setSheetSchedule(res.entries);
+    });
+  }, [viewMode, sheetMonth]);
+
+  function loadSheetMonth(next: string) {
+    setSheetMonth(next);
+  }
+
+  const timesheet = useMemo(
+    () =>
+      buildMonthlyTimesheet({
+        month: sheetMonth,
+        employees,
+        schedule: sheetSchedule,
+        history,
+      }),
+    [sheetMonth, employees, sheetSchedule, history],
+  );
+
+  function downloadTimesheetCsv() {
+    const csv = buildTimesheetCsv(timesheet);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'tabel-' + sheetMonth + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   const empById = useMemo(
     () => new Map(employees.map((e) => [e.id, e])),
@@ -104,7 +165,7 @@ export function ShiftHistoryTab({
               {brig ? ' · ' + brig.name : ' · Свободный состав'}
             </p>
           </div>
-          <span className={styles.hoursPill}>{formatHours(shift.totalHours)}</span>
+          <span className={styles.hoursPill}>{formatHours(shiftDurationHours(shift))}</span>
         </div>
 
         <div className={styles.summaryBlock}>
@@ -184,8 +245,136 @@ export function ShiftHistoryTab({
     );
   }
 
+  function renderTimesheet() {
+    return (
+      <div className={styles.timesheetWrap}>
+        <div className={styles.timesheetToolbar}>
+          <div className={styles.timesheetNav}>
+            <button
+              type="button"
+              className={styles.calNavBtn}
+              aria-label="Предыдущий месяц"
+              disabled={sheetLoading}
+              onClick={() => loadSheetMonth(shiftMonth(sheetMonth, -1))}
+            >
+              ←
+            </button>
+            <h2 className={styles.timesheetMonthTitle}>
+              {formatMonthTitle(sheetMonth)}
+              {sheetLoading ? ' …' : ''}
+            </h2>
+            <button
+              type="button"
+              className={styles.calNavBtn}
+              aria-label="Следующий месяц"
+              disabled={sheetLoading}
+              onClick={() => loadSheetMonth(shiftMonth(sheetMonth, 1))}
+            >
+              →
+            </button>
+          </div>
+          <button
+            type="button"
+            className={styles.timesheetCsvBtn}
+            onClick={downloadTimesheetCsv}
+          >
+            Скачать CSV
+          </button>
+        </div>
+
+        <div className={styles.timesheetTableWrap}>
+          <table className={styles.timesheetTable}>
+            <thead>
+              <tr>
+                <th>Сотрудник</th>
+                <th>План смен</th>
+                <th>Факт смен</th>
+                <th>Бригадиром</th>
+                <th>Отработано</th>
+              </tr>
+            </thead>
+            <tbody>
+              {timesheet.rows.map((row) => {
+                const emp = empById.get(row.employeeId);
+                return (
+                  <tr key={row.employeeId}>
+                    <td>
+                      <div className={styles.timesheetEmp}>
+                        <EmployeeAvatar
+                          firstName={row.firstName}
+                          lastName={row.lastName}
+                          avatarUrl={row.avatarUrl}
+                          tone={emp ? roleTone(emp.role) : 'master'}
+                          size="xs"
+                        />
+                        <div className={styles.timesheetEmpText}>
+                          <span className={styles.timesheetEmpName}>
+                            {empFullName({
+                              first_name: row.firstName,
+                              last_name: row.lastName,
+                            })}
+                          </span>
+                          <span className={styles.timesheetEmpRole}>
+                            {row.role}
+                            {row.isDisabled ? ' · неактивен' : ''}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className={styles.timesheetNum}>{row.planShifts}</td>
+                    <td className={styles.timesheetNum}>{row.factShifts}</td>
+                    <td className={styles.timesheetNum}>{row.asBrigadier}</td>
+                    <td className={styles.timesheetHours}>
+                      {formatHours(row.hours)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Итого</td>
+                <td className={styles.timesheetNum}>{timesheet.totals.planShifts}</td>
+                <td className={styles.timesheetNum}>{timesheet.totals.factShifts}</td>
+                <td className={styles.timesheetNum}>{timesheet.totals.asBrigadier}</td>
+                <td className={styles.timesheetHours}>
+                  {formatHours(timesheet.totals.hours)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.historyWrap}>
+      <div className={styles.historyModeTabs} role="tablist" aria-label="Режим истории">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'journal'}
+          className={viewMode === 'journal' ? styles.historyModeOn : styles.historyMode}
+          onClick={() => setViewMode('journal')}
+        >
+          Журнал смен
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'timesheet'}
+          className={viewMode === 'timesheet' ? styles.historyModeOn : styles.historyMode}
+          onClick={() => setViewMode('timesheet')}
+        >
+          Табель по сотрудникам
+        </button>
+      </div>
+
+      {viewMode === 'timesheet' ? (
+        renderTimesheet()
+      ) : (
+      <>
       {/* Мобильный drill-down */}
       {mobileDetailShift && (
         <div className={styles.mobileDrill}>
@@ -282,7 +471,7 @@ export function ShiftHistoryTab({
 
                       <div className={styles.historyRowRight}>
                         <span className={styles.historyHours}>
-                          {formatHours(s.totalHours)}
+                          {formatHours(shiftDurationHours(s))}
                         </span>
                         <span className={styles.rowChevron} aria-hidden="true">
                           ›
@@ -300,6 +489,8 @@ export function ShiftHistoryTab({
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

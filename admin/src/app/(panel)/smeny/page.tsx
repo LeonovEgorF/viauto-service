@@ -3,14 +3,7 @@ import { currentAdmin } from '@/lib/session';
 import { listEmployees } from '@/lib/employees-store';
 import { listBrigades } from '@/lib/brigades-store';
 import { getActiveShift, listShiftHistory, minskWorkDate } from '@/lib/shifts-store';
-import {
-  getScheduleForDate,
-  isValidIsoDate,
-  listScheduleRange,
-  monthDateRange,
-} from '@/lib/shift-schedule-store';
-import { getSettings } from '@/lib/settings-store';
-import { parseWorkHours, DEFAULT_HOURS } from '@/lib/hours';
+import { getScheduleForDate } from '@/lib/shift-schedule-store';
 import { SmenyView, type SmenyTab } from './SmenyView';
 
 export const dynamic = 'force-dynamic';
@@ -27,9 +20,7 @@ function resolveInitialTab(
   hasShiftId: boolean,
 ): SmenyTab {
   if (hasShiftId || tab === 'history') return 'history';
-  if (tab === 'current') return 'current';
-  // schedule / calendar / unknown → calendar
-  return 'calendar';
+  return 'current';
 }
 
 export default async function SmenyPage({
@@ -39,31 +30,28 @@ export default async function SmenyPage({
 }) {
   const [me, params] = await Promise.all([currentAdmin(), searchParams]);
   if (!me) redirect('/vhod');
+
+  // Старые ссылки на вкладку графика внутри «Смен» → отдельный раздел.
+  if (params.tab === 'schedule' || params.tab === 'calendar') {
+    const qs = new URLSearchParams();
+    if (params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)) {
+      qs.set('month', params.month);
+    }
+    if (params.day) qs.set('day', params.day);
+    const suffix = qs.toString();
+    redirect(suffix ? '/grafik?' + suffix : '/grafik');
+  }
+
   const todayDate = minskWorkDate();
   const currentMonth = todayDate.slice(0, 7);
 
-  const rawMonth = params.month && /^\d{4}-\d{2}$/.test(params.month) ? params.month : null;
-  const initialSelectedDay =
-    params.day && isValidIsoDate(params.day) ? params.day : null;
-  const initialMonth =
-    rawMonth ?? (initialSelectedDay ? initialSelectedDay.slice(0, 7) : currentMonth);
-
-  const { fromDate, toDate } = monthDateRange(initialMonth);
-
-  const [activeShift, history, brigades, employees, scheduleEntries, todaySchedule, settings] =
-    await Promise.all([
-      getActiveShift(),
-      listShiftHistory(),
-      listBrigades(),
-      listEmployees(),
-      listScheduleRange(fromDate, toDate),
-      getScheduleForDate(todayDate),
-      getSettings(),
-    ]);
-
-  const parsedHours = parseWorkHours(settings?.work_hours);
-  const workingDays =
-    parsedHours.days.length > 0 ? parsedHours.days : [...DEFAULT_HOURS.days];
+  const [activeShift, history, brigades, employees, todaySchedule] = await Promise.all([
+    getActiveShift(),
+    listShiftHistory(),
+    listBrigades(),
+    listEmployees(),
+    getScheduleForDate(todayDate),
+  ]);
 
   const shiftParam = params.shift ? Number(params.shift) : NaN;
   const initialShiftId =
@@ -81,14 +69,11 @@ export default async function SmenyPage({
       initialHistory={history}
       initialBrigades={brigades}
       initialEmployees={employees}
-      initialScheduleEntries={scheduleEntries}
-      initialMonth={initialMonth}
+      initialMonth={currentMonth}
       todayDate={todayDate}
       initialTodaySchedule={todaySchedule}
       initialTab={initialTab}
       initialShiftId={initialShiftId}
-      initialSelectedDay={initialSelectedDay}
-      workingDays={workingDays}
     />
   );
 }

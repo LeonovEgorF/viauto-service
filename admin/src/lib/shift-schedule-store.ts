@@ -2,6 +2,8 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { storeMode } from './store';
 import { listBrigades, type BrigadeRecord } from './brigades-store';
+import { listEmployees } from './employees-store';
+import { getActiveShift, minskWorkDate } from './shifts-store';
 
 /**
  * Хранилище планового графика смен (таблица public.shift_schedule).
@@ -39,6 +41,12 @@ export interface ApplySchedulePatternInput {
   endDate: string;
   primaryBrigadeId: number;
   secondaryBrigadeId?: number | null;
+  /**
+   * Цикл бригад для схем 2/2 и 3/3 (2…10 слотов).
+   * number — бригада, null — «СТО не работает».
+   * Если не передан, используется [primaryBrigadeId, secondaryBrigadeId ?? null].
+   */
+  cycleBrigadeIds?: Array<number | null>;
   overwriteExisting?: boolean;
   /** Рабочие дни СТО: 1=Пн … 7=Вс. По умолчанию Пн–Пт. */
   workingDays?: number[];
@@ -55,7 +63,7 @@ export interface ApplySchedulePatternResult {
 /* ---------- Утилиты дат (чистый UTC для YYYY-MM-DD, без сдвигов TZ) ---------- */
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const MONTH_RE = /^\d{4}-\d{2}$/;
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const MAX_PATTERN_DAYS = 93;
 
 export function isValidIsoDate(value: string): boolean {
@@ -67,6 +75,16 @@ export function isValidIsoDate(value: string): boolean {
     dt.getUTCMonth() === m - 1 &&
     dt.getUTCDate() === d
   );
+}
+
+
+function nextDayIso(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + 1));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return yy + '-' + mm + '-' + dd;
 }
 
 export function monthDateRange(month: string): { fromDate: string; toDate: string } {
@@ -321,6 +339,9 @@ export async function upsertScheduleDay(
 ): Promise<ShiftScheduleEntry> {
   const nowIso = new Date().toISOString();
   const payload = normalizeUpsertPayload(input, nowIso);
+  if (payload.work_date < minskWorkDate()) {
+    throw new Error('Нельзя изменять план за прошлые даты.');
+  }
 
   if (storeMode() === 'supabase') {
     const res = await sb('shift_schedule?on_conflict=work_date&select=' + SCHEDULE_SELECT, {
@@ -350,6 +371,15 @@ export async function deleteScheduleDay(workDate: string): Promise<void> {
   if (!isValidIsoDate(workDate)) {
     throw new Error('Некорректный формат даты.');
   }
+  if (workDate < minskWorkDate()) {
+    throw new Error('Нельзя изменять план за прошлые даты.');
+  }
+  if (workDate === minskWorkDate()) {
+    const active = await getActiveShift();
+    if (active) {
+      throw new Error('Нельзя очистить сегодняшний день, пока идёт смена.');
+    }
+  }
 
   if (storeMode() === 'supabase') {
     await sb('shift_schedule?work_date=eq.' + encodeURIComponent(workDate), {
@@ -375,7 +405,22 @@ export async function clearScheduleRange(
     throw new Error('Дата начала позже даты окончания.');
   }
 
-  const existing = await listScheduleRange(fromDate, toDate);
+  const today = minskWorkDate();
+  if (toDate < today) {
+    return { deletedCount: 0 };
+  }
+  let effectiveFrom = fromDate < today ? today : fromDate;
+  if (today >= effectiveFrom && today <= toDate) {
+    const active = await getActiveShift();
+    if (active) {
+      effectiveFrom = nextDayIso(today);
+      if (effectiveFrom > toDate) {
+        return { deletedCount: 0 };
+      }
+    }
+  }
+
+  const existing = await listScheduleRange(effectiveFrom, toDate);
   const deletedCount = existing.length;
   if (deletedCount === 0) {
     return { deletedCount: 0 };
@@ -384,7 +429,7 @@ export async function clearScheduleRange(
   if (storeMode() === 'supabase') {
     await sb(
       'shift_schedule?work_date=gte.' +
-        encodeURIComponent(fromDate) +
+        encodeURIComponent(effectiveFrom) +
         '&work_date=lte.' +
         encodeURIComponent(toDate),
       {
@@ -396,7 +441,7 @@ export async function clearScheduleRange(
   }
 
   const rows = await readLocalRows();
-  const next = rows.filter((r) => r.work_date < fromDate || r.work_date > toDate);
+  const next = rows.filter((r) => r.work_date < effectiveFrom || r.work_date > toDate);
   await writeLocalRows(next);
   return { deletedCount };
 }
@@ -431,18 +476,42 @@ export async function applySchedulePattern(
   const dates = listDatesInclusive(input.startDate, input.endDate);
 
   const brigades = await listBrigades();
-  const primary = brigades.find((b) => b.id === input.primaryBrigadeId);
+  const brigadeById = new Map(brigades.map((b) => [b.id, b]));
+  const primary = brigadeById.get(input.primaryBrigadeId);
   if (!primary) {
     throw new Error('Основная бригада не найдена.');
   }
 
   let secondary: BrigadeRecord | null = null;
   if (input.secondaryBrigadeId !== undefined && input.secondaryBrigadeId !== null) {
-    const foundSec = brigades.find((b) => b.id === input.secondaryBrigadeId);
+    const foundSec = brigadeById.get(input.secondaryBrigadeId);
     if (!foundSec) {
       throw new Error('Вторая бригада не найдена.');
     }
     secondary = foundSec;
+  }
+
+  /** Цикл слотов для 2/2 и 3/3: BrigadeRecord | null (null = выходной СТО). */
+  let cycleSlots: Array<BrigadeRecord | null> | null = null;
+  if (input.pattern === '2/2' || input.pattern === '3/3') {
+    const rawIds: Array<number | null> =
+      input.cycleBrigadeIds && input.cycleBrigadeIds.length > 0
+        ? input.cycleBrigadeIds.slice(0, 10)
+        : [input.primaryBrigadeId, input.secondaryBrigadeId ?? null];
+    if (rawIds.length < 2) {
+      throw new Error('В цикле нужно минимум 2 слота.');
+    }
+    if (rawIds[0] === null || rawIds[0] === undefined) {
+      throw new Error('Первый слот цикла должен быть бригадой.');
+    }
+    cycleSlots = rawIds.map((id, idx) => {
+      if (id === null) return null;
+      const found = brigadeById.get(id);
+      if (!found) {
+        throw new Error('Бригада в слоте ' + (idx + 1) + ' не найдена.');
+      }
+      return found;
+    });
   }
 
   const overwrite = Boolean(input.overwriteExisting);
@@ -453,6 +522,7 @@ export async function applySchedulePattern(
   const payloads: Array<ReturnType<typeof normalizeUpsertPayload>> = [];
   let skippedCount = 0;
 
+  const today = minskWorkDate();
   const working = new Set(normalizeWorkingDays(input.workingDays));
   const skipNonWorking = Boolean(input.skipNonWorkingDays) && working.size < 7;
   let cycleIndex = 0;
@@ -465,6 +535,14 @@ export async function applySchedulePattern(
       continue;
     }
 
+    if (workDate < today) {
+      skippedCount += 1;
+      if (input.pattern === '2/2' || input.pattern === '3/3') {
+        cycleIndex += 1;
+      }
+      continue;
+    }
+
     if (!overwrite && existingDates.has(workDate)) {
       skippedCount += 1;
       if (input.pattern === '2/2' || input.pattern === '3/3') {
@@ -474,11 +552,11 @@ export async function applySchedulePattern(
     }
 
     let chosenBrigade: BrigadeRecord | null = null;
-    if (input.pattern === '2/2') {
-      chosenBrigade = cycleIndex % 4 < 2 ? primary : secondary;
-      cycleIndex += 1;
-    } else if (input.pattern === '3/3') {
-      chosenBrigade = cycleIndex % 6 < 3 ? primary : secondary;
+    if (input.pattern === '2/2' || input.pattern === '3/3') {
+      const block = input.pattern === '2/2' ? 2 : 3;
+      const slots = cycleSlots ?? [primary, secondary];
+      const slotIndex = Math.floor(cycleIndex / block) % slots.length;
+      chosenBrigade = slots[slotIndex] ?? null;
       cycleIndex += 1;
     } else {
       chosenBrigade = isWorkingDay ? primary : null;
@@ -512,6 +590,187 @@ export async function applySchedulePattern(
   return {
     updatedCount: payloads.length,
     skippedCount,
+    entries,
+  };
+}
+
+export interface CopyPreviousMonthInput {
+  /** Целевой месяц YYYY-MM */
+  targetMonth: string;
+  /** Не копировать дни раньше этой даты (для текущего месяца = сегодня) */
+  minStartDate?: string;
+  overwriteExisting?: boolean;
+  workingDays?: number[];
+  skipNonWorkingDays?: boolean;
+}
+
+export interface CopyPreviousMonthResult {
+  copied: number;
+  skipped: number;
+  message?: string;
+  entries: ShiftScheduleEntry[];
+}
+
+function previousMonth(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  if (m === 1) return String(y - 1) + '-12';
+  return y + '-' + String(m - 1).padStart(2, '0');
+}
+
+/**
+ * Копирует график прошлого месяца на целевой по числу месяца (day 1..31).
+ * Дни раньше minStartDate не трогает. 31-е остаётся пустым, если в прошлом месяце не было 31 дня.
+ */
+export async function copyPreviousMonthSchedule(
+  input: CopyPreviousMonthInput,
+): Promise<CopyPreviousMonthResult> {
+  if (!MONTH_RE.test(input.targetMonth)) {
+    throw new Error('Некорректный формат месяца (ожидается YYYY-MM).');
+  }
+  const targetRange = monthDateRange(input.targetMonth);
+  const prevYm = previousMonth(input.targetMonth);
+  const prevRange = monthDateRange(prevYm);
+
+  const today = minskWorkDate();
+  const requestedMinStart =
+    input.minStartDate && isValidIsoDate(input.minStartDate)
+      ? input.minStartDate
+      : targetRange.fromDate;
+  if (requestedMinStart < targetRange.fromDate || requestedMinStart > targetRange.toDate) {
+    throw new Error('minStartDate вне целевого месяца.');
+  }
+  if (targetRange.toDate < today) {
+    const entries = await listScheduleRange(targetRange.fromDate, targetRange.toDate);
+    return {
+      copied: 0,
+      skipped: 0,
+      message: 'Нельзя изменять план за прошлые даты',
+      entries,
+    };
+  }
+  const effectiveMinStart = requestedMinStart < today ? today : requestedMinStart;
+
+  const sourceEntries = await listScheduleRange(prevRange.fromDate, prevRange.toDate);
+  if (sourceEntries.length === 0) {
+    const entries = await listScheduleRange(targetRange.fromDate, targetRange.toDate);
+    return {
+      copied: 0,
+      skipped: 0,
+      message: 'В прошлом месяце график пуст',
+      entries,
+    };
+  }
+
+  const employees = await listEmployees();
+  const activeEmpIds =
+    employees.length > 0
+      ? new Set(employees.filter((e) => !e.is_disabled).map((e) => e.id))
+      : null;
+
+  const sourceByDay = new Map<number, ShiftScheduleEntry>();
+  for (const e of sourceEntries) {
+    const day = Number(e.workDate.slice(8, 10));
+    sourceByDay.set(day, e);
+  }
+
+  const overwrite = Boolean(input.overwriteExisting);
+  const existingEntries = await listScheduleRange(targetRange.fromDate, targetRange.toDate);
+  const existingDates = new Set(existingEntries.map((e) => e.workDate));
+
+  const working = new Set(normalizeWorkingDays(input.workingDays));
+  const skipNonWorking = Boolean(input.skipNonWorkingDays) && working.size < 7;
+
+  const targetDates = listDatesInclusive(effectiveMinStart, targetRange.toDate);
+  const nowIso = new Date().toISOString();
+  const payloads: Array<ReturnType<typeof normalizeUpsertPayload> & { created_at?: string }> = [];
+  let skipped = 0;
+
+  for (const workDate of targetDates) {
+    const day = Number(workDate.slice(8, 10));
+    const src = sourceByDay.get(day);
+    if (!src) {
+      skipped += 1;
+      continue;
+    }
+
+    const dow = stoWeekdayFromIso(workDate);
+    if (skipNonWorking && !working.has(dow)) {
+      skipped += 1;
+      continue;
+    }
+
+    if (!overwrite && existingDates.has(workDate)) {
+      skipped += 1;
+      continue;
+    }
+
+    if (src.isDayOff) {
+      payloads.push(
+        normalizeUpsertPayload(
+          {
+            workDate,
+            isDayOff: true,
+            note: null,
+          },
+          nowIso,
+        ),
+      );
+      continue;
+    }
+
+    const filteredMemberIds = activeEmpIds
+      ? src.memberIds.filter((id) => activeEmpIds.has(id))
+      : src.memberIds;
+    const filteredBrigadierId =
+      src.brigadierId !== null && (!activeEmpIds || activeEmpIds.has(src.brigadierId))
+        ? src.brigadierId
+        : null;
+
+    if (activeEmpIds && filteredMemberIds.length === 0 && filteredBrigadierId === null) {
+      skipped += 1;
+      continue;
+    }
+
+    payloads.push(
+      normalizeUpsertPayload(
+        {
+          workDate,
+          brigadeId: src.brigadeId,
+          brigadierId: filteredBrigadierId,
+          memberIds: filteredMemberIds,
+          isDayOff: false,
+          note: null,
+        },
+        nowIso,
+      ),
+    );
+  }
+
+  if (payloads.length > 0) {
+    if (storeMode() === 'supabase') {
+      await sb('shift_schedule?on_conflict=work_date&select=' + SCHEDULE_SELECT, {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify(payloads),
+      });
+    } else {
+      const rows = await readLocalRows();
+      const byDate = new Map(rows.map((r) => [r.work_date, r]));
+      for (const p of payloads) {
+        const prev = byDate.get(p.work_date);
+        byDate.set(p.work_date, {
+          ...p,
+          created_at: prev?.created_at ?? nowIso,
+        });
+      }
+      await writeLocalRows(Array.from(byDate.values()));
+    }
+  }
+
+  const entries = await listScheduleRange(targetRange.fromDate, targetRange.toDate);
+  return {
+    copied: payloads.length,
+    skipped,
     entries,
   };
 }

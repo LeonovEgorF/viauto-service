@@ -69,3 +69,40 @@ export function currentMinskYearMonth(now = new Date()): string {
   const m = parts.find((p) => p.type === 'month')?.value ?? String(now.getUTCMonth() + 1).padStart(2, '0');
   return y + '-' + m;
 }
+
+export function formatMonthTitle(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1, 1, 12));
+  const title = new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'UTC',
+    month: 'long',
+    year: 'numeric',
+  }).format(d);
+  return title.charAt(0).toUpperCase() + title.slice(1);
+}
+
+export function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return (
+    d.getUTCFullYear() +
+    '-' +
+    String(d.getUTCMonth() + 1).padStart(2, '0')
+  );
+}
+
+/**
+ * Фактическая длительность смены в часах (стенные часы от started_at
+ * до closed_at, либо до now для открытой смены).
+ * Это НЕ человеко-часы: ShiftRecord.totalHours суммирует вклад мастеров.
+ */
+export function shiftDurationHours(
+  shift: { started_at: string; closed_at: string | null },
+  nowMs = Date.now(),
+): number {
+  const startMs = Date.parse(shift.started_at);
+  if (!Number.isFinite(startMs)) return 0;
+  const endMs = shift.closed_at ? Date.parse(shift.closed_at) : nowMs;
+  if (!Number.isFinite(endMs) || endMs <= startMs) return 0;
+  return Math.round(((endMs - startMs) / 3_600_000) * 10) / 10;
+}

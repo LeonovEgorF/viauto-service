@@ -96,9 +96,45 @@ const paths: Record<string, ReactNode> = {
       <path d="M17 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V9A1.5 1.5 0 0 1 6.5 7.5H11" />
     </>
   ),
+  sidebarCollapse: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M9.5 4.5v15" />
+      <path d="M15.5 9.5 13 12l2.5 2.5" />
+    </>
+  ),
+  sidebarExpand: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M9.5 4.5v15" />
+      <path d="M13.5 9.5 16 12l-2.5 2.5" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4H9" />
+      <path d="M15 16l4-4-4-4" />
+      <path d="M19 12H9.5" />
+    </>
+  ),
   eshche: (
     <>
       <path d="M5 7h14M5 12h14M5 17h14" />
+    </>
+  ),
+  composeManual: (
+    <>
+      <circle cx="9" cy="8.5" r="2.8" />
+      <path d="M4.2 18c.5-2.6 2.4-4 4.8-4s4.3 1.4 4.8 4" />
+      <path d="M15.2 7.2h4.2M17.3 5.1v4.2" />
+      <path d="M14.8 14.2h5" />
+    </>
+  ),
+  stoOff: (
+    <>
+      <rect x="4" y="5.5" width="16" height="14" rx="2.2" />
+      <path d="M4 10h16M9 3.8v3.4M15 3.8v3.4" />
+      <path d="M8.2 14.2 15.8 10.2" />
     </>
   ),
 };

@@ -16,7 +16,7 @@ export type AdminSectionSlug = (typeof ADMIN_SECTIONS)[number]['slug'];
 
 /** Подписи для крупных кнопок в мобильном меню «Ещё». */
 export const MORE_HINTS: Record<string, string> = {
-  grafik: 'часы и бригадир',
+  grafik: 'график смен и выходы',
   brigady: 'сотрудники и бригады',
   metriki: 'только чтение',
   klienty: 'история',

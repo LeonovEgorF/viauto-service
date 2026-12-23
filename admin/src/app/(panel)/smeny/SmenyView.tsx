@@ -9,40 +9,35 @@ import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
 import { openShiftAction } from './actions';
 import { OpenShiftPane } from './OpenShiftPane';
 import { ActiveShiftBoard } from './ActiveShiftBoard';
-import { ScheduleTab } from './ScheduleTab';
 import { ShiftHistoryTab } from './ShiftHistoryTab';
-import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
+import { AdminIcon } from '@/components/AdminIcons';
 import {
   empFullName,
-  formatDurationMinutes,
   formatHours,
-  formatMinskTime,
   pluralMasters,
-  roleTone,
+  shiftDurationHours,
 } from './smeny-helpers';
+import adminStyles from '@/components/admin.module.css';
 import styles from './smeny.module.css';
 
-export type SmenyTab = 'calendar' | 'current' | 'history';
+export type SmenyTab = 'current' | 'history';
 
 interface SmenyViewProps {
   initialActiveShift: ShiftRecord | null;
   initialHistory: ShiftRecord[];
   initialBrigades: BrigadeRecord[];
   initialEmployees: EmployeeRecord[];
-  initialScheduleEntries: ShiftScheduleEntry[];
   initialMonth: string;
   todayDate: string;
   initialTodaySchedule: ShiftScheduleEntry | null;
   initialTab?: SmenyTab;
   initialShiftId?: number | null;
-  initialSelectedDay?: string | null;
   workingDays?: number[];
 }
 
 function parseTabParam(raw: string | null | undefined): SmenyTab {
   if (raw === 'history') return 'history';
-  if (raw === 'current') return 'current';
-  return 'calendar';
+  return 'current';
 }
 
 export function SmenyView({
@@ -50,14 +45,11 @@ export function SmenyView({
   initialHistory,
   initialBrigades,
   initialEmployees,
-  initialScheduleEntries,
   initialMonth,
   todayDate,
   initialTodaySchedule,
-  initialTab = 'calendar',
+  initialTab = 'current',
   initialShiftId = null,
-  initialSelectedDay = null,
-  workingDays,
 }: SmenyViewProps) {
   const toast = useToast();
   const [quickOpenPending, startQuickOpen] = useTransition();
@@ -67,13 +59,13 @@ export function SmenyView({
   const [todaySchedule, setTodaySchedule] = useState<ShiftScheduleEntry | null>(
     initialTodaySchedule,
   );
-  const [viewMonth, setViewMonth] = useState(initialMonth);
   const [tab, setTab] = useState<SmenyTab>(initialTab);
   const [selectedShiftId, setSelectedShiftId] = useState<number | null>(
     initialShiftId ?? initialHistory[0]?.id ?? null,
   );
   const [mobileDrillId, setMobileDrillId] = useState<number | null>(initialShiftId);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  // 0 на SSR и первом клиентском кадре — одинаково, без hydration mismatch по длительности
+  const [nowMs, setNowMs] = useState(0);
 
   useEffect(() => {
     setActiveShift(initialActiveShift);
@@ -89,25 +81,19 @@ export function SmenyView({
 
   useEffect(() => {
     if (!activeShift) return;
+    setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 30000);
     return () => window.clearInterval(id);
   }, [activeShift]);
 
   function buildUrl(
     nextTab: SmenyTab,
-    opts?: { shiftId?: number | null; month?: string | null; day?: string | null },
+    opts?: { shiftId?: number | null },
   ) {
     const params = new URLSearchParams();
     if (nextTab === 'history') {
       params.set('tab', 'history');
       if (opts?.shiftId) params.set('shift', String(opts.shiftId));
-    } else if (nextTab === 'current') {
-      params.set('tab', 'current');
-    } else {
-      if (opts?.month && opts.month !== todayDate.slice(0, 7)) {
-        params.set('month', opts.month);
-      }
-      if (opts?.day) params.set('day', opts.day);
     }
     const qs = params.toString();
     return qs ? '/smeny?' + qs : '/smeny';
@@ -115,7 +101,7 @@ export function SmenyView({
 
   function syncUrl(
     nextTab: SmenyTab,
-    opts?: { shiftId?: number | null; month?: string | null; day?: string | null },
+    opts?: { shiftId?: number | null },
     mode: 'replace' | 'push' = 'replace',
   ) {
     if (typeof window === 'undefined') return;
@@ -128,10 +114,7 @@ export function SmenyView({
 
   function selectTab(next: SmenyTab) {
     setTab(next);
-    if (next === 'calendar') {
-      setMobileDrillId(null);
-      syncUrl('calendar', {}, 'replace');
-    } else if (next === 'current') {
+    if (next === 'current') {
       setMobileDrillId(null);
       syncUrl('current', {}, 'replace');
     } else {
@@ -183,11 +166,6 @@ export function SmenyView({
     () => new Map(initialBrigades.map((b) => [b.id, b])),
     [initialBrigades],
   );
-  const allEmpById = useMemo(
-    () => new Map(initialEmployees.map((e) => [e.id, e])),
-    [initialEmployees],
-  );
-
   const todayPlanInfo = useMemo(() => {
     if (!todaySchedule || todaySchedule.isDayOff || todaySchedule.memberIds.length === 0) {
       return null;
@@ -239,7 +217,7 @@ export function SmenyView({
     let hours = 0;
     const brigadeNames: string[] = [];
     for (const s of todayClosedShifts) {
-      hours += s.totalHours;
+      hours += shiftDurationHours(s);
       if (s.brigade_id !== null) {
         const name = brigadeById.get(s.brigade_id)?.name;
         if (name && !brigadeNames.includes(name)) brigadeNames.push(name);
@@ -270,28 +248,8 @@ export function SmenyView({
     const activeMembers = activeShift.members.filter((m) => m.ended_at === null);
     const onPause = activeMembers.filter((m) => m.activePause !== null);
     const paused = activeMembers.length > 0 && onPause.length === activeMembers.length;
-    const startMs = Date.parse(activeShift.started_at);
-    const elapsedMin = Number.isFinite(startMs)
-      ? Math.max(0, Math.round((nowMs - startMs) / 60000))
-      : 0;
-    const brigadeName =
-      activeShift.brigade_id !== null
-        ? brigadeById.get(activeShift.brigade_id)?.name ?? null
-        : null;
-    const brigadier = allEmpById.get(activeShift.brigadier_id) ?? null;
-    const memberEmps = activeMembers
-      .map((m) => allEmpById.get(m.employee_id))
-      .filter((e): e is EmployeeRecord => Boolean(e));
-    return {
-      paused,
-      elapsedMin,
-      brigadeName,
-      brigadier,
-      memberEmps,
-      activeCount: activeMembers.length,
-      startedLabel: formatMinskTime(activeShift.started_at),
-    };
-  }, [activeShift, nowMs, brigadeById, allEmpById]);
+    return { paused };
+  }, [activeShift]);
 
   const metrics = useMemo(() => {
     const onShift = activeShift
@@ -301,95 +259,19 @@ export function SmenyView({
       ? activeShift.members.filter((m) => m.ended_at === null && m.activePause !== null)
           .length
       : 0;
-    const ym = viewMonth;
+    const ym = initialMonth;
     const allShifts = activeShift ? [activeShift, ...history] : history;
     let monthShifts = 0;
     let monthHours = 0;
+    const liveNow = nowMs > 0 ? nowMs : undefined;
     for (const s of allShifts) {
       if (s.work_date.startsWith(ym)) {
         monthShifts += 1;
-        monthHours += s.totalHours;
+        monthHours += shiftDurationHours(s, liveNow);
       }
     }
     return { onShift, onPause, monthShifts, monthHours };
-  }, [activeShift, history, viewMonth]);
-
-  function renderLiveStatusStrip() {
-    if (!activeLive) return null;
-    return (
-      <section
-        className={
-          activeLive.paused ? styles.liveStatusStripPause : styles.liveStatusStrip
-        }
-        aria-label="Статус текущей смены"
-      >
-        <div className={styles.liveStatusStripMain}>
-          <div className={styles.liveStatusStripTop}>
-            <span
-              className={
-                activeLive.paused ? styles.liveStatusPillPause : styles.liveStatusPill
-              }
-            >
-              <span
-                className={
-                  activeLive.paused ? styles.liveStatusDotPause : styles.liveStatusDot
-                }
-                aria-hidden="true"
-              />
-              {activeLive.paused ? 'Смена на паузе' : 'Смена идёт'}
-            </span>
-            {activeLive.brigadeName && (
-              <span className={styles.brigadeBadge}>{activeLive.brigadeName}</span>
-            )}
-            <span className={styles.liveStatusTime}>
-              с {activeLive.startedLabel} · {formatDurationMinutes(activeLive.elapsedMin)}
-            </span>
-          </div>
-
-          <div className={styles.liveStatusStripMeta}>
-            {activeLive.memberEmps.length > 0 && (
-              <div className={styles.liveStatusAvatars}>
-                <div className={styles.liveStatusAvatarStack}>
-                  {activeLive.memberEmps.slice(0, 4).map((m) => (
-                    <span key={m.id} className={styles.liveStatusAvatarItem}>
-                      <EmployeeAvatar
-                        firstName={m.first_name}
-                        lastName={m.last_name}
-                        avatarUrl={m.avatar_url}
-                        tone={roleTone(m.role)}
-                        size="xs"
-                      />
-                    </span>
-                  ))}
-                  {activeLive.memberEmps.length > 4 && (
-                    <span className={styles.liveStatusAvatarMore}>
-                      +{activeLive.memberEmps.length - 4}
-                    </span>
-                  )}
-                </div>
-                <span className={styles.liveStatusPeople}>
-                  {pluralMasters(activeLive.activeCount)}
-                </span>
-              </div>
-            )}
-            {activeLive.brigadier && (
-              <span className={styles.liveStatusBrigadier}>
-                Бриг. <strong>{activeLive.brigadier.first_name}</strong>
-              </span>
-            )}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className={styles.liveStatusManageBtn}
-          onClick={() => selectTab('current')}
-        >
-          Управлять сменой →
-        </button>
-      </section>
-    );
-  }
+  }, [activeShift, history, initialMonth, nowMs]);
 
   function renderCurrentIdle() {
     return (
@@ -492,71 +374,59 @@ export function SmenyView({
   return (
     <div className={styles.page}>
       <header className={styles.pageHead}>
-        <div className={styles.mBrandRow}>
-          <span className={styles.mBrand}>ВиАвто · админка</span>
-        </div>
-
-        <div className={styles.pageHeadRow}>
-          <div className={styles.pageTitleGroup}>
-            <div className={styles.pageTitleIcon} aria-hidden="true">
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <polyline points="12 7 12 12 15.5 14" />
-              </svg>
-            </div>
+        <div className={adminStyles.pageHeadRow}>
+          <div className={adminStyles.setHeadLeft}>
+            <span className={adminStyles.setTitleBadge} aria-hidden="true">
+              <AdminIcon name="smeny" size={20} />
+            </span>
             <div>
-              <h1 className={styles.pageTitle}>Смены</h1>
-              <p className={styles.pageMeta}>Календарь, текущая смена и история выходов</p>
+              <span className={adminStyles.pageKicker}>Операции</span>
+              <h1 className={adminStyles.pageTitle}>Смены</h1>
+              <p className={adminStyles.pageDesc}>Текущая смена и история выходов</p>
             </div>
           </div>
         </div>
 
-        <div className={styles.topTabsRow}>
-          <div className={styles.topTabs} role="tablist" aria-label="Разделы смен">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'calendar'}
-              className={tab === 'calendar' ? styles.topTabOn : styles.topTab}
-              onClick={() => selectTab('calendar')}
-            >
-              <span>Календарь</span>
-            </button>
+        <div className={styles.topStack}>
+          <div
+            className={[adminStyles.setTabs, adminStyles.setTabsInline, adminStyles.setTabsInStack].join(' ')}
+            role="tablist"
+            aria-label="Разделы смен"
+          >
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'current'}
-              className={tab === 'current' ? styles.topTabOn : styles.topTab}
+              className={tab === 'current' ? adminStyles.setTabOn : adminStyles.setTab}
               onClick={() => selectTab('current')}
             >
-              {activeShift && (
+              {activeShift ? (
                 <span
                   className={
-                    activeLive?.paused ? styles.tabLiveDotPause : styles.tabLiveDot
+                    activeLive?.paused ? adminStyles.setTabLivePause : adminStyles.setTabLive
                   }
                   aria-hidden="true"
                 />
+              ) : (
+                <span className={adminStyles.setTabIcon} aria-hidden="true">
+                  <AdminIcon name="smeny" size={15} />
+                </span>
               )}
-              <span>Текущая смена</span>
+              <span className={adminStyles.onlyDesktop}>Текущая смена</span>
+              <span className={adminStyles.onlyMobile}>Текущая</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'history'}
-              className={tab === 'history' ? styles.topTabOn : styles.topTab}
+              className={tab === 'history' ? adminStyles.setTabOn : adminStyles.setTab}
               onClick={() => selectTab('history')}
             >
+              <span className={adminStyles.setTabIcon} aria-hidden="true">
+                <AdminIcon name="metriki" size={15} />
+              </span>
               <span>История</span>
-              <span className={styles.topTabCount}>{history.length}</span>
+              <span className={adminStyles.setTabCount}>{history.length}</span>
             </button>
           </div>
 
@@ -568,8 +438,10 @@ export function SmenyView({
                 data-zero={metrics.onShift === 0 ? 'true' : undefined}
                 aria-hidden="true"
               />
-              <span className={styles.summaryLabel}>На смене</span>
-              <span className={styles.summaryValue}>{metrics.onShift}</span>
+              <div className={styles.summaryText}>
+                <span className={styles.summaryLabel}>На смене</span>
+                <span className={styles.summaryValue}>{metrics.onShift}</span>
+              </div>
             </div>
             <div className={styles.summaryCell}>
               <span
@@ -578,8 +450,10 @@ export function SmenyView({
                 data-zero={metrics.onPause === 0 ? 'true' : undefined}
                 aria-hidden="true"
               />
-              <span className={styles.summaryLabel}>На паузе</span>
-              <span className={styles.summaryValue}>{metrics.onPause}</span>
+              <div className={styles.summaryText}>
+                <span className={styles.summaryLabel}>На паузе</span>
+                <span className={styles.summaryValue}>{metrics.onPause}</span>
+              </div>
             </div>
             <div className={styles.summaryCell}>
               <span
@@ -588,8 +462,10 @@ export function SmenyView({
                 data-zero={metrics.monthShifts === 0 ? 'true' : undefined}
                 aria-hidden="true"
               />
-              <span className={styles.summaryLabel}>Смен / мес</span>
-              <span className={styles.summaryValue}>{metrics.monthShifts}</span>
+              <div className={styles.summaryText}>
+                <span className={styles.summaryLabel}>Смен / мес</span>
+                <span className={styles.summaryValue}>{metrics.monthShifts}</span>
+              </div>
             </div>
             <div className={styles.summaryCell}>
               <span
@@ -598,8 +474,10 @@ export function SmenyView({
                 data-zero={metrics.monthHours === 0 ? 'true' : undefined}
                 aria-hidden="true"
               />
-              <span className={styles.summaryLabel}>Часов / мес</span>
-              <span className={styles.summaryValue}>{formatHours(metrics.monthHours)}</span>
+              <div className={styles.summaryText}>
+                <span className={styles.summaryLabel}>Часов / мес</span>
+                <span className={styles.summaryValue}>{formatHours(metrics.monthHours)}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -609,14 +487,16 @@ export function SmenyView({
         {tab === 'history' ? (
           <ShiftHistoryTab
             history={history}
+            schedule={[]}
             brigades={initialBrigades}
             employees={initialEmployees}
+            initialMonth={initialMonth}
             selectedShiftId={selectedShiftId}
             mobileDrillId={mobileDrillId}
             onSelectShift={handleSelectHistoryShift}
             onCloseMobileDrill={handleCloseMobileDrill}
           />
-        ) : tab === 'current' ? (
+        ) : (
           <div className={styles.currentTabStack}>
             {activeShift ? (
               <ActiveShiftBoard
@@ -634,38 +514,6 @@ export function SmenyView({
             ) : (
               renderCurrentIdle()
             )}
-          </div>
-        ) : (
-          <div className={styles.calendarTabStack}>
-            {activeShift && renderLiveStatusStrip()}
-            <ScheduleTab
-              initialMonth={initialMonth}
-              todayDate={todayDate}
-              initialSelectedDay={initialSelectedDay}
-              initialEntries={initialScheduleEntries}
-              brigades={initialBrigades}
-              employees={initialEmployees}
-              history={history}
-              hasActiveShift={activeShift !== null}
-              workingDays={workingDays}
-              onMonthDayUrlChange={(m, d) => {
-                setViewMonth(m);
-                syncUrl('calendar', { month: m, day: d }, 'replace');
-              }}
-              onTodayScheduleChange={setTodaySchedule}
-              onOpenTodayFromPlan={(entry) => {
-                setTodaySchedule(entry);
-                selectTab('current');
-              }}
-              onOpenHistoryShift={(shiftId) => {
-                setTab('history');
-                if (shiftId) {
-                  handleSelectHistoryShift(shiftId);
-                } else {
-                  selectTab('history');
-                }
-              }}
-            />
           </div>
         )}
       </div>

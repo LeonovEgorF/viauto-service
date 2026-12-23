@@ -30,6 +30,7 @@ import {
   TelegramIcon,
   UsersIcon,
 } from './brigady-icons';
+import adminStyles from '@/components/admin.module.css';
 import styles from './brigady.module.css';
 
 interface EmployeesViewProps {
@@ -363,17 +364,15 @@ export function EmployeesView({
     return (
     <div className={styles.page}>
       <header className={styles.pageHead}>
-        <div className={styles.mBrandRow}>
-          <span className={styles.mBrand}>ВиАвто · админка</span>
-        </div>
-        <div className={styles.pageHeadRow}>
-          <div className={styles.pageTitleGroup}>
-            <div className={styles.pageTitleIcon} aria-hidden="true">
+        <div className={adminStyles.pageHeadRow}>
+          <div className={adminStyles.setHeadLeft}>
+            <span className={adminStyles.setTitleBadge} aria-hidden="true">
               <UsersIcon size={20} />
-            </div>
+            </span>
             <div>
-              <h1 className={styles.pageTitle}>Персонал</h1>
-              <p className={styles.pageMeta}>Сотрудники, роли и составы бригад</p>
+              <span className={adminStyles.pageKicker}>Команда</span>
+              <h1 className={adminStyles.pageTitle}>Персонал</h1>
+              <p className={adminStyles.pageDesc}>Сотрудники, роли и составы бригад</p>
             </div>
           </div>
           <button
@@ -392,30 +391,37 @@ export function EmployeesView({
           </button>
         </div>
 
-        {/* Главные линейные табы + спокойная сводка команды справа */}
         <div className={styles.topTabsRow}>
-          <nav className={styles.topTabs} role="tablist" aria-label="Подразделы персонала">
+          <nav
+            className={[adminStyles.setTabs, adminStyles.setTabsInline, adminStyles.setTabsInStack].join(' ')}
+            role="tablist"
+            aria-label="Подразделы персонала"
+          >
             <button
               type="button"
               role="tab"
               aria-selected={mainTab === 'employees'}
-              className={mainTab === 'employees' ? styles.topTabOn : styles.topTab}
+              className={mainTab === 'employees' ? adminStyles.setTabOn : adminStyles.setTab}
               onClick={() => selectMainTab('employees')}
             >
-              <UsersIcon size={16} />
+              <span className={adminStyles.setTabIcon} aria-hidden="true">
+                <UsersIcon size={15} />
+              </span>
               <span>Сотрудники</span>
-              <span className={styles.topTabCount}>{counts.active}</span>
+              <span className={adminStyles.setTabCount}>{counts.active}</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={mainTab === 'brigades'}
-              className={mainTab === 'brigades' ? styles.topTabOn : styles.topTab}
+              className={mainTab === 'brigades' ? adminStyles.setTabOn : adminStyles.setTab}
               onClick={() => selectMainTab('brigades')}
             >
-              <BrigadesIcon size={15} />
+              <span className={adminStyles.setTabIcon} aria-hidden="true">
+                <BrigadesIcon size={15} />
+              </span>
               <span>Бригады</span>
-              <span className={styles.topTabCount}>{brigades.length}</span>
+              <span className={adminStyles.setTabCount}>{brigades.length}</span>
             </button>
           </nav>
 

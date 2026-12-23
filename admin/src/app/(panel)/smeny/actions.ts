@@ -18,11 +18,13 @@ import {
 import {
   applySchedulePattern,
   clearScheduleRange,
+  copyPreviousMonthSchedule,
   deleteScheduleDay,
   listScheduleRange,
   monthDateRange,
   upsertScheduleDay,
   type ApplySchedulePatternInput,
+  type CopyPreviousMonthInput,
   type ApplySchedulePatternResult,
   type ShiftScheduleEntry,
   type UpsertScheduleDayInput,
@@ -40,6 +42,7 @@ async function requireAdmin() {
 
 function revalidateShiftRoutes() {
   revalidatePath('/smeny');
+  revalidatePath('/grafik');
   revalidatePath('/brigady');
 }
 
@@ -191,6 +194,7 @@ export async function saveScheduleDayAction(
   try {
     const entry = await upsertScheduleDay(input);
     revalidatePath('/smeny');
+    revalidatePath('/grafik');
     return { ok: true, entry };
   } catch (err) {
     return {
@@ -205,6 +209,7 @@ export async function clearScheduleDayAction(workDate: string): Promise<Schedule
   try {
     await deleteScheduleDay(workDate);
     revalidatePath('/smeny');
+    revalidatePath('/grafik');
     return { ok: true };
   } catch (err) {
     return {
@@ -226,6 +231,7 @@ export async function clearScheduleRangeAction(
   try {
     const res = await clearScheduleRange(fromDate, toDate);
     revalidatePath('/smeny');
+    revalidatePath('/grafik');
     return { ok: true, deletedCount: res.deletedCount };
   } catch (err) {
     return {
@@ -242,11 +248,45 @@ export async function applySchedulePatternAction(
   try {
     const res = await applySchedulePattern(input);
     revalidatePath('/smeny');
+    revalidatePath('/grafik');
     return { ok: true, ...res };
   } catch (err) {
     return {
       ok: false,
       error: err instanceof Error ? err.message : 'Не удалось применить график.',
+    };
+  }
+}
+
+export type CopyPreviousMonthResult =
+  | {
+      ok: true;
+      copied: number;
+      skipped: number;
+      message?: string;
+      entries: Awaited<ReturnType<typeof copyPreviousMonthSchedule>>['entries'];
+    }
+  | { ok: false; error: string };
+
+export async function copyPreviousMonthScheduleAction(
+  input: CopyPreviousMonthInput,
+): Promise<CopyPreviousMonthResult> {
+  await requireAdmin();
+  try {
+    const res = await copyPreviousMonthSchedule(input);
+    revalidatePath('/smeny');
+    revalidatePath('/grafik');
+    return {
+      ok: true,
+      copied: res.copied,
+      skipped: res.skipped,
+      message: res.message,
+      entries: res.entries,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Не удалось скопировать график.',
     };
   }
 }

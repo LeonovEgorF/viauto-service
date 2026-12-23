@@ -130,9 +130,6 @@ export default async function SettingsPage({
   return (
     <>
       <header className={styles.pageHead}>
-        <div className={styles.mBrandRow}>
-          <span className={styles.mBrand}>ВиАвто · админка</span>
-        </div>
         <div className={styles.pageHeadRow}>
           <div className={styles.setHeadLeft}>
             <span className={styles.setTitleBadge} aria-hidden="true">

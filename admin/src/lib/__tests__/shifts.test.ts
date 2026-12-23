@@ -266,4 +266,29 @@ describe('shifts-store', () => {
     assert.equal(history.length, 1);
     assert.equal(history[0].id, closed.shift.id);
   });
+
+  it('shiftDurationHours считает длительность смены, а не человеко-часы', async () => {
+    const { shiftDurationHours } = await import('../../app/(panel)/smeny/smeny-helpers');
+    const start = '2026-12-23T08:00:00.000Z';
+    const end = '2026-12-23T10:24:00.000Z'; // 2.4 ч
+    const hours = shiftDurationHours({
+      started_at: start,
+      closed_at: end,
+    });
+    assert.equal(hours, 2.4);
+
+    // открытая смена: от start до nowMs
+    const openHours = shiftDurationHours(
+      { started_at: start, closed_at: null },
+      Date.parse('2026-12-23T09:00:00.000Z'),
+    );
+    assert.equal(openHours, 1);
+
+    // нулевая / битая
+    assert.equal(
+      shiftDurationHours({ started_at: 'bad', closed_at: end }),
+      0,
+    );
+  });
+
 });

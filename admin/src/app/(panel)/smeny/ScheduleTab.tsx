@@ -104,6 +104,10 @@ const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 const DEFAULT_WORKING_DAYS: number[] = [1, 2, 3, 4, 5, 6, 7];
 
+/** Запасное окно смены, если у дня нет графика (например, выходной СТО). */
+const FALLBACK_SHIFT_START = '09:00';
+const FALLBACK_SHIFT_END = '20:00';
+
 interface BrigadeTheme {
   dot: string;
   bg: string;
@@ -1252,8 +1256,8 @@ export function ScheduleTab({
     let plannedEndForSave: string | null = null;
     if (mode !== 'dayoff' && (dayPlannedStart || dayPlannedEnd)) {
       const defWin = getDefaultShiftWindowForDate(targetDay, workHoursRaw);
-      const startVal = dayPlannedStart ?? defWin?.startTime ?? null;
-      const endVal = dayPlannedEnd ?? defWin?.endTime ?? null;
+      const startVal = dayPlannedStart ?? defWin?.startTime ?? FALLBACK_SHIFT_START;
+      const endVal = dayPlannedEnd ?? defWin?.endTime ?? FALLBACK_SHIFT_END;
       if (startVal && endVal) {
         const sm = parseShiftTimeMinutes(startVal);
         const em = parseShiftTimeMinutes(endVal);
@@ -1553,8 +1557,8 @@ export function ScheduleTab({
     }
     if (openDay && (dayPlannedStart || dayPlannedEnd)) {
       const defWin = getDefaultShiftWindowForDate(openDay, workHoursRaw);
-      const startVal = dayPlannedStart ?? defWin?.startTime ?? '09:00';
-      const endVal = dayPlannedEnd ?? defWin?.endTime ?? '20:00';
+      const startVal = dayPlannedStart ?? defWin?.startTime ?? FALLBACK_SHIFT_START;
+      const endVal = dayPlannedEnd ?? defWin?.endTime ?? FALLBACK_SHIFT_END;
       const sm = parseShiftTimeMinutes(startVal);
       const em = parseShiftTimeMinutes(endVal);
       if (sm !== null && em !== null && em <= sm) {
@@ -2567,8 +2571,8 @@ export function ScheduleTab({
         : null;
 
     const defWin = getDefaultShiftWindowForDate(isoDate, workHoursRaw);
-    const startVal = dayPlannedStart ?? defWin?.startTime ?? '09:00';
-    const endVal = dayPlannedEnd ?? defWin?.endTime ?? '20:00';
+    const startVal = dayPlannedStart ?? defWin?.startTime ?? FALLBACK_SHIFT_START;
+    const endVal = dayPlannedEnd ?? defWin?.endTime ?? FALLBACK_SHIFT_END;
     const startMin = parseShiftTimeMinutes(startVal);
     const endMin = parseShiftTimeMinutes(endVal);
     const isTimeInvalid =
@@ -2583,7 +2587,7 @@ export function ScheduleTab({
         : Boolean(dayPlannedStart || dayPlannedEnd);
 
     const handleStartChange = (next: string) => {
-      const effectiveEnd = dayPlannedEnd ?? defWin?.endTime ?? '20:00';
+      const effectiveEnd = dayPlannedEnd ?? defWin?.endTime ?? FALLBACK_SHIFT_END;
       if (defWin && next === defWin.startTime && effectiveEnd === defWin.endTime) {
         setDayPlannedStart(null);
         setDayPlannedEnd(null);
@@ -2594,7 +2598,7 @@ export function ScheduleTab({
     };
 
     const handleEndChange = (next: string) => {
-      const effectiveStart = dayPlannedStart ?? defWin?.startTime ?? '09:00';
+      const effectiveStart = dayPlannedStart ?? defWin?.startTime ?? FALLBACK_SHIFT_START;
       if (defWin && effectiveStart === defWin.startTime && next === defWin.endTime) {
         setDayPlannedStart(null);
         setDayPlannedEnd(null);

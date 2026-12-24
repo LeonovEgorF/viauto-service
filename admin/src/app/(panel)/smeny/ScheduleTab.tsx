@@ -368,17 +368,21 @@ export function ScheduleTab({
     return map;
   }, [brigades]);
 
-  // Фактические закрытые смены по датам (для бейджа с часами и fallback-карточки)
+  // Фактические закрытые смены по датам (для бейджа с часами и fallback-карточки).
+  // За день может быть несколько смен: храним их все, чтобы ничего не потерять.
   const factByDate = useMemo(() => {
-    const map = new Map<string, { shift: ShiftRecord; totalHours: number; count: number }>();
+    const map = new Map<
+      string,
+      { shifts: ShiftRecord[]; totalHours: number; count: number }
+    >();
     for (const s of history) {
       const duration = shiftDurationHours(s);
       const prev = map.get(s.work_date);
       if (!prev) {
-        map.set(s.work_date, { shift: s, totalHours: duration, count: 1 });
+        map.set(s.work_date, { shifts: [s], totalHours: duration, count: 1 });
       } else {
         map.set(s.work_date, {
-          shift: prev.shift,
+          shifts: [...prev.shifts, s],
           totalHours: Math.round((prev.totalHours + duration) * 10) / 10,
           count: prev.count + 1,
         });
@@ -386,6 +390,28 @@ export function ScheduleTab({
     }
     return map;
   }, [history]);
+
+  // Сводит данные нескольких смен одного дня: бригады, бригадиры, состав, заметки.
+  function factGroupsOf(fact: { shifts: ShiftRecord[] }) {
+    const brigadeIds: number[] = [];
+    const brigadierIds: number[] = [];
+    const memberIds: number[] = [];
+    const notes: string[] = [];
+    for (const s of fact.shifts) {
+      if (s.brigade_id !== null && !brigadeIds.includes(s.brigade_id)) {
+        brigadeIds.push(s.brigade_id);
+      }
+      if (s.brigadier_id > 0 && !brigadierIds.includes(s.brigadier_id)) {
+        brigadierIds.push(s.brigadier_id);
+      }
+      for (const m of s.members) {
+        if (!memberIds.includes(m.employee_id)) memberIds.push(m.employee_id);
+      }
+      const note = s.note?.trim();
+      if (note && !notes.includes(note)) notes.push(note);
+    }
+    return { brigadeIds, brigadierIds, memberIds, notes };
+  }
 
   const monthAssignedCount = useMemo(() => {
     let count = 0;
@@ -4191,25 +4217,27 @@ export function ScheduleTab({
             const isToday = cell.isoDate === todayDate;
             const isOpen = cell.isoDate === openDay;
 
-            // Факт из history важнее плана: показываем, что реально отработали
+            // Факт из history важнее плана: показываем, что реально отработали.
+            // За день может быть несколько закрытых смен — собираем все.
             const useFact = fact !== null;
-            const displayBrigadeId = useFact
-              ? fact.shift.brigade_id
-              : entry
-                ? entry.brigadeId
-                : null;
-            const displayBrigadierId = useFact
-              ? fact.shift.brigadier_id
-              : entry
-                ? entry.brigadierId
-                : null;
+            const factGroups = useFact ? factGroupsOf(fact) : null;
+            const displayBrigadeIds = useFact
+              ? factGroups!.brigadeIds
+              : entry && entry.brigadeId !== null
+                ? [entry.brigadeId]
+                : [];
+            const displayBrigadierIds = useFact
+              ? factGroups!.brigadierIds
+              : entry && entry.brigadierId !== null
+                ? [entry.brigadierId]
+                : [];
             const displayMemberIds = useFact
-              ? fact.shift.members.map((m) => m.employee_id)
+              ? factGroups!.memberIds
               : entry
                 ? entry.memberIds
                 : [];
             const displayNote = useFact
-              ? fact.shift.note
+              ? factGroups!.notes.join(' · ') || null
               : entry
                 ? entry.note
                 : null;
@@ -4220,23 +4248,25 @@ export function ScheduleTab({
               !factByDate.has(cell.isoDate) &&
               !workingDaysSet.has(stoWeekdayFromIso(cell.isoDate));
 
-            const brig =
-              displayBrigadeId !== null
-                ? brigadeById.get(displayBrigadeId) ?? null
-                : null;
+            const displayBrigs = displayBrigadeIds
+              .map((id) => brigadeById.get(id))
+              .filter((b): b is BrigadeRecord => Boolean(b));
+            const brig = displayBrigs[0] ?? null;
             const brigTheme = brig
               ? brigadeThemeMap.get(brig.id) ?? BRIGADE_THEMES[0]
               : null;
-            const brigadierEmp =
-              displayBrigadierId !== null
-                ? allEmpById.get(displayBrigadierId) ?? null
-                : null;
+            const brigadeLabel =
+              displayBrigs.length > 0 ? displayBrigs.map((b) => b.name).join(' + ') : null;
+            const displayBrigadiers = displayBrigadierIds
+              .map((id) => allEmpById.get(id))
+              .filter((e): e is EmployeeRecord => Boolean(e));
+            const brigadierLabel = displayBrigadiers.map((e) => e.first_name).join(', ');
             const displayMembers = displayMemberIds
               .map((id) => allEmpById.get(id))
               .filter((e): e is EmployeeRecord => Boolean(e));
 
             const hasShiftData = !isDayOff && (brig !== null || displayMembers.length > 0);
-            const missingBrigadier = hasShiftData && !brigadierEmp;
+            const missingBrigadier = hasShiftData && displayBrigadiers.length === 0;
 
             // На десктопе раскрываем саму ячейку inline; на мобилке рендерим компактную ячейку + bottom sheet ниже
             const isPastDay = cell.isoDate < todayDate;
@@ -4342,18 +4372,18 @@ export function ScheduleTab({
                   ) : isStoDefaultOff ? null : hasShiftData ? (
                     <>
                       <span className={styles.calCellMid}>
-                        {brig ? (
-                          <span className={styles.calBrigName} title={brig.name}>
-                            {brig.name}
+                        {brigadeLabel ? (
+                          <span className={styles.calBrigName} title={brigadeLabel}>
+                            {brigadeLabel}
                           </span>
                         ) : (
                           <span className={styles.calNeutralBadge}>
                             {useFact ? 'Смена по факту' : 'Свободный состав'}
                           </span>
                         )}
-                        {brigadierEmp ? (
+                        {displayBrigadiers.length > 0 ? (
                           <span className={styles.calBrigadierLine}>
-                            Бриг. {brigadierEmp.first_name}
+                            Бриг. {brigadierLabel}
                           </span>
                         ) : missingBrigadier ? (
                           <span className={styles.calNoBrigText}>Нет бригадира</span>
@@ -4468,23 +4498,24 @@ export function ScheduleTab({
             const isToday = isoDate === todayDate;
             const isOpen = isoDate === openDay;
             const useFact = fact !== null;
-            const displayBrigadeId = useFact
-              ? fact.shift.brigade_id
-              : entry
-                ? entry.brigadeId
-                : null;
-            const displayBrigadierId = useFact
-              ? fact.shift.brigadier_id
-              : entry
-                ? entry.brigadierId
-                : null;
+            const factGroups = useFact ? factGroupsOf(fact) : null;
+            const displayBrigadeIds = useFact
+              ? factGroups!.brigadeIds
+              : entry && entry.brigadeId !== null
+                ? [entry.brigadeId]
+                : [];
+            const displayBrigadierIds = useFact
+              ? factGroups!.brigadierIds
+              : entry && entry.brigadierId !== null
+                ? [entry.brigadierId]
+                : [];
             const displayMemberIds = useFact
-              ? fact.shift.members.map((m) => m.employee_id)
+              ? factGroups!.memberIds
               : entry
                 ? entry.memberIds
                 : [];
             const displayNote = useFact
-              ? fact.shift.note
+              ? factGroups!.notes.join(' · ') || null
               : entry
                 ? entry.note
                 : null;
@@ -4493,23 +4524,25 @@ export function ScheduleTab({
               !entry &&
               !fact &&
               !workingDaysSet.has(stoWeekdayFromIso(isoDate));
-            const brig =
-              displayBrigadeId !== null
-                ? brigadeById.get(displayBrigadeId) ?? null
-                : null;
+            const displayBrigs = displayBrigadeIds
+              .map((id) => brigadeById.get(id))
+              .filter((b): b is BrigadeRecord => Boolean(b));
+            const brig = displayBrigs[0] ?? null;
             const brigTheme = brig
               ? brigadeThemeMap.get(brig.id) ?? BRIGADE_THEMES[0]
               : null;
-            const brigadierEmp =
-              displayBrigadierId !== null
-                ? allEmpById.get(displayBrigadierId) ?? null
-                : null;
+            const brigadeLabel =
+              displayBrigs.length > 0 ? displayBrigs.map((b) => b.name).join(' + ') : null;
+            const displayBrigadiers = displayBrigadierIds
+              .map((id) => allEmpById.get(id))
+              .filter((e): e is EmployeeRecord => Boolean(e));
+            const brigadierLabel = displayBrigadiers.map((e) => e.first_name).join(', ');
             const displayMembers = displayMemberIds
               .map((id) => allEmpById.get(id))
               .filter((e): e is EmployeeRecord => Boolean(e));
             const hasShiftData =
               !isDayOff && (brig !== null || displayMembers.length > 0);
-            const missingBrigadier = hasShiftData && !brigadierEmp;
+            const missingBrigadier = hasShiftData && displayBrigadiers.length === 0;
             const liveShiftToday =
               isToday && activeShift && activeShift.work_date === isoDate
                 ? activeShift
@@ -4550,7 +4583,7 @@ export function ScheduleTab({
 
             let midLabel = 'Не назначено';
             if (isDayOff || isStoDefaultOff) midLabel = 'Выходной СТО';
-            else if (brig) midLabel = brig.name;
+            else if (brigadeLabel) midLabel = brigadeLabel;
             else if (hasShiftData)
               midLabel = useFact ? 'Смена по факту' : 'Свободный состав';
 
@@ -4612,9 +4645,9 @@ export function ScheduleTab({
                   ) : (
                     <span className={styles.calWeekBrigName}>{midLabel}</span>
                   )}
-                  {brigadierEmp && !isDayOff && !isStoDefaultOff ? (
+                  {displayBrigadiers.length > 0 && !isDayOff && !isStoDefaultOff ? (
                     <span className={styles.calWeekSub}>
-                      Бриг. {brigadierEmp.first_name}
+                      Бриг. {brigadierLabel}
                     </span>
                   ) : missingBrigadier && !isDayOff && !isStoDefaultOff ? (
                     <span className={styles.calNoBrigText}>Нет бригадира</span>

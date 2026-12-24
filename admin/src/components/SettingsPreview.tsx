@@ -1,6 +1,7 @@
 'use client';
 
 import { parseAddress } from '@/lib/address';
+import { LATE_CANCEL_MAX_MINUTES } from '@/lib/settings-limits';
 import styles from './admin.module.css';
 
 export interface SitePreviewData {
@@ -142,7 +143,7 @@ export function SitePreview({ data }: { data: SitePreviewData }) {
 }
 
 function formatCutoffFor10(minutes: number): string {
-  const clamped = Math.max(0, Math.min(600, minutes));
+  const clamped = Math.max(0, Math.min(LATE_CANCEL_MAX_MINUTES, minutes));
   const total = 10 * 60 - clamped;
   const hh = String(Math.floor(total / 60)).padStart(2, '0');
   const mm = String(total % 60).padStart(2, '0');
@@ -158,7 +159,10 @@ export function ProcessPreview({ data }: { data: ProcessPreviewData }) {
 
   const lateTrim = data.late_cancel_minutes.trim();
   const lateRaw = lateTrim ? Number(lateTrim) : NaN;
-  const late = Number.isInteger(lateRaw) && lateRaw >= 0 && lateRaw <= 1440 ? lateRaw : null;
+  const late =
+    Number.isInteger(lateRaw) && lateRaw >= 0 && lateRaw <= LATE_CANCEL_MAX_MINUTES
+      ? lateRaw
+      : null;
 
   const perHour = posts ? Math.round(((posts * 60) / slot) * 10) / 10 : null;
   const perHourText =

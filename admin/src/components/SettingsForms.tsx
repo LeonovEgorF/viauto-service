@@ -7,6 +7,8 @@ import {
   type SettingsState,
 } from '@/lib/settings-actions';
 import { parseLegalInfo } from '@/lib/legal';
+import { LATE_CANCEL_MAX_MINUTES } from '@/lib/settings-limits';
+import { useRouter } from 'next/navigation';
 import { AddressFields } from './AddressFields';
 import { FieldHint, FieldTitle } from './FieldHint';
 import { HoursFields } from './HoursFields';
@@ -272,9 +274,16 @@ function useLiveForm(
 
 export function SiteSettingsForm({ v, isNew }: { v: SiteFormValues; isNew: boolean }) {
   const [state, action, busy] = useActionState(saveSiteSettingsAction, initial);
+  const router = useRouter();
+  const lastN = useRef<number | undefined>(undefined);
   const formRef = useRef<HTMLFormElement>(null);
   const { live, sync } = useLiveForm(formRef, state.n ?? 0);
   useManagedFormDirty(formRef, state);
+  useEffect(() => {
+    if (state.n == null || state.n === lastN.current) return;
+    lastN.current = state.n;
+    if (state.message && !state.error) router.refresh();
+  }, [state, router]);
   const g: Getter = (name, fallback) => state.values?.[name] ?? fallback;
   const w = (k: keyof SiteFormValues) => g(k, v[k]);
   const legal = parseLegalInfo(w('legal_info'));
@@ -469,7 +478,7 @@ function parseSlotVal(raw: string): number {
 }
 
 function formatCutoff10(minutes: number): string {
-  const clamped = Math.max(0, Math.min(600, minutes));
+  const clamped = Math.max(0, Math.min(LATE_CANCEL_MAX_MINUTES, minutes));
   const total = 10 * 60 - clamped;
   const hh = String(Math.floor(total / 60)).padStart(2, '0');
   const mm = String(total % 60).padStart(2, '0');
@@ -547,7 +556,7 @@ export function ProcessSettingsForm({
       setLate('');
       return;
     }
-    const num = Math.min(180, Number(digits));
+    const num = Math.min(LATE_CANCEL_MAX_MINUTES, Number(digits));
     setLate(String(num));
   }
 
@@ -560,7 +569,8 @@ export function ProcessSettingsForm({
 
   const lateTrim = late.trim();
   const lateNum = lateTrim !== '' ? Number(lateTrim) : NaN;
-  const lateValid = Number.isInteger(lateNum) && lateNum >= 0 && lateNum <= 180;
+  const lateValid =
+    Number.isInteger(lateNum) && lateNum >= 0 && lateNum <= LATE_CANCEL_MAX_MINUTES;
   const isCustomLate = lateTrim === '' || !LATE_PRESETS.includes(lateNum);
   const cutoff = lateValid ? formatCutoff10(lateNum) : '09:50';
 
@@ -726,7 +736,9 @@ export function ProcessSettingsForm({
                   value={late}
                   onChange={(e) => handleLateInput(e.target.value)}
                   placeholder="0"
-                  aria-label="Своё время поздней отмены в минутах (от 0 до 180)"
+                  aria-label={
+                    'Своё время поздней отмены в минутах (от 0 до ' + LATE_CANCEL_MAX_MINUTES + ')'
+                  }
                 />
                 <span className={styles.procCustomUnit}>мин</span>
               </label>
@@ -734,7 +746,9 @@ export function ProcessSettingsForm({
 
             <div className={styles.procExample}>
               {!lateValid ? (
-                <span>Введите число минут от 0 до 180 (0 — без поздней отмены).</span>
+                <span>
+                  Введите число минут от 0 до {LATE_CANCEL_MAX_MINUTES} (0 — без поздней отмены).
+                </span>
               ) : lateNum === 0 ? (
                 <span>
                   Отмена в любой момент считается обычной и возвращает время на сайт без неявки.

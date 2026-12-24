@@ -167,6 +167,11 @@ function parseAmount(raw: string): number | null {
   return Number.isFinite(n) ? n : NaN;
 }
 
+/** Цены в сетке ходят шагом 0.50 BYN: массовый сдвиг тоже округляем к этому шагу. */
+function roundToHalf(value: number): number {
+  return Math.round(value * 2) / 2;
+}
+
 function formatRange(amounts: string[]): string {
   const nums = amounts
     .map(parseAmount)
@@ -677,14 +682,15 @@ export function PricesForm({
         if (n == null || Number.isNaN(n)) continue;
         let updated: number;
         if (mode === 'minus10pct') {
-          updated = Math.max(0, Math.round(n * 0.9));
+          updated = roundToHalf(n * 0.9);
         } else if (mode === 'minus5') {
-          updated = Math.max(0, Math.round((n - 5) * 100) / 100);
+          updated = roundToHalf(n - 5);
         } else if (mode === 'plus5') {
-          updated = Math.max(0, Math.round((n + 5) * 100) / 100);
+          updated = roundToHalf(n + 5);
         } else {
-          updated = Math.max(0, Math.round(n * 1.1));
+          updated = roundToHalf(n * 1.1);
         }
+        updated = Math.max(0, updated);
         next[k] = String(updated);
         touched += 1;
       }

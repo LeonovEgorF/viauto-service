@@ -21,13 +21,13 @@ import {
   setExtraActive,
   parsePriceUnit,
   type BookingRef,
-  type PriceUnit,
 } from './settings-store';
 import { addressError, parseAddress } from './address';
 import { geocodeBelarusAddress } from './geocode';
 import { composeWorkHours, hoursError, parseWorkHours } from './hours';
 import { composeLegalInfo, unpDigits, unpError } from './legal';
 import { isValidStoredPhone } from './phone';
+import { LATE_CANCEL_MAX_MINUTES } from './settings-limits';
 
 /**
  * Действия раздела «Настройки». Менять настройки могут владелец, администратор и суперадмин:
@@ -59,8 +59,6 @@ async function requireAdmin() {
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 
-let counter = 0;
-
 /** Все поля формы как строки. Неотмеченной галочки в FormData нет. */
 function formValues(fd: FormData): Record<string, string> {
   const out: Record<string, string> = {};
@@ -71,8 +69,8 @@ function formValues(fd: FormData): Record<string, string> {
 
 /** При ошибке вернуть введённое. При успехе форма показывает сохранённые данные из базы. */
 function done(fd: FormData, state: SettingsState): SettingsState {
-  counter += 1;
-  return state.error ? { ...state, values: formValues(fd), n: counter } : { ...state, n: counter };
+  const n = Date.now() + Math.random();
+  return state.error ? { ...state, values: formValues(fd), n } : { ...state, n };
 }
 
 function parseMoney(raw: string): number | null {
@@ -363,9 +361,9 @@ export async function saveProcessSettingsAction(
       errorGroups: ['slots'],
     });
   }
-  if (Number.isNaN(late) || late! < 0 || late! > 1440) {
+  if (Number.isNaN(late) || late! < 0 || late! > LATE_CANCEL_MAX_MINUTES) {
     return done(fd, {
-      error: 'Поздняя отмена задаётся целым числом минут от 0 до 1440.',
+      error: 'Поздняя отмена задаётся целым числом минут от 0 до ' + LATE_CANCEL_MAX_MINUTES + '.',
       errorGroups: ['cancel'],
     });
   }
@@ -472,69 +470,6 @@ export async function savePricesAction(_prev: SettingsState, fd: FormData): Prom
 }
 
 /* ---------- допы ---------- */
-
-export async function saveExtrasAction(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
-  await requireAdmin();
-  const extras = await getExtras();
-  const updates: Array<{
-    id: number;
-    name: string;
-    price: number;
-    price_from: boolean;
-    price_unit: PriceUnit;
-    duration_slots: number | null;
-    sort_order: number;
-    is_active: boolean;
-  }> = [];
-
-  for (const e of extras) {
-    if (fd.get('name__' + e.id) === null) continue;
-    const name = str(fd, 'name__' + e.id);
-    const price = parseMoney(str(fd, 'price__' + e.id));
-    const dur = parseIntStrict(str(fd, 'dur__' + e.id));
-    const order = parseIntStrict(str(fd, 'order__' + e.id));
-    const from = fd.get('from__' + e.id) === 'on';
-    const active = fd.get('active__' + e.id) !== '0';
-    if (!name) return done(fd, { error: 'У услуги «' + e.name + '» не заполнено название.' });
-    if (price === null || Number.isNaN(price))
-      return done(fd, { error: 'Цена услуги «' + name + '» должна быть числом.' });
-    if (Number.isNaN(dur) || (dur !== null && dur < 1))
-      return done(fd, { error: 'Слоты услуги «' + name + '»: целое число от 1 или пусто.' });
-    const nextOrder = order === null || Number.isNaN(order) ? e.sort_order : order;
-    if (
-      name !== e.name ||
-      price !== e.price ||
-      from !== e.price_from ||
-      dur !== e.duration_slots ||
-      nextOrder !== e.sort_order ||
-      active !== e.is_active
-    ) {
-      updates.push({
-        id: e.id,
-        name,
-        price,
-        price_from: from,
-        price_unit: e.price_unit,
-        duration_slots: dur,
-        sort_order: nextOrder,
-        is_active: active,
-      });
-    }
-  }
-
-  for (const u of updates) {
-    const { id, ...patch } = u;
-    await updateExtra(id, patch);
-  }
-  if (updates.length === 0) return done(fd, { message: 'Изменений в доп. услугах нет.' });
-  revalidatePath('/nastroyki');
-  return done(fd, {
-    message:
-      'Сохранено услуг: ' +
-      updates.length +
-      '. Новые цены действуют для карточек, созданных после изменения.',
-  });
-}
 
 export async function toggleAddonActiveAction(
   id: number,

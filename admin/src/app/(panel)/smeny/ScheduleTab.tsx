@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { AdminIcon } from '@/components/AdminIcons';
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import type { CSSProperties } from 'react';
 import { useToast } from '@/components/ToastProvider';
 import type { EmployeeRecord } from '@/lib/employees-store';
@@ -21,6 +21,7 @@ import {
   copyPreviousMonthScheduleAction,
   fetchScheduleMonthAction,
   saveScheduleDayAction,
+  type ScheduleMonthResult,
 } from './actions';
 import { empFullName, formatDurationMinutes, formatHours, formatMinskTime, pluralMasters, roleTone, formatMonthTitle, shiftMonth, shiftDurationHours } from './smeny-helpers';
 import {
@@ -466,7 +467,57 @@ export function ScheduleTab({
   }, [openDay, todayDate, drawerPanel, entriesMap, dayNote]);
 
 
-  function closeEditor() {
+  // Единая защита от потери несохранённых правок: любой выход из дня с
+  // изменениями сначала спрашивает подтверждение.
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const leaveConfirmTitleId = useId();
+  const leaveConfirmTextId = useId();
+  const leaveActionRef = useRef<(() => void) | null>(null);
+  const bypassLeaveGuardRef = useRef(false);
+  const hasUnsavedChanges = hasManualChanges || hasUnsavedNote;
+
+  function requestLeave(action: () => void) {
+    leaveActionRef.current = action;
+    setLeaveConfirmOpen(true);
+  }
+
+  function cancelLeave() {
+    leaveActionRef.current = null;
+    setLeaveConfirmOpen(false);
+  }
+
+  function confirmLeave() {
+    const action = leaveActionRef.current;
+    leaveActionRef.current = null;
+    setLeaveConfirmOpen(false);
+    if (!action) return;
+    bypassLeaveGuardRef.current = true;
+    try {
+      action();
+    } finally {
+      bypassLeaveGuardRef.current = false;
+    }
+  }
+
+  function withLeaveGuard(action: () => void) {
+    if (!hasUnsavedChanges || bypassLeaveGuardRef.current) {
+      action();
+      return;
+    }
+    requestLeave(action);
+  }
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  function closeEditorNow() {
     setDrawerPanel('edit');
     setManualFromAdjust(false);
     setManualNotice(null);
@@ -476,9 +527,17 @@ export function ScheduleTab({
     onMonthDayUrlChange(month, null);
   }
 
+  function closeEditor() {
+    withLeaveGuard(closeEditorNow);
+  }
+
   useEffect(() => {
     if (!openDay) return;
     const onKey = (e: KeyboardEvent) => {
+      if (leaveConfirmOpen) {
+        if (e.key === 'Escape') cancelLeave();
+        return;
+      }
       if (e.key === 'Escape') {
         if (inspectEmployeeId !== null) {
           setInspectEmployeeId(null);
@@ -497,8 +556,6 @@ export function ScheduleTab({
       }
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       if (inspectEmployeeId !== null) return;
-      if (drawerPanel === 'manual' && hasManualChanges) return;
-      if (drawerPanel === 'note' && hasUnsavedNote) return;
       const target = e.target as HTMLElement | null;
       if (target) {
         const tag = target.tagName;
@@ -516,7 +573,7 @@ export function ScheduleTab({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openDay, inspectEmployeeId, drawerPanel, hasManualChanges, hasUnsavedNote, pending, loadingMonth, month]);
+  }, [openDay, inspectEmployeeId, drawerPanel, hasManualChanges, hasUnsavedNote, pending, loadingMonth, month, leaveConfirmOpen]);
 
   useEffect(() => {
     if (!patternBarOpen) return;
@@ -626,12 +683,16 @@ export function ScheduleTab({
     hydrateDayEditor(openDay, undefined, 'edit');
   }
 
-  function backToOverview() {
+  function backToOverviewNow() {
     if (openDay && hasOverviewContent(openDay)) {
       hydrateDayEditor(openDay, entriesMap[openDay] ?? null, 'overview');
       return;
     }
     closeEditor();
+  }
+
+  function backToOverview() {
+    withLeaveGuard(backToOverviewNow);
   }
 
   const seededDayRef = useRef(false);
@@ -656,27 +717,48 @@ export function ScheduleTab({
   const loadedMonthsRef = useRef<Set<string>>(
     new Set(ssrMonth ? [ssrMonth] : [initialMonth]),
   );
-  const inFlightMonthsRef = useRef<Set<string>>(new Set());
+  // Один запрос на месяц: параллельные вызовы делят один Promise.
+  const inFlightMonthsRef = useRef<Map<string, Promise<ScheduleMonthResult>>>(new Map());
+  const monthFetchSeqRef = useRef<Map<string, number>>(new Map());
+
+  function mergeMonthEntries(targetMonth: string, entries: ShiftScheduleEntry[]) {
+    setEntriesMap((prev) => {
+      const next = { ...prev };
+      for (const k of Object.keys(next)) {
+        if (k.startsWith(targetMonth + '-')) delete next[k];
+      }
+      for (const e of entries) next[e.workDate] = e;
+      return next;
+    });
+  }
+
+  function requestScheduleMonth(targetMonth: string): Promise<ScheduleMonthResult> {
+    const pending = inFlightMonthsRef.current.get(targetMonth);
+    if (pending) return pending;
+    const seq = (monthFetchSeqRef.current.get(targetMonth) ?? 0) + 1;
+    monthFetchSeqRef.current.set(targetMonth, seq);
+    const request = fetchScheduleMonthAction(targetMonth).then((res) => {
+      // Ответ устарел: за это время месяц уже перезапросили.
+      if (monthFetchSeqRef.current.get(targetMonth) !== seq) {
+        return { ok: false, error: 'Устаревший ответ' } as ScheduleMonthResult;
+      }
+      return res;
+    });
+    const tracked = request.finally(() => {
+      if (inFlightMonthsRef.current.get(targetMonth) === tracked) {
+        inFlightMonthsRef.current.delete(targetMonth);
+      }
+    });
+    inFlightMonthsRef.current.set(targetMonth, tracked);
+    return tracked;
+  }
 
   async function fetchAndMergeMonth(targetMonth: string, opts?: { force?: boolean }) {
     if (!opts?.force && loadedMonthsRef.current.has(targetMonth)) return;
-    if (inFlightMonthsRef.current.has(targetMonth)) return;
-    inFlightMonthsRef.current.add(targetMonth);
-    try {
-      const res = await fetchScheduleMonthAction(targetMonth);
-      if (!res.ok) return;
-      loadedMonthsRef.current.add(targetMonth);
-      setEntriesMap((prev) => {
-        const next = { ...prev };
-        for (const k of Object.keys(next)) {
-          if (k.startsWith(targetMonth + '-')) delete next[k];
-        }
-        for (const e of res.entries) next[e.workDate] = e;
-        return next;
-      });
-    } finally {
-      inFlightMonthsRef.current.delete(targetMonth);
-    }
+    const res = await requestScheduleMonth(targetMonth);
+    if (!res.ok) return;
+    loadedMonthsRef.current.add(targetMonth);
+    mergeMonthEntries(targetMonth, res.entries);
   }
 
   async function ensureWeekMonthsLoaded(dates: string[], opts?: { force?: boolean }) {
@@ -684,7 +766,7 @@ export function ScheduleTab({
     await Promise.all(months.map((ym) => fetchAndMergeMonth(ym, opts)));
   }
 
-  async function loadMonth(
+  async function loadMonthNow(
     nextMonth: string,
     opts?: { keepDay?: string | null; preserveWeekStart?: boolean },
   ) {
@@ -715,21 +797,14 @@ export function ScheduleTab({
     const reqId = ++monthLoadReqRef.current;
     setLoadingMonth(true);
     try {
-      const res = await fetchScheduleMonthAction(nextMonth);
+      const res = await requestScheduleMonth(nextMonth);
       if (reqId !== monthLoadReqRef.current) return;
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
       loadedMonthsRef.current.add(nextMonth);
-      setEntriesMap((prev) => {
-        const next = { ...prev };
-        for (const k of Object.keys(next)) {
-          if (k.startsWith(nextMonth + '-')) delete next[k];
-        }
-        for (const e of res.entries) next[e.workDate] = e;
-        return next;
-      });
+      mergeMonthEntries(nextMonth, res.entries);
       if (keepDay) {
         const entry = res.entries.find((e) => e.workDate === keepDay) ?? null;
         if (keepDay >= todayDate) {
@@ -743,7 +818,14 @@ export function ScheduleTab({
     }
   }
 
-  function handleCellClick(isoDate: string) {
+  function loadMonth(
+    nextMonth: string,
+    opts?: { keepDay?: string | null; preserveWeekStart?: boolean },
+  ) {
+    withLeaveGuard(() => void loadMonthNow(nextMonth, opts));
+  }
+
+  function handleCellClickNow(isoDate: string) {
     setPatternBarOpen(false);
     setClearMonthConfirm(false);
     if (!isoDate.startsWith(month + '-')) {
@@ -778,6 +860,10 @@ export function ScheduleTab({
     onMonthDayUrlChange(month, isoDate);
   }
 
+  function handleCellClick(isoDate: string) {
+    withLeaveGuard(() => handleCellClickNow(isoDate));
+  }
+
   function openDayFromDrawer(isoDate: string) {
     setPatternBarOpen(false);
     setClearMonthConfirm(false);
@@ -793,10 +879,8 @@ export function ScheduleTab({
     onMonthDayUrlChange(month, isoDate);
   }
 
-  function navigateDrawerDay(delta: number) {
+  function navigateDrawerDayNow(delta: number) {
     if (!openDay || pending) return;
-    if (drawerPanel === 'manual' && hasManualChanges) return;
-    if (drawerPanel === 'note' && hasUnsavedNote) return;
     const nextIso = shiftIsoDate(openDay, delta);
     const nextMonth = nextIso.slice(0, 7);
     setManualFromAdjust(false);
@@ -815,7 +899,11 @@ export function ScheduleTab({
     onMonthDayUrlChange(month, nextIso);
   }
 
-  function navigateWeek(deltaWeeks: number) {
+  function navigateDrawerDay(delta: number) {
+    withLeaveGuard(() => navigateDrawerDayNow(delta));
+  }
+
+  function navigateWeekNow(deltaWeeks: number) {
     const nextStart = shiftWeekStart(weekStart, deltaWeeks);
     setWeekStart(nextStart);
     setWeekPickerOpen(false);
@@ -836,7 +924,11 @@ export function ScheduleTab({
     void ensureWeekMonthsLoaded(days);
   }
 
-  function goToTodayWeek() {
+  function navigateWeek(deltaWeeks: number) {
+    withLeaveGuard(() => navigateWeekNow(deltaWeeks));
+  }
+
+  function goToTodayWeekNow() {
     const ws = mondayOfIso(todayDate);
     setWeekStart(ws);
     setWeekPickerOpen(false);
@@ -857,7 +949,11 @@ export function ScheduleTab({
     void ensureWeekMonthsLoaded(days);
   }
 
-  function jumpToIsoDate(isoDate: string) {
+  function goToTodayWeek() {
+    withLeaveGuard(goToTodayWeekNow);
+  }
+
+  function jumpToIsoDateNow(isoDate: string) {
     const ws = mondayOfIso(isoDate);
     setWeekStart(ws);
     setWeekPickerOpen(false);
@@ -876,6 +972,10 @@ export function ScheduleTab({
       });
     }
     void ensureWeekMonthsLoaded(days);
+  }
+
+  function jumpToIsoDate(isoDate: string) {
+    withLeaveGuard(() => jumpToIsoDateNow(isoDate));
   }
 
   function openWeekPicker() {
@@ -929,7 +1029,7 @@ export function ScheduleTab({
     });
   }
 
-  function openPatternBar() {
+  function openPatternBarNow() {
     setOpenDay(null);
     setPatternFeedback(null);
     setClearMonthConfirm(false);
@@ -938,6 +1038,10 @@ export function ScheduleTab({
     setPatternEnd(bounds.last);
     setCycleSlots((prev) => ensureCycleSlots(prev));
     setPatternBarOpen(true);
+  }
+
+  function openPatternBar() {
+    withLeaveGuard(openPatternBarNow);
   }
 
   function handleCopyPreviousMonth() {
@@ -1303,6 +1407,7 @@ export function ScheduleTab({
     patternBarOpen,
     clearMonthConfirm,
     pending,
+    hasUnsavedChanges,
   ]);
 
   useEffect(() => {
@@ -1313,10 +1418,6 @@ export function ScheduleTab({
 
   const gridCells = useMemo(() => buildMonthGrid(month), [month]);
   const weekDays = useMemo(() => weekDaysFrom(weekStart), [weekStart]);
-
-  useEffect(() => {
-    void fetchAndMergeMonth(month);
-  }, [month]);
 
   useEffect(() => {
     void ensureWeekMonthsLoaded(weekDays);
@@ -1414,7 +1515,7 @@ export function ScheduleTab({
     setDrawerPanel('manual');
   }
 
-  function backFromManualPanel() {
+  function backFromManualPanelNow() {
     if (manualReturnTo === 'overview' && openDay && hasOverviewContent(openDay)) {
       hydrateDayEditor(openDay, entriesMap[openDay] ?? null, 'overview');
       return;
@@ -1423,6 +1524,10 @@ export function ScheduleTab({
     setDrawerPanel('edit');
     setManualFromAdjust(false);
     setManualNotice(null);
+  }
+
+  function backFromManualPanel() {
+    withLeaveGuard(backFromManualPanelNow);
   }
 
   function pluralShifts(n: number): string {
@@ -3083,12 +3188,8 @@ export function ScheduleTab({
                     type="button"
                     className={styles.dayDrawerDayNavBtn}
                     aria-label="Предыдущий день"
-                    title={
-                      hasManualChanges
-                        ? 'Сохраните или отмените изменения'
-                        : 'Предыдущий день (←)'
-                    }
-                    disabled={pending || loadingMonth || hasManualChanges}
+                    title="Предыдущий день (←)"
+                    disabled={pending || loadingMonth}
                     onClick={() => navigateDrawerDay(-1)}
                   >
                     ‹
@@ -3107,12 +3208,8 @@ export function ScheduleTab({
                     type="button"
                     className={styles.dayDrawerDayNavBtn}
                     aria-label="Следующий день"
-                    title={
-                      hasManualChanges
-                        ? 'Сохраните или отмените изменения'
-                        : 'Следующий день (→)'
-                    }
-                    disabled={pending || loadingMonth || hasManualChanges}
+                    title="Следующий день (→)"
+                    disabled={pending || loadingMonth}
                     onClick={() => navigateDrawerDay(1)}
                   >
                     ›
@@ -3232,12 +3329,8 @@ export function ScheduleTab({
                     type="button"
                     className={styles.dayDrawerDayNavBtn}
                     aria-label="Предыдущий день"
-                    title={
-                      showNote && hasUnsavedNote
-                        ? 'Сохраните или отмените изменения'
-                        : 'Предыдущий день (←)'
-                    }
-                    disabled={pending || loadingMonth || (showNote && hasUnsavedNote)}
+                    title="Предыдущий день (←)"
+                    disabled={pending || loadingMonth}
                     onClick={() => navigateDrawerDay(-1)}
                   >
                     ‹
@@ -3269,12 +3362,8 @@ export function ScheduleTab({
                     type="button"
                     className={styles.dayDrawerDayNavBtn}
                     aria-label="Следующий день"
-                    title={
-                      showNote && hasUnsavedNote
-                        ? 'Сохраните или отмените изменения'
-                        : 'Следующий день (→)'
-                    }
-                    disabled={pending || loadingMonth || (showNote && hasUnsavedNote)}
+                    title="Следующий день (→)"
+                    disabled={pending || loadingMonth}
                     onClick={() => navigateDrawerDay(1)}
                   >
                     ›
@@ -3507,6 +3596,42 @@ export function ScheduleTab({
             </>
           )}
         </aside>
+        {leaveConfirmOpen && (
+          <div className={styles.leaveConfirmRoot}>
+            <div
+              className={styles.leaveConfirmCard}
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby={leaveConfirmTitleId}
+              aria-describedby={leaveConfirmTextId}
+            >
+              <h2 className={styles.leaveConfirmTitle} id={leaveConfirmTitleId}>
+                Есть несохранённые изменения
+              </h2>
+              <p className={styles.leaveConfirmText} id={leaveConfirmTextId}>
+                {openDay ? formatDayHeading(openDay) + ': ' : ''}
+                правки в плане не сохранены. Если выйти сейчас, они пропадут.
+              </p>
+              <div className={styles.leaveConfirmActions}>
+                <button
+                  type="button"
+                  className={styles.leaveConfirmStay}
+                  onClick={cancelLeave}
+                  autoFocus
+                >
+                  Остаться
+                </button>
+                <button
+                  type="button"
+                  className={styles.leaveConfirmLeave}
+                  onClick={confirmLeave}
+                >
+                  Выйти без сохранения
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

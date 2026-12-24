@@ -280,6 +280,11 @@ export function ScheduleTab({
     ),
   );
   const weekPickerRef = useRef<HTMLDivElement | null>(null);
+  const dayDrawerPanelRef = useRef<HTMLElement | null>(null);
+  const patternDrawerPanelRef = useRef<HTMLElement | null>(null);
+  const leaveConfirmCardRef = useRef<HTMLDivElement | null>(null);
+  const lastFocusedBeforeDialogRef = useRef<HTMLElement | null>(null);
+  const wasAnyDialogOpenRef = useRef(false);
 
   // Редактор открытого дня
   const [dayMode, setDayMode] = useState<'none' | 'brigade' | 'manual' | 'dayoff'>('none');
@@ -556,6 +561,82 @@ export function ScheduleTab({
   function closeEditor() {
     withLeaveGuard(closeEditorNow);
   }
+
+  const dialogLayer: 'confirm' | 'day' | 'pattern' | null = leaveConfirmOpen
+    ? 'confirm'
+    : openDay
+      ? 'day'
+      : patternBarOpen
+        ? 'pattern'
+        : null;
+
+  // Фокус в модальных слоях: переводим внутрь, держим Tab внутри и возвращаем обратно.
+  useEffect(() => {
+    if (!dialogLayer) {
+      if (!wasAnyDialogOpenRef.current) return;
+      wasAnyDialogOpenRef.current = false;
+      const previous = lastFocusedBeforeDialogRef.current;
+      lastFocusedBeforeDialogRef.current = null;
+      if (previous && previous.isConnected) previous.focus();
+      return;
+    }
+
+    if (!wasAnyDialogOpenRef.current) {
+      wasAnyDialogOpenRef.current = true;
+      lastFocusedBeforeDialogRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+
+    const panel =
+      dialogLayer === 'confirm'
+        ? leaveConfirmCardRef.current
+        : dialogLayer === 'day'
+          ? dayDrawerPanelRef.current
+          : patternDrawerPanelRef.current;
+    if (!panel) return;
+
+    const focusSelector =
+      'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+    const rafId = window.requestAnimationFrame(() => {
+      if (panel.contains(document.activeElement)) return;
+      const firstVisible = Array.from(
+        panel.querySelectorAll<HTMLElement>(focusSelector),
+      ).find((el) => el.offsetParent !== null);
+      if (firstVisible) firstVisible.focus();
+      else panel.focus();
+    });
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const focusables = Array.from(
+        panel.querySelectorAll<HTMLElement>(focusSelector),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (!active || active === first || !panel.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !panel.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [dialogLayer]);
 
   useEffect(() => {
     if (!openDay) return;
@@ -3106,10 +3187,12 @@ export function ScheduleTab({
         >
         </button>
         <aside
+          ref={dayDrawerPanelRef}
           className={styles.dayDrawerPanel}
           role="dialog"
           aria-modal="true"
           aria-label={formatDayHeading(isoDate)}
+          tabIndex={-1}
         >
           <header className={styles.dayDrawerHead}>
             {inspectEmployeeId !== null ? (
@@ -3625,11 +3708,13 @@ export function ScheduleTab({
         {leaveConfirmOpen && (
           <div className={styles.leaveConfirmRoot}>
             <div
+              ref={leaveConfirmCardRef}
               className={styles.leaveConfirmCard}
               role="alertdialog"
               aria-modal="true"
               aria-labelledby={leaveConfirmTitleId}
               aria-describedby={leaveConfirmTextId}
+              tabIndex={-1}
             >
               <h2 className={styles.leaveConfirmTitle} id={leaveConfirmTitleId}>
                 Есть несохранённые изменения
@@ -3895,10 +3980,12 @@ export function ScheduleTab({
           >
           </button>
           <aside
+            ref={patternDrawerPanelRef}
             className={styles.dayDrawerPanel}
             role="dialog"
             aria-modal="true"
             aria-label="Заполнить месяц"
+            tabIndex={-1}
           >
             <header className={styles.dayDrawerHead}>
               <div className={styles.dayDrawerHeadTop}>

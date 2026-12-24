@@ -555,6 +555,21 @@ export function ScheduleTab({
     };
   }, [dialogLayer]);
 
+  const keyHandlersRef = useRef({
+    backFromManualPanel,
+    backToOverview,
+    closeEditor,
+    hasOverviewContent,
+    navigateDrawerDay,
+  });
+  keyHandlersRef.current = {
+    backFromManualPanel,
+    backToOverview,
+    closeEditor,
+    hasOverviewContent,
+    navigateDrawerDay,
+  };
+
   useEffect(() => {
     if (!openDay) return;
     const onKey = (e: KeyboardEvent) => {
@@ -568,14 +583,14 @@ export function ScheduleTab({
           return;
         }
         if (drawerPanel === 'manual') {
-          backFromManualPanel();
+          keyHandlersRef.current.backFromManualPanel();
           return;
         }
-        if ((drawerPanel === 'edit' || drawerPanel === 'note') && openDay && hasOverviewContent(openDay)) {
-          backToOverview();
+        if ((drawerPanel === 'edit' || drawerPanel === 'note') && openDay && keyHandlersRef.current.hasOverviewContent(openDay)) {
+          keyHandlersRef.current.backToOverview();
           return;
         }
-        closeEditor();
+        keyHandlersRef.current.closeEditor();
         return;
       }
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -593,7 +608,7 @@ export function ScheduleTab({
         }
       }
       e.preventDefault();
-      navigateDrawerDay(e.key === 'ArrowLeft' ? -1 : 1);
+      keyHandlersRef.current.navigateDrawerDay(e.key === 'ArrowLeft' ? -1 : 1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -720,6 +735,9 @@ export function ScheduleTab({
   }
 
   const seededDayRef = useRef(false);
+  const hydrateDayEditorRef = useRef(hydrateDayEditor);
+  hydrateDayEditorRef.current = hydrateDayEditor;
+
   useEffect(() => {
     if (seededDayRef.current || !initialSelectedDay) return;
     if (!initialSelectedDay.startsWith(initialMonth + '-')) return;
@@ -732,10 +750,10 @@ export function ScheduleTab({
       setOpenDay(initialSelectedDay);
       return;
     }
-    hydrateDayEditor(initialSelectedDay);
+    hydrateDayEditorRef.current(initialSelectedDay);
     setOpenDay(initialSelectedDay);
     onMonthDayUrlChange(initialMonth, null);
-  }, []);
+  }, [entriesMap, factByDate, initialMonth, initialSelectedDay, onMonthDayUrlChange, todayDate]);
 
   const monthLoadReqRef = useRef(0);
   const loadedMonthsRef = useRef<Set<string>>(
@@ -886,21 +904,6 @@ export function ScheduleTab({
 
   function handleCellClick(isoDate: string) {
     withLeaveGuard(() => handleCellClickNow(isoDate));
-  }
-
-  function openDayFromDrawer(isoDate: string) {
-    setPatternBarOpen(false);
-    setClearMonthConfirm(false);
-    setManualFromAdjust(false);
-    setManualNotice(null);
-    setInspectEmployeeId(null);
-    if (isoDate >= todayDate) {
-      hydrateDayEditor(isoDate);
-    } else {
-      setDrawerPanel('overview');
-    }
-    setOpenDay(isoDate);
-    onMonthDayUrlChange(month, isoDate);
   }
 
   function navigateDrawerDayNow(delta: number) {
@@ -1397,6 +1400,9 @@ export function ScheduleTab({
     });
   }
 
+  const calendarChromeActionsRef = useRef({ openPatternBar, handleClearMonth });
+  calendarChromeActionsRef.current = { openPatternBar, handleClearMonth };
+
   useEffect(() => {
     if (!onCalendarChromeChange) return;
     onCalendarChromeChange({
@@ -1408,7 +1414,7 @@ export function ScheduleTab({
       patternOpen: patternBarOpen,
       clearConfirm: clearMonthConfirm,
       pending,
-      openFill: openPatternBar,
+      openFill: () => calendarChromeActionsRef.current.openPatternBar(),
       closeFill: () => {
         setPatternBarOpen(false);
       },
@@ -1419,7 +1425,7 @@ export function ScheduleTab({
       cancelClear: () => {
         setClearMonthConfirm(false);
       },
-      confirmClear: handleClearMonth,
+      confirmClear: () => calendarChromeActionsRef.current.handleClearMonth(),
     });
   }, [
     onCalendarChromeChange,
@@ -1443,8 +1449,11 @@ export function ScheduleTab({
   const gridCells = useMemo(() => buildMonthGrid(month), [month]);
   const weekDays = useMemo(() => weekDaysFrom(weekStart), [weekStart]);
 
+  const ensureWeekMonthsLoadedRef = useRef(ensureWeekMonthsLoaded);
+  ensureWeekMonthsLoadedRef.current = ensureWeekMonthsLoaded;
+
   useEffect(() => {
-    void ensureWeekMonthsLoaded(weekDays);
+    void ensureWeekMonthsLoadedRef.current(weekDays);
   }, [weekDays]);
   const pickerGrid = useMemo(() => buildMonthPickerGrid(pickerMonth), [pickerMonth]);
   const pickerYearOptions = useMemo(() => {
@@ -1457,7 +1466,6 @@ export function ScheduleTab({
     () => weekDays.includes(todayDate),
     [weekDays, todayDate],
   );
-  const dayMemberSet = useMemo(() => new Set(dayMemberIds), [dayMemberIds]);
 
 
   function miniSaveButtonState(): { label: string; disabled: boolean } {
@@ -2245,7 +2253,6 @@ export function ScheduleTab({
   }
 
   function renderQuickPanel(isoDate: string) {
-    const entry = entriesMap[isoDate] ?? null;
     const stoOffHint = isDefaultStoDayOff(isoDate);
     const dayHistory = history.filter((s) => s.work_date === isoDate);
     const dayHistoryHours =

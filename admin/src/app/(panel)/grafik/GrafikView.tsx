@@ -272,7 +272,7 @@ export function GrafikView({
             <div>
               <span className={adminStyles.pageKicker}>Планирование</span>
               <h1 className={adminStyles.pageTitle}>График</h1>
-              <p className={adminStyles.pageDesc}>План смен, выходы мастеров и отпуска</p>
+              <p className={adminStyles.pageDesc}>План смен и выходы мастеров</p>
             </div>
           </div>
 

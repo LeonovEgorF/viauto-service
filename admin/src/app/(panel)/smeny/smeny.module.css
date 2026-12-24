@@ -2624,33 +2624,6 @@
   background: linear-gradient(180deg, #1a1e27 0%, #161920 100%) !important;
 }
 
-.calPlusBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: transparent;
-  color: rgba(255, 255, 255, 0.32);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1;
-  flex-shrink: 0;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.calCellAssignable:hover:not(:disabled) .calPlusBtn,
-.calCell:hover:not(:disabled) .calPlusBtn {
-  background: rgba(250, 204, 21, 0.14);
-  border-color: rgba(250, 204, 21, 0.45);
-  color: #facc15;
-}
-
 .calCellAssignable:hover:not(:disabled) {
   background: linear-gradient(180deg, #1e222d 0%, #191c25 100%);
   border-color: rgba(236, 237, 238, 0.22);

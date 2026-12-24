@@ -1559,7 +1559,14 @@ export function ScheduleTab({
   }
 
   function backFromManualPanel() {
-    withLeaveGuard(backFromManualPanelNow);
+    // Возврат из обзора сбрасывает правки (hydrate из сохранённого) — спрашиваем.
+    // Возврат из быстрого выбора бригады просто открывает предыдущий шаг:
+    // черновик остаётся в состоянии, поэтому подтверждение не нужно.
+    if (manualReturnTo === 'overview') {
+      withLeaveGuard(backFromManualPanelNow);
+      return;
+    }
+    backFromManualPanelNow();
   }
 
   function clearComposerSelection() {

@@ -15,4 +15,35 @@
   --disp: var(--font-oswald), 'Oswald', sans-serif;
   --ui: var(--font-onest), 'Onest', sans-serif;
   --mono: var(--font-mono), 'JetBrains Mono', monospace;
+
+  /* Акценты календаря Графика */
+  --cal-accent-dayoff: #94a3b8;
+  --cal-accent-warn: #f59e0b;
+  --cal-accent-today: #facc15;
+
+  /* Палитра бригад в календаре Графика */
+  --brig-1-dot: #f5c542;
+  --brig-1-bg: rgba(245, 197, 66, 0.13);
+  --brig-1-border: rgba(245, 197, 66, 0.36);
+  --brig-1-text: #fde68a;
+  --brig-2-dot: #60a5fa;
+  --brig-2-bg: rgba(96, 165, 250, 0.13);
+  --brig-2-border: rgba(96, 165, 250, 0.36);
+  --brig-2-text: #bfdbfe;
+  --brig-3-dot: #34d399;
+  --brig-3-bg: rgba(52, 211, 153, 0.13);
+  --brig-3-border: rgba(52, 211, 153, 0.36);
+  --brig-3-text: #a7f3d0;
+  --brig-4-dot: #c084fc;
+  --brig-4-bg: rgba(192, 132, 252, 0.13);
+  --brig-4-border: rgba(192, 132, 252, 0.36);
+  --brig-4-text: #e9d5ff;
+  --brig-5-dot: #38bdf8;
+  --brig-5-bg: rgba(56, 189, 248, 0.13);
+  --brig-5-border: rgba(56, 189, 248, 0.36);
+  --brig-5-text: #bae6fd;
+  --brig-6-dot: #fb923c;
+  --brig-6-bg: rgba(251, 146, 60, 0.13);
+  --brig-6-border: rgba(251, 146, 60, 0.36);
+  --brig-6-text: #fed7aa;
 }

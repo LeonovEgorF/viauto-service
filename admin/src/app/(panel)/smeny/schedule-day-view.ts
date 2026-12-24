@@ -20,40 +20,40 @@ export interface BrigadeTheme {
 
 export const BRIGADE_THEMES: BrigadeTheme[] = [
   {
-    dot: '#f5c542',
-    bg: 'rgba(245, 197, 66, 0.13)',
-    border: 'rgba(245, 197, 66, 0.36)',
-    text: '#fde68a',
+    dot: `var(--brig-1-dot)`,
+    bg: `var(--brig-1-bg)`,
+    border: `var(--brig-1-border)`,
+    text: `var(--brig-1-text)`,
   },
   {
-    dot: '#60a5fa',
-    bg: 'rgba(96, 165, 250, 0.13)',
-    border: 'rgba(96, 165, 250, 0.36)',
-    text: '#bfdbfe',
+    dot: `var(--brig-2-dot)`,
+    bg: `var(--brig-2-bg)`,
+    border: `var(--brig-2-border)`,
+    text: `var(--brig-2-text)`,
   },
   {
-    dot: '#34d399',
-    bg: 'rgba(52, 211, 153, 0.13)',
-    border: 'rgba(52, 211, 153, 0.36)',
-    text: '#a7f3d0',
+    dot: `var(--brig-3-dot)`,
+    bg: `var(--brig-3-bg)`,
+    border: `var(--brig-3-border)`,
+    text: `var(--brig-3-text)`,
   },
   {
-    dot: '#c084fc',
-    bg: 'rgba(192, 132, 252, 0.13)',
-    border: 'rgba(192, 132, 252, 0.36)',
-    text: '#e9d5ff',
+    dot: `var(--brig-4-dot)`,
+    bg: `var(--brig-4-bg)`,
+    border: `var(--brig-4-border)`,
+    text: `var(--brig-4-text)`,
   },
   {
-    dot: '#38bdf8',
-    bg: 'rgba(56, 189, 248, 0.13)',
-    border: 'rgba(56, 189, 248, 0.36)',
-    text: '#bae6fd',
+    dot: `var(--brig-5-dot)`,
+    bg: `var(--brig-5-bg)`,
+    border: `var(--brig-5-border)`,
+    text: `var(--brig-5-text)`,
   },
   {
-    dot: '#fb923c',
-    bg: 'rgba(251, 146, 60, 0.13)',
-    border: 'rgba(251, 146, 60, 0.36)',
-    text: '#fed7aa',
+    dot: `var(--brig-6-dot)`,
+    bg: `var(--brig-6-bg)`,
+    border: `var(--brig-6-border)`,
+    text: `var(--brig-6-text)`,
   },
 ];
 
@@ -237,13 +237,13 @@ export function buildScheduleDayDisplay(
     !hasShiftData;
 
   const cellAccent = isDayOff
-    ? '#94a3b8'
+    ? 'var(--cal-accent-dayoff)'
     : brigTheme
       ? brigTheme.dot
       : hasShiftData
-        ? '#f59e0b'
+        ? 'var(--cal-accent-warn)'
         : isToday
-          ? '#facc15'
+          ? 'var(--cal-accent-today)'
           : undefined;
 
   const factHoursLabel = fact

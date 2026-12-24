@@ -4727,7 +4727,7 @@
   display: none;
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1024px) {
   
 
   .calWeekHead,
@@ -5142,7 +5142,7 @@
   max-width: min(420px, 100%);
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1024px) {
   .calToolbar {
     display: none !important;
   }
@@ -5872,7 +5872,7 @@
   margin: 0 0 14px;
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1024px) {
   .calWeekNavWrap {
     display: block;
   }
@@ -6530,7 +6530,7 @@
   display: none;
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1024px) {
   .calWeekTodayBarBtn {
     display: inline-flex;
     align-items: center;

@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { AdminIcon } from '@/components/AdminIcons';
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
-import type { CSSProperties } from 'react';
 import { useToast } from '@/components/ToastProvider';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
@@ -37,7 +36,6 @@ import timeStyles from '../grafik/grafik-time.module.css';
 import {
   buildMonthPickerGrid,
   monthBounds,
-  formatWeekDayLabel,
   formatWeekRangeTitle,
   formatWeekRangeTitleCompact,
   mondayOfIso,
@@ -50,6 +48,14 @@ import {
   weekDaysFrom,
 } from '@/lib/smeny-week';
 import styles from './smeny.module.css';
+import {
+  BRIGADE_THEMES,
+  buildFactByDate,
+  type BrigadeTheme,
+  type CalendarCell,
+} from './schedule-day-view';
+import { ScheduleMonthGrid } from './ScheduleMonthGrid';
+import { ScheduleWeekList } from './ScheduleWeekList';
 
 function normalizeTelegramUsername(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -108,51 +114,6 @@ const DEFAULT_WORKING_DAYS: number[] = [1, 2, 3, 4, 5, 6, 7];
 const FALLBACK_SHIFT_START = '09:00';
 const FALLBACK_SHIFT_END = '20:00';
 
-interface BrigadeTheme {
-  dot: string;
-  bg: string;
-  border: string;
-  text: string;
-}
-
-const BRIGADE_THEMES: BrigadeTheme[] = [
-  {
-    dot: '#f5c542',
-    bg: 'rgba(245, 197, 66, 0.13)',
-    border: 'rgba(245, 197, 66, 0.36)',
-    text: '#fde68a',
-  },
-  {
-    dot: '#60a5fa',
-    bg: 'rgba(96, 165, 250, 0.13)',
-    border: 'rgba(96, 165, 250, 0.36)',
-    text: '#bfdbfe',
-  },
-  {
-    dot: '#34d399',
-    bg: 'rgba(52, 211, 153, 0.13)',
-    border: 'rgba(52, 211, 153, 0.36)',
-    text: '#a7f3d0',
-  },
-  {
-    dot: '#c084fc',
-    bg: 'rgba(192, 132, 252, 0.13)',
-    border: 'rgba(192, 132, 252, 0.36)',
-    text: '#e9d5ff',
-  },
-  {
-    dot: '#38bdf8',
-    bg: 'rgba(56, 189, 248, 0.13)',
-    border: 'rgba(56, 189, 248, 0.36)',
-    text: '#bae6fd',
-  },
-  {
-    dot: '#fb923c',
-    bg: 'rgba(251, 146, 60, 0.13)',
-    border: 'rgba(251, 146, 60, 0.36)',
-    text: '#fed7aa',
-  },
-];
 
 
 function parseMonth(ym: string): { year: number; month: number } {
@@ -183,12 +144,6 @@ function normalizeWorkingDays(raw: number[] | undefined): number[] {
 function defaultPatternStart(monthYm: string, today: string, monthFirst: string): string {
   if (monthYm === today.slice(0, 7) && today >= monthFirst) return today;
   return monthFirst;
-}
-
-interface CalendarCell {
-  isoDate: string;
-  dayNum: number;
-  inCurrentMonth: boolean;
 }
 
 function buildMonthGrid(ym: string): CalendarCell[] {
@@ -378,49 +333,7 @@ export function ScheduleTab({
   }, [brigades]);
 
   // Фактические закрытые смены по датам (для бейджа с часами и fallback-карточки).
-  // За день может быть несколько смен: храним их все, чтобы ничего не потерять.
-  const factByDate = useMemo(() => {
-    const map = new Map<
-      string,
-      { shifts: ShiftRecord[]; totalHours: number; count: number }
-    >();
-    for (const s of history) {
-      const duration = shiftDurationHours(s);
-      const prev = map.get(s.work_date);
-      if (!prev) {
-        map.set(s.work_date, { shifts: [s], totalHours: duration, count: 1 });
-      } else {
-        map.set(s.work_date, {
-          shifts: [...prev.shifts, s],
-          totalHours: Math.round((prev.totalHours + duration) * 10) / 10,
-          count: prev.count + 1,
-        });
-      }
-    }
-    return map;
-  }, [history]);
-
-  // Сводит данные нескольких смен одного дня: бригады, бригадиры, состав, заметки.
-  function factGroupsOf(fact: { shifts: ShiftRecord[] }) {
-    const brigadeIds: number[] = [];
-    const brigadierIds: number[] = [];
-    const memberIds: number[] = [];
-    const notes: string[] = [];
-    for (const s of fact.shifts) {
-      if (s.brigade_id !== null && !brigadeIds.includes(s.brigade_id)) {
-        brigadeIds.push(s.brigade_id);
-      }
-      if (s.brigadier_id > 0 && !brigadierIds.includes(s.brigadier_id)) {
-        brigadierIds.push(s.brigadier_id);
-      }
-      for (const m of s.members) {
-        if (!memberIds.includes(m.employee_id)) memberIds.push(m.employee_id);
-      }
-      const note = s.note?.trim();
-      if (note && !notes.includes(note)) notes.push(note);
-    }
-    return { brigadeIds, brigadierIds, memberIds, notes };
-  }
+  const factByDate = useMemo(() => buildFactByDate(history), [history]);
 
   const monthAssignedCount = useMemo(() => {
     let count = 0;
@@ -4301,514 +4214,36 @@ export function ScheduleTab({
           })}
         </div>
 
-        <div className={styles.calGrid}>
-          {gridCells.map((cell, idx) => {
-            const entry = entriesMap[cell.isoDate] ?? null;
-            const fact = factByDate.get(cell.isoDate) ?? null;
-            const isToday = cell.isoDate === todayDate;
-            const isOpen = cell.isoDate === openDay;
+        <ScheduleMonthGrid
+          gridCells={gridCells}
+          entriesMap={entriesMap}
+          factByDate={factByDate}
+          todayDate={todayDate}
+          openDay={openDay}
+          activeShift={activeShift}
+          nowMs={nowMs}
+          workHoursRaw={workHoursRaw}
+          workingDaysSet={workingDaysSet}
+          brigadeById={brigadeById}
+          allEmpById={allEmpById}
+          brigadeThemeMap={brigadeThemeMap}
+          onSelectDay={handleCellClick}
+        />
 
-            // Факт из history важнее плана: показываем, что реально отработали.
-            // За день может быть несколько закрытых смен — собираем все.
-            const useFact = fact !== null;
-            const factGroups = useFact ? factGroupsOf(fact) : null;
-            const displayBrigadeIds = useFact
-              ? factGroups!.brigadeIds
-              : entry && entry.brigadeId !== null
-                ? [entry.brigadeId]
-                : [];
-            const displayBrigadierIds = useFact
-              ? factGroups!.brigadierIds
-              : entry && entry.brigadierId !== null
-                ? [entry.brigadierId]
-                : [];
-            const displayMemberIds = useFact
-              ? factGroups!.memberIds
-              : entry
-                ? entry.memberIds
-                : [];
-            const displayNote = useFact
-              ? factGroups!.notes.join(' · ') || null
-              : entry
-                ? entry.note
-                : null;
-            const isDayOff = !useFact && Boolean(entry?.isDayOff);
-            const isStoDefaultOff =
-              cell.inCurrentMonth &&
-              !entry &&
-              !factByDate.has(cell.isoDate) &&
-              !workingDaysSet.has(stoWeekdayFromIso(cell.isoDate));
-
-            const displayBrigs = displayBrigadeIds
-              .map((id) => brigadeById.get(id))
-              .filter((b): b is BrigadeRecord => Boolean(b));
-            const brig = displayBrigs[0] ?? null;
-            const brigTheme = brig
-              ? brigadeThemeMap.get(brig.id) ?? BRIGADE_THEMES[0]
-              : null;
-            const brigadeLabel =
-              displayBrigs.length > 0 ? displayBrigs.map((b) => b.name).join(' + ') : null;
-            const displayBrigadiers = displayBrigadierIds
-              .map((id) => allEmpById.get(id))
-              .filter((e): e is EmployeeRecord => Boolean(e));
-            const brigadierLabel = displayBrigadiers.map((e) => e.first_name).join(', ');
-            const displayMembers = displayMemberIds
-              .map((id) => allEmpById.get(id))
-              .filter((e): e is EmployeeRecord => Boolean(e));
-
-            const hasShiftData = !isDayOff && (brig !== null || displayMembers.length > 0);
-            const missingBrigadier = hasShiftData && displayBrigadiers.length === 0;
-
-            // На десктопе раскрываем саму ячейку inline; на мобилке рендерим компактную ячейку + bottom sheet ниже
-            const isPastDay = cell.isoDate < todayDate;
-            const pastHasContent = isPastDay && (Boolean(entry) || Boolean(fact));
-            const pastLocked = isPastDay && !pastHasContent;
-            const canAssignPlaceholder =
-              !isPastDay &&
-              cell.inCurrentMonth &&
-              cell.isoDate >= todayDate &&
-              !isDayOff &&
-              !isStoDefaultOff &&
-              !hasShiftData;
-
-            const cellAccent = isDayOff
-              ? '#94a3b8'
-              : brigTheme
-                ? brigTheme.dot
-                : hasShiftData
-                  ? '#f59e0b'
-                  : isToday
-                    ? '#facc15'
-                    : undefined;
-
-            const factHoursLabel = fact
-              ? fact.count > 1
-                ? fact.count + ' см. · ' + formatHours(fact.totalHours)
-                : formatHours(fact.totalHours)
-              : null;
-
-            const liveShiftToday =
-              isToday && activeShift && activeShift.work_date === cell.isoDate
-                ? activeShift
-                : null;
-            const liveActiveMembers = liveShiftToday
-              ? liveShiftToday.members.filter((m) => m.ended_at === null)
-              : [];
-            const livePausedToday =
-              liveActiveMembers.length > 0 &&
-              liveActiveMembers.every((m) => m.activePause !== null);
-            const liveHoursToday = liveShiftToday
-              ? shiftDurationHours(liveShiftToday, nowMs > 0 ? nowMs : undefined)
-              : 0;
-
-            const collapsedContent = !cell.inCurrentMonth ? (
-              <span className={styles.calCellTop}>
-                <span className={styles.calDayNum}>{cell.dayNum}</span>
-              </span>
-            ) : (
-              <>
-                <span className={styles.calCellTop}>
-                  <span
-                    className={isToday ? styles.calDayNumToday : styles.calDayNum}
-                  >
-                    {cell.dayNum}
-                  </span>
-                  {liveShiftToday ? (
-                    <span
-                      className={
-                        livePausedToday ? styles.calLivePillPause : styles.calLivePill
-                      }
-                      title={
-                        (livePausedToday ? 'Смена на паузе: ' : 'Смена идёт: ') +
-                        formatHours(liveHoursToday)
-                      }
-                    >
-                      <span
-                        className={
-                          livePausedToday ? styles.calLiveDotPause : styles.calLiveDot
-                        }
-                        aria-hidden="true"
-                      />
-                      {livePausedToday ? 'Пауза' : 'Идёт'} · {formatHours(liveHoursToday)}
-                    </span>
-                  ) : factHoursLabel ? (
-                    <span
-                      className={styles.calFactHours}
-                      title={
-                        fact!.count > 1
-                          ? 'Смен за день: ' +
-                            fact!.count +
-                            ' · ' +
-                            formatHours(fact!.totalHours)
-                          : 'Закрытая смена: ' + formatHours(fact!.totalHours)
-                      }
-                    >
-                      {factHoursLabel}
-                    </span>
-                  ) : isStoDefaultOff ? (
-                    <span className={styles.calStoOffCorner}>
-                      <span className={styles.calStoOffFull}>Выходной</span>
-                      <span className={styles.calStoOffShort}>Вых.</span>
-                    </span>
-                  ) : canAssignPlaceholder ? (
-                    <span className={styles.calPlusBtn} aria-hidden="true">
-                      +
-                    </span>
-                  ) : null}
-                </span>
-
-                <span className={styles.calCellBody}>
-                  {isDayOff ? (
-                    <span className={styles.calDayOffTag}>СТО закрыто</span>
-                  ) : isStoDefaultOff ? null : hasShiftData ? (
-                    <>
-                      <span className={styles.calCellMid}>
-                        {brigadeLabel ? (
-                          <span className={styles.calBrigName} title={brigadeLabel}>
-                            {brigadeLabel}
-                          </span>
-                        ) : (
-                          <span className={styles.calNeutralBadge}>
-                            {useFact ? 'Смена по факту' : 'Свободный состав'}
-                          </span>
-                        )}
-                        {displayBrigadiers.length > 0 ? (
-                          <span className={styles.calBrigadierLine}>
-                            Бриг. {brigadierLabel}
-                          </span>
-                        ) : missingBrigadier ? (
-                          <span className={styles.calNoBrigText}>Нет бригадира</span>
-                        ) : null}
-                        {!useFact &&
-                          entry &&
-                          (() => {
-                            const cellWin = resolvePlannedShiftWindow({
-                              dateYmd: cell.isoDate,
-                              workHoursRaw,
-                              plannedStartTime: entry.plannedStartTime,
-                              plannedEndTime: entry.plannedEndTime,
-                            });
-                            if (!cellWin || !cellWin.isCustom) return null;
-                            return (
-                              <span
-                                className={styles.calCustomHoursTag}
-                                title="Изменённое время смены"
-                              >
-                                {formatShiftWindowRange(cellWin)}
-                              </span>
-                            );
-                          })()}
-                      </span>
-
-                      <span className={styles.calCellFoot}>
-                        {displayMembers.length > 0 && (
-                          <span className={styles.calAvatarsRow}>
-                            <span className={styles.calAvatarStack}>
-                              {displayMembers.slice(0, 3).map((m) => (
-                                <span key={m.id} className={styles.calAvatarItem}>
-                                  <EmployeeAvatar
-                                    firstName={m.first_name}
-                                    lastName={m.last_name}
-                                    avatarUrl={m.avatar_url}
-                                    tone={roleTone(m.role)}
-                                    size="xs"
-                                  />
-                                </span>
-                              ))}
-                              {displayMembers.length > 3 && (
-                                <span className={styles.calAvatarMore}>
-                                  +{displayMembers.length - 3}
-                                </span>
-                              )}
-                            </span>
-                            <span className={styles.calMastersText}>
-                              {displayMembers.length} маст.
-                            </span>
-                          </span>
-                        )}
-                        {displayNote && (
-                          <span className={styles.calNoteLine} title={displayNote}>
-                            {displayNote}
-                          </span>
-                        )}
-                      </span>
-                    </>
-                  ) : null}
-                </span>
-              </>
-            );
-
-            const isFilledVisual =
-              cell.inCurrentMonth && (hasShiftData || isDayOff || Boolean(fact));
-
-            const baseCellClass = [
-              styles.calCell,
-              !cell.inCurrentMonth ? styles.calCellOutside : '',
-              isStoDefaultOff && cell.inCurrentMonth ? styles.calCellStoOff : '',
-              pastLocked && cell.inCurrentMonth ? styles.calCellPast : '',
-              pastHasContent && cell.inCurrentMonth ? styles.calCellPastHasData : '',
-              canAssignPlaceholder ? styles.calCellAssignable : '',
-              isDayOff ? styles.calCellDayOff : '',
-              hasShiftData || Boolean(fact) ? styles.calCellFilled : '',
-              fact ? styles.calCellFact : '',
-              isToday ? styles.calCellToday : '',
-              isOpen ? styles.calCellSelected : '',
-              isFilledVisual && !isOpen && !pastLocked ? styles.calCellLift : '',
-            ]
-              .filter(Boolean)
-              .join(' ');
-
-            const cellStyle = cellAccent && isFilledVisual
-              ? ({ ['--cell-accent']: cellAccent } as CSSProperties)
-              : undefined;
-
-            return (
-              <div key={cell.isoDate} className={styles.calCellWrap}>
-                <button
-                  type="button"
-                  data-cal-cell="true"
-                  className={baseCellClass}
-                  style={cellStyle}
-                  disabled={pastLocked}
-                  aria-disabled={pastLocked || undefined}
-                  onClick={() => handleCellClick(cell.isoDate)}
-                >
-                  {collapsedContent}
-                </button>
-
-              </div>
-            );
-          })}
-        </div>
-
-
-        <div className={styles.calWeek} aria-label="Неделя графика">
-          {weekDays.map((isoDate) => {
-            const entry = entriesMap[isoDate] ?? null;
-            const fact = factByDate.get(isoDate) ?? null;
-            const isToday = isoDate === todayDate;
-            const isOpen = isoDate === openDay;
-            const useFact = fact !== null;
-            const factGroups = useFact ? factGroupsOf(fact) : null;
-            const displayBrigadeIds = useFact
-              ? factGroups!.brigadeIds
-              : entry && entry.brigadeId !== null
-                ? [entry.brigadeId]
-                : [];
-            const displayBrigadierIds = useFact
-              ? factGroups!.brigadierIds
-              : entry && entry.brigadierId !== null
-                ? [entry.brigadierId]
-                : [];
-            const displayMemberIds = useFact
-              ? factGroups!.memberIds
-              : entry
-                ? entry.memberIds
-                : [];
-            const displayNote = useFact
-              ? factGroups!.notes.join(' · ') || null
-              : entry
-                ? entry.note
-                : null;
-            const isDayOff = !useFact && Boolean(entry?.isDayOff);
-            const isStoDefaultOff =
-              !entry &&
-              !fact &&
-              !workingDaysSet.has(stoWeekdayFromIso(isoDate));
-            const displayBrigs = displayBrigadeIds
-              .map((id) => brigadeById.get(id))
-              .filter((b): b is BrigadeRecord => Boolean(b));
-            const brig = displayBrigs[0] ?? null;
-            const brigTheme = brig
-              ? brigadeThemeMap.get(brig.id) ?? BRIGADE_THEMES[0]
-              : null;
-            const brigadeLabel =
-              displayBrigs.length > 0 ? displayBrigs.map((b) => b.name).join(' + ') : null;
-            const displayBrigadiers = displayBrigadierIds
-              .map((id) => allEmpById.get(id))
-              .filter((e): e is EmployeeRecord => Boolean(e));
-            const brigadierLabel = displayBrigadiers.map((e) => e.first_name).join(', ');
-            const displayMembers = displayMemberIds
-              .map((id) => allEmpById.get(id))
-              .filter((e): e is EmployeeRecord => Boolean(e));
-            const hasShiftData =
-              !isDayOff && (brig !== null || displayMembers.length > 0);
-            const missingBrigadier = hasShiftData && displayBrigadiers.length === 0;
-            const liveShiftToday =
-              isToday && activeShift && activeShift.work_date === isoDate
-                ? activeShift
-                : null;
-            const liveActiveMembers = liveShiftToday
-              ? liveShiftToday.members.filter((m) => m.ended_at === null)
-              : [];
-            const livePausedToday =
-              liveActiveMembers.length > 0 &&
-              liveActiveMembers.every((m) => m.activePause !== null);
-            const liveHoursToday = liveShiftToday
-              ? shiftDurationHours(liveShiftToday, nowMs > 0 ? nowMs : undefined)
-              : 0;
-            const isPastDay = isoDate < todayDate;
-            const pastHasContent =
-              isPastDay && (Boolean(entry) || Boolean(fact));
-            const pastLocked = isPastDay && !pastHasContent;
-            const canAssignPlaceholder =
-              !isPastDay &&
-              isoDate >= todayDate &&
-              !isDayOff &&
-              !isStoDefaultOff &&
-              !hasShiftData;
-            const factHoursLabel = fact
-              ? fact.count > 1
-                ? fact.count + ' см. · ' + formatHours(fact.totalHours)
-                : formatHours(fact.totalHours)
-              : null;
-            const cellAccent = isDayOff
-              ? '#94a3b8'
-              : brigTheme
-                ? brigTheme.dot
-                : hasShiftData
-                  ? '#f59e0b'
-                  : isToday
-                    ? '#facc15'
-                    : undefined;
-
-            let midLabel = 'Не назначено';
-            if (isDayOff || isStoDefaultOff) midLabel = 'Выходной СТО';
-            else if (brigadeLabel) midLabel = brigadeLabel;
-            else if (hasShiftData)
-              midLabel = useFact ? 'Смена по факту' : 'Свободный состав';
-
-            const rowClass = [
-              styles.calWeekRow,
-              isToday ? styles.calWeekRowToday : '',
-              isOpen ? styles.calWeekRowSelected : '',
-              pastLocked ? styles.calWeekRowMuted : '',
-              hasShiftData || Boolean(fact) || isDayOff
-                ? styles.calWeekRowFilled
-                : '',
-              isStoDefaultOff ? styles.calWeekRowStoOff : '',
-              canAssignPlaceholder && !isToday ? styles.calWeekRowAssignable : '',
-            ]
-              .filter(Boolean)
-              .join(' ');
-
-            return (
-              <button
-                key={'week-' + isoDate}
-                type="button"
-                className={rowClass}
-                style={
-                  cellAccent && (hasShiftData || isDayOff || Boolean(fact))
-                    ? ({ ['--cell-accent']: cellAccent } as CSSProperties)
-                    : undefined
-                }
-                disabled={pastLocked}
-                aria-disabled={pastLocked || undefined}
-                onClick={() => handleCellClick(isoDate)}
-              >
-                <span className={styles.calWeekDayCol}>
-                  <span
-                    className={
-                      isToday
-                        ? styles.calWeekDayLabelToday
-                        : styles.calWeekDayLabel
-                    }
-                  >
-                    {formatWeekDayLabel(isoDate)}
-                  </span>
-                  {isToday ? (
-                    <span className={styles.calWeekTodayBadge}>Сегодня</span>
-                  ) : null}
-                </span>
-
-                <span className={styles.calWeekMid}>
-                  {brig && brigTheme ? (
-                    <span className={styles.calWeekBrigLine}>
-                      <span
-                        className={styles.chipDot}
-                        style={{ background: brigTheme.dot }}
-                        aria-hidden="true"
-                      />
-                      <span className={styles.calWeekBrigName}>{midLabel}</span>
-                    </span>
-                  ) : midLabel === 'Не назначено' ? (
-                    <span className={styles.calWeekEmpty}>{midLabel}</span>
-                  ) : (
-                    <span className={styles.calWeekBrigName}>{midLabel}</span>
-                  )}
-                  {displayBrigadiers.length > 0 && !isDayOff && !isStoDefaultOff ? (
-                    <span className={styles.calWeekSub}>
-                      Бриг. {brigadierLabel}
-                    </span>
-                  ) : missingBrigadier && !isDayOff && !isStoDefaultOff ? (
-                    <span className={styles.calNoBrigText}>Нет бригадира</span>
-                  ) : null}
-                  {displayNote ? (
-                    <span className={styles.calWeekNote} title={displayNote}>
-                      {displayNote}
-                    </span>
-                  ) : null}
-                </span>
-
-                <span className={styles.calWeekSide}>
-                  <span className={styles.calWeekRightTop}>
-                    {liveShiftToday ? (
-                      <span
-                        className={
-                          livePausedToday ? styles.calLivePillPause : styles.calLivePill
-                        }
-                      >
-                        <span
-                          className={
-                            livePausedToday ? styles.calLiveDotPause : styles.calLiveDot
-                          }
-                          aria-hidden="true"
-                        />
-                        {livePausedToday ? 'На паузе' : 'Смена идёт'} ·{' '}
-                        {formatHours(liveHoursToday)}
-                      </span>
-                    ) : factHoursLabel ? (
-                      <span className={styles.calFactHours}>{factHoursLabel}</span>
-                    ) : null}
-                    {canAssignPlaceholder ? (
-                      <span className={styles.calWeekAssign}>
-                        <span className={styles.calWeekAssignFull}>+ Назначить</span>
-                        <span className={styles.calWeekAssignShort}>+</span>
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className={styles.calWeekRight}>
-                    {displayMembers.length > 0 && !isDayOff ? (
-                      <>
-                        <span className={styles.calWeekAvatarStack}>
-                          {displayMembers.slice(0, 3).map((m) => (
-                            <span key={m.id} className={styles.calWeekAvatarItem}>
-                              <EmployeeAvatar
-                                firstName={m.first_name}
-                                lastName={m.last_name}
-                                avatarUrl={m.avatar_url}
-                                tone={roleTone(m.role)}
-                                size="xs"
-                              />
-                            </span>
-                          ))}
-                          {displayMembers.length > 3 ? (
-                            <span className={styles.calWeekAvatarMore}>
-                              +{displayMembers.length - 3}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className={styles.calWeekMastersText}>
-                          {displayMembers.length} маст.
-                        </span>
-                      </>
-                    ) : null}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <ScheduleWeekList
+          weekDays={weekDays}
+          entriesMap={entriesMap}
+          factByDate={factByDate}
+          todayDate={todayDate}
+          openDay={openDay}
+          activeShift={activeShift}
+          nowMs={nowMs}
+          workingDaysSet={workingDaysSet}
+          brigadeById={brigadeById}
+          allEmpById={allEmpById}
+          brigadeThemeMap={brigadeThemeMap}
+          onSelectDay={handleCellClick}
+        />
       </div>
 
       {renderDayDrawer()}

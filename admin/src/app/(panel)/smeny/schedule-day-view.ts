@@ -3,7 +3,7 @@ import type { BrigadeRecord } from '@/lib/brigades-store';
 import type { ShiftRecord } from '@/lib/shifts-store';
 import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
 import { stoWeekdayFromIso } from '@/lib/smeny-week';
-import { formatHours, shiftDurationHours } from './smeny-helpers';
+import { formatHours, pluralShifts, shiftDurationHours } from './smeny-helpers';
 
 /**
  * Чистая логика отображения дня календаря Графика: что показать вместо плана
@@ -248,7 +248,7 @@ export function buildScheduleDayDisplay(
 
   const factHoursLabel = fact
     ? fact.count > 1
-      ? fact.count + ' см. · ' + formatHours(fact.totalHours)
+      ? pluralShifts(fact.count) + ' · ' + formatHours(fact.totalHours)
       : formatHours(fact.totalHours)
     : null;
 

@@ -22,7 +22,7 @@ import {
   saveScheduleDayAction,
   type ScheduleMonthResult,
 } from './actions';
-import { empFullName, formatDurationMinutes, formatHours, formatMinskTime, pluralMasters, roleTone, formatMonthTitle, shiftMonth, shiftDurationHours } from './smeny-helpers';
+import { empFullName, formatDurationMinutes, formatHours, formatMinskTime, pluralMasters, pluralShifts, roleTone, formatMonthTitle, shiftMonth, shiftDurationHours } from './smeny-helpers';
 import {
   formatShiftDurationShort,
   formatShiftWindowRange,
@@ -1562,16 +1562,6 @@ export function ScheduleTab({
     withLeaveGuard(backFromManualPanelNow);
   }
 
-  function pluralShifts(n: number): string {
-    const mod10 = n % 10;
-    const mod100 = n % 100;
-    if (mod10 === 1 && mod100 !== 11) return n + ' смена';
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) {
-      return n + ' смены';
-    }
-    return n + ' смен';
-  }
-
   function clearComposerSelection() {
     setDayMemberIds([]);
     setDayBrigadierId(null);
@@ -2208,7 +2198,7 @@ export function ScheduleTab({
         {isoDate === todayDate && dayHistory.length > 0 && (
           <div className={styles.dayDrawerTodayFact}>
             <span>
-              Сегодня проведено: {dayHistory.length} см. · {formatHours(dayHistoryHours)}
+              Сегодня проведено: {pluralShifts(dayHistory.length)} · {formatHours(dayHistoryHours)}
             </span>
             {onOpenHistoryShift && (
               <button
@@ -2332,7 +2322,7 @@ export function ScheduleTab({
         {isoDate === todayDate && dayHistory.length > 0 && (
           <div className={styles.dayDrawerTodayFact}>
             <span>
-              Сегодня проведено: {dayHistory.length} см. · {formatHours(dayHistoryHours)}
+              Сегодня проведено: {pluralShifts(dayHistory.length)} · {formatHours(dayHistoryHours)}
             </span>
             {onOpenHistoryShift && (
               <button
@@ -3528,7 +3518,7 @@ export function ScheduleTab({
                         <circle cx="12" cy="12" r="3" />
                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                       </svg>
-                      <span>Настройки</span>
+                      <span>Изменить план</span>
                     </button>
                     <button
                       type="button"
@@ -3914,7 +3904,7 @@ export function ScheduleTab({
             <header className={styles.dayDrawerHead}>
               <div className={styles.dayDrawerHeadTop}>
                 <div className={[styles.dayDrawerAppTitleRow, styles.dayDrawerAppTitleStack].join(' ')}>
-                  <span className={styles.dayDrawerAppTitle}>Заполнить месяц</span>
+                  <span className={styles.dayDrawerAppTitle}>План месяца</span>
                   <span className={styles.dayDrawerAppSub}>{formatMonthTitle(month)}</span>
                 </div>
                 <button

@@ -129,10 +129,6 @@ export function ScheduleMonthGrid({
                   <span className={styles.calStoOffFull}>Выходной</span>
                   <span className={styles.calStoOffShort}>Вых.</span>
                 </span>
-              ) : canAssignPlaceholder ? (
-                <span className={styles.calPlusBtn} aria-hidden="true">
-                  +
-                </span>
               ) : null}
             </span>
 
@@ -212,6 +208,8 @@ export function ScheduleMonthGrid({
                     )}
                   </span>
                 </>
+              ) : canAssignPlaceholder ? (
+                <span className={styles.calEmptyCta}>+ Назначить смену</span>
               ) : null}
             </span>
           </>

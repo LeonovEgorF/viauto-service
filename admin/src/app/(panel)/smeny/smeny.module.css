@@ -14546,3 +14546,22 @@
 .leaveConfirmLeave:hover {
   background: rgba(239, 68, 68, 0.2);
 }
+
+/* CTA пустого дня в месячной сетке */
+.calEmptyCta {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t3);
+  opacity: 0.85;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+.calCellAssignable:hover .calEmptyCta,
+.calCellAssignable:focus-visible .calEmptyCta {
+  color: var(--t1);
+  opacity: 1;
+}

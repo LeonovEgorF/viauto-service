@@ -2230,10 +2230,10 @@
 
 .calCell:hover:not(:disabled) {
   background: linear-gradient(180deg, #1e222d 0%, #191c25 100%);
-  border-color: rgba(250, 204, 21, 0.38);
+  border-color: rgba(236, 237, 238, 0.22);
   box-shadow:
     0 6px 18px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(250, 204, 21, 0.12);
+    inset 0 1px 0 rgba(236, 237, 238, 0.08);
 }
 
 .calCellOutside {
@@ -2256,16 +2256,18 @@
 }
 
 .calCellToday {
-  border-color: rgba(250, 204, 21, 0.36);
+  border-color: rgba(250, 204, 21, 0.3);
   box-shadow:
     0 2px 8px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(250, 204, 21, 0.35);
+    inset 0 1px 0 rgba(250, 204, 21, 0.2);
 }
 
 .calCellSelected {
-  border-color: #f5c542;
-  box-shadow: inset 0 0 0 1px rgba(245, 197, 66, 0.4);
-  background: rgba(245, 197, 66, 0.1);
+  border-color: rgba(236, 237, 238, 0.45);
+  box-shadow:
+    inset 0 0 0 1px rgba(236, 237, 238, 0.25),
+    0 0 0 1px rgba(236, 237, 238, 0.12);
+  background: rgba(236, 237, 238, 0.06);
 }
 
 .calCellTop {
@@ -2576,11 +2578,11 @@
 .calCellSelected.calCellDayOff {
   transform: none;
   background: linear-gradient(180deg, #252a37 0%, #1f232e 100%);
-  border-color: rgba(250, 204, 21, 0.48);
+  border-color: rgba(236, 237, 238, 0.45);
   box-shadow:
     0 4px 14px rgba(0, 0, 0, 0.34),
-    inset 0 0 0 1px rgba(250, 204, 21, 0.28),
-    inset 0 1px 0 rgba(250, 204, 21, 0.2);
+    inset 0 0 0 1px rgba(236, 237, 238, 0.22),
+    inset 0 1px 0 rgba(236, 237, 238, 0.1);
 }
 
 .calCellPast {
@@ -2651,10 +2653,10 @@
 
 .calCellAssignable:hover:not(:disabled) {
   background: linear-gradient(180deg, #1e222d 0%, #191c25 100%);
-  border-color: rgba(250, 204, 21, 0.38);
+  border-color: rgba(236, 237, 238, 0.22);
   box-shadow:
     0 6px 18px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(250, 204, 21, 0.12);
+    inset 0 1px 0 rgba(236, 237, 238, 0.08);
 }
 
 @keyframes cellExpand {
@@ -4885,8 +4887,8 @@
   }
 
   .calWeekRowSelected {
-    border-color: rgba(250, 204, 21, 0.45);
-    box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.18);
+    border-color: rgba(236, 237, 238, 0.42);
+    box-shadow: inset 0 0 0 1px rgba(236, 237, 238, 0.16);
   }
 
   .calWeekRowMuted {
@@ -4931,9 +4933,13 @@
     border-color: rgba(255, 255, 255, 0.14);
   }
 
-  .calWeekRowToday:hover:not(:disabled),
-  .calWeekRowSelected:hover:not(:disabled) {
+  .calWeekRowToday:hover:not(:disabled) {
     border-color: rgba(250, 204, 21, 0.6);
+    border-style: solid;
+  }
+
+  .calWeekRowSelected:hover:not(:disabled) {
+    border-color: rgba(236, 237, 238, 0.5);
     border-style: solid;
   }
 
@@ -4953,7 +4959,7 @@
   }
 
   .calWeekDayLabelToday {
-    color: #facc15;
+    color: #f1f5f9;
   }
 
   .calWeekTodayBadge {

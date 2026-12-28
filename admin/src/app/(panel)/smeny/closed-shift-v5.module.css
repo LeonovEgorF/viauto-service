@@ -1,8 +1,8 @@
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 70fr) minmax(290px, 30fr);
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
   min-width: 0;
 }
 
@@ -20,10 +20,10 @@
   content: '';
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
+  left: 1px;
+  right: 1px;
   height: 2px;
-  border-radius: 16px 16px 0 0;
+  border-radius: 15px 15px 0 0;
   background: linear-gradient(90deg, rgba(245, 180, 0, 0.65) 0%, rgba(245, 180, 0, 0.12) 60%, transparent 100%);
   pointer-events: none;
 }
@@ -594,15 +594,21 @@
   background: #111317;
 }
 
-.launchBar {
+.launchZone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line2);
+}
+
+.launchStatus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  border-radius: 13px;
-  background: var(--s2);
-  border: 1px solid var(--line2);
+  gap: 12px;
+  min-width: 0;
 }
 
 .launchLeft {
@@ -623,7 +629,7 @@
   height: 28px;
   border-radius: 50%;
   background: var(--s3);
-  border: 2px solid var(--s2);
+  border: 2px solid var(--s1);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -656,10 +662,29 @@
   flex-shrink: 0;
 }
 
-.launchSub {
-  font-size: 12px;
-  color: var(--t3);
-  margin-top: 2px;
+.warnDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f5b84c;
+  flex-shrink: 0;
+}
+
+.launchMeta {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t2);
+  white-space: nowrap;
+}
+
+.launchBlockReason {
+  flex-shrink: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f5b84c;
+  text-align: right;
 }
 
 .primaryBtn {
@@ -688,10 +713,38 @@
   box-shadow: none;
 }
 
+.launchBtn {
+  width: 100%;
+  min-height: 52px;
+  height: 52px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(245, 180, 0, 0.22);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.launchBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 30px rgba(245, 180, 0, 0.36);
+  filter: brightness(1.04);
+}
+
+.launchBtn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.launchBtn:disabled {
+  box-shadow: none;
+  transform: none;
+}
+
 .launchHint {
-  margin: 10px 0 0;
+  margin: 0;
   font-size: 12px;
   color: var(--t3);
+  text-align: center;
 }
 
 .errorBar {
@@ -730,8 +783,19 @@
   flex-direction: column;
   gap: 14px;
   min-width: 0;
-  align-self: start;
-  height: auto;
+  align-self: stretch;
+  height: 100%;
+}
+
+.side > .widget:last-child {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.side > .widget:last-child .planList {
+  justify-content: flex-start;
+  gap: 8px;
 }
 
 .widget {
@@ -977,17 +1041,37 @@
     min-height: 54px;
   }
 
-  .launchBar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    padding: 12px;
+  .launchStatus {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 4px;
+  }
+
+  .launchTitle {
+    align-items: flex-start;
+    line-height: 1.35;
+  }
+
+  .launchTitle .okDot,
+  .launchTitle .warnDot {
+    margin-top: 6px;
+  }
+
+  .launchMeta,
+  .launchBlockReason {
+    white-space: normal;
   }
 
   .primaryBtn {
     width: 100%;
     height: 48px;
     font-size: 15px;
+  }
+
+  .launchBtn {
+    min-height: 52px;
+    height: 52px;
+    font-size: 15.5px;
   }
 
   .launchHint {
@@ -1007,49 +1091,239 @@
 @media (max-width: 640px) {
   .stickyFoot {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
     position: sticky;
     bottom: 0;
     z-index: 5;
-    margin-top: 12px;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    margin-top: 14px;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
     border-radius: 14px 14px 0 0;
     background: rgba(21, 24, 28, 0.96);
     border: 1px solid var(--line2);
+    border-bottom: none;
     box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
   }
 
-  .stickyFoot .primaryBtn {
-    width: auto;
-    min-width: 148px;
-    height: 44px;
-    padding: 0 14px;
-    font-size: 14px;
-  }
-
-  .stickyMeta {
-    display: flex;
-    flex-direction: column;
+  .stickyFoot .launchBtn {
+    width: 100%;
     min-width: 0;
-  }
-
-  .stickyTitle {
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--t1);
-  }
-
-  .stickySub {
-    font-size: 12px;
-    color: var(--t3);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-height: 48px;
+    height: 48px;
+    padding: 0 16px;
+    font-size: 15px;
   }
 
   .manualLaunchBar {
     display: none;
+  }
+}
+
+.bottomWide {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.activityPane,
+.recentPane {
+  padding: 16px 20px 18px;
+  min-width: 0;
+}
+
+.recentPane {
+  border-left: 1px solid var(--line);
+}
+
+.bottomHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  min-height: 28px;
+}
+
+.bottomSummary {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t2);
+  white-space: nowrap;
+}
+
+.bars {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+}
+
+.barCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.barTrack {
+  width: 100%;
+  height: 128px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.barFill {
+  width: 100%;
+  max-width: 28px;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, #f5c542 0%, var(--acc) 100%);
+  box-shadow: 0 0 14px rgba(245, 180, 0, 0.16);
+}
+
+.barEmpty {
+  width: 100%;
+  max-width: 28px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.barDay {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--t3);
+  line-height: 1;
+}
+
+.barDayToday {
+  color: var(--acc);
+  font-weight: 700;
+}
+
+.barDot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: transparent;
+  margin-top: -2px;
+}
+
+.barDotToday {
+  background: var(--acc);
+}
+
+.recentList {
+  display: flex;
+  flex-direction: column;
+}
+
+.recentRow {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 4px;
+  border: none;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font-family: var(--ui);
+  text-align: left;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+.recentRow:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.recentDate {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t1);
+  white-space: nowrap;
+}
+
+.recentMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.recentTeam {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--t1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recentSub {
+  font-size: 12px;
+  color: var(--t3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recentHours {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t2);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .bottomWide {
+    grid-template-columns: 1fr;
+  }
+
+  .recentPane {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 640px) {
+  .activityPane,
+  .recentPane {
+    padding: 14px 14px 16px;
+  }
+
+  .bars {
+    gap: 3px;
+  }
+
+  .barTrack {
+    height: 96px;
+  }
+
+  .barFill,
+  .barEmpty {
+    max-width: 16px;
+  }
+
+  .barDay {
+    font-size: 10px;
+  }
+
+  .recentRow {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 9px 0;
   }
 }

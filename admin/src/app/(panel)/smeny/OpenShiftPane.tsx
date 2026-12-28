@@ -34,6 +34,7 @@ import {
   pluralMasters,
   pluralShifts,
 } from './smeny-helpers';
+import { shiftManHours } from '@/lib/shift-history';
 import styles from './closed-shift-v5.module.css';
 
 interface OpenShiftPaneProps {
@@ -71,6 +72,13 @@ function CalendarIcon() {
       <path d="M16 2v4M8 2v4M3 10h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
+}
+
+
+function shiftYmdMinus(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d - days, 12));
+  return dt.toISOString().slice(0, 10);
 }
 
 export function OpenShiftPane({
@@ -459,6 +467,33 @@ export function OpenShiftPane({
     ? formatShiftDurationShort(todayPlanWindow.durationMinutes)
     : null;
 
+  const recentShifts = history.slice(0, 3);
+  const activityDays = (() => {
+    const byDate = new Map<string, { hours: number; count: number }>();
+    for (const shift of history) {
+      const cur = byDate.get(shift.work_date) ?? { hours: 0, count: 0 };
+      cur.hours += shiftManHours(shift);
+      cur.count += 1;
+      byDate.set(shift.work_date, cur);
+    }
+    const days: { date: string; hours: number; count: number; isToday: boolean }[] = [];
+    for (let i = 13; i >= 0; i -= 1) {
+      const date = shiftYmdMinus(todayDate, i);
+      const cur = byDate.get(date);
+      days.push({
+        date,
+        hours: Math.round((cur?.hours ?? 0) * 10) / 10,
+        count: cur?.count ?? 0,
+        isToday: date === todayDate,
+      });
+    }
+    return days;
+  })();
+  const activityShiftCount = activityDays.reduce((sum, day) => sum + day.count, 0);
+  const activityHours =
+    Math.round(activityDays.reduce((sum, day) => sum + day.hours, 0) * 10) / 10;
+  const activityMax = Math.max(1, ...activityDays.map((day) => day.hours));
+
   const previousShift = history[0] ?? null;
 
   const absentTodayRows = useMemo(() => {
@@ -576,6 +611,46 @@ export function OpenShiftPane({
       </div>
     );
   }
+
+  const scheduleBlockReason = scheduleHint();
+  const manualBlockReason = manualHint();
+  const manualTeamLabel =
+    selectedBrigadeId !== null
+      ? brigadeById.get(selectedBrigadeId)?.name ?? 'Свободный состав'
+      : sourceKey === 'plan'
+        ? todayPlanInfo?.brigadeName ?? 'Свободный состав'
+        : 'Свободный состав';
+
+  const manualLaunchStatus = (
+    <div className={styles.launchStatus}>
+      <div className={styles.launchLeft}>
+        <span className={styles.avatarStack} aria-hidden="true">
+          {selectedEmployees.slice(0, 4).map((emp) => (
+            <span key={emp.id}>{empInitials(emp)}</span>
+          ))}
+        </span>
+        <div className={styles.launchTitle}>
+          <span
+            className={manualBlockReason ? styles.warnDot : styles.okDot}
+            aria-hidden="true"
+          />
+          <span>
+            {manualBlockReason ? '' : 'Готово к запуску: '}
+            {manualTeamLabel}
+            {brigadierEmp ? ' · Бригадир ' + empFullName(brigadierEmp) : ''}
+          </span>
+        </div>
+      </div>
+      {manualBlockReason ? (
+        <div className={styles.launchBlockReason}>{manualBlockReason}</div>
+      ) : (
+        <div className={styles.launchMeta}>
+          {windowRange ? windowRange + ' · ' : ''}
+          {pluralMasters(memberIds.length)}
+        </div>
+      )}
+    </div>
+  );
 
   const launchCaption = (
     <p className={styles.launchHint}>
@@ -705,29 +780,40 @@ export function OpenShiftPane({
                   </div>
                 ) : null}
 
-                <div className={styles.launchBar}>
-                  <div className={styles.launchLeft}>
-                    <span className={styles.avatarStack} aria-hidden="true">
-                      {scheduleMembers.slice(0, 4).map((emp) => (
-                        <span key={emp.id}>{empInitials(emp)}</span>
-                      ))}
-                    </span>
-                    <div>
+                <div className={styles.launchZone}>
+                  <div className={styles.launchStatus}>
+                    <div className={styles.launchLeft}>
+                      <span className={styles.avatarStack} aria-hidden="true">
+                        {scheduleMembers.slice(0, 4).map((emp) => (
+                          <span key={emp.id}>{empInitials(emp)}</span>
+                        ))}
+                      </span>
                       <div className={styles.launchTitle}>
-                        <span className={styles.okDot} aria-hidden="true" />
-                        Готово к запуску: {scheduleTeamLabel}
-                      </div>
-                      <div className={styles.launchSub}>
-                        {scheduleBrigadier
-                          ? 'Бригадир: ' + empFullName(scheduleBrigadier) + ' · '
-                          : ''}
-                        {pluralMasters(scheduleMembers.length)}
+                        <span
+                          className={scheduleBlockReason ? styles.warnDot : styles.okDot}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {scheduleBlockReason ? '' : 'Готово к запуску: '}
+                          {scheduleTeamLabel}
+                          {scheduleBrigadier
+                            ? ' · Бригадир ' + empFullName(scheduleBrigadier)
+                            : ''}
+                        </span>
                       </div>
                     </div>
+                    {scheduleBlockReason ? (
+                      <div className={styles.launchBlockReason}>{scheduleBlockReason}</div>
+                    ) : (
+                      <div className={styles.launchMeta}>
+                        {windowRange ? windowRange + ' · ' : ''}
+                        {pluralMasters(scheduleMembers.length)}
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
-                    className={styles.primaryBtn}
+                    className={[styles.primaryBtn, styles.launchBtn].join(' ')}
                     disabled={scheduleLaunchDisabled}
                     onClick={launchSchedule}
                   >
@@ -735,8 +821,8 @@ export function OpenShiftPane({
                       ? 'Открываем…'
                       : '▶ Открыть смену'}
                   </button>
+                  {launchCaption}
                 </div>
-                {scheduleHint() ? <p className={styles.launchHint}>{scheduleHint()}</p> : launchCaption}
               </>
             ) : (
               <div className={styles.emptyPlan}>
@@ -911,45 +997,24 @@ export function OpenShiftPane({
               </div>
             ) : null}
 
-            <div className={[styles.launchBar, styles.manualLaunchBar].join(' ')}>
-              <div className={styles.launchLeft}>
-                <span className={styles.avatarStack} aria-hidden="true">
-                  {selectedEmployees.slice(0, 4).map((emp) => (
-                    <span key={emp.id}>{empInitials(emp)}</span>
-                  ))}
-                </span>
-                <div>
-                  <div className={styles.launchTitle}>
-                    <span className={styles.okDot} aria-hidden="true" />
-                    Выбрано {pluralMasters(memberIds.length)}
-                    {windowRange ? ' · ' + windowRange : ''}
-                  </div>
-                  <div className={styles.launchSub}>
-                    {brigadierEmp ? 'Бригадир: ' + empFullName(brigadierEmp) : 'Бригадир не назначен'}
-                  </div>
-                </div>
-              </div>
+            <div className={[styles.launchZone, styles.manualLaunchBar].join(' ')}>
+              {manualLaunchStatus}
               <button
                 type="button"
-                className={styles.primaryBtn}
+                className={[styles.primaryBtn, styles.launchBtn].join(' ')}
                 disabled={manualLaunchDisabled}
                 onClick={handleOpenShift}
               >
                 {pending && launchSource === 'custom' ? 'Открываем…' : '▶ Открыть смену'}
               </button>
+              {launchCaption}
             </div>
-            {manualHint() ? <p className={styles.launchHint}>{manualHint()}</p> : launchCaption}
 
             <div className={styles.stickyFoot}>
-              <div className={styles.stickyMeta}>
-                <span className={styles.stickyTitle}>Выбрано {memberIds.length}</span>
-                <span className={styles.stickySub}>
-                  {brigadierEmp ? empFullName(brigadierEmp) : 'Бригадир не назначен'}
-                </span>
-              </div>
+              {manualLaunchStatus}
               <button
                 type="button"
-                className={styles.primaryBtn}
+                className={[styles.primaryBtn, styles.launchBtn].join(' ')}
                 disabled={manualLaunchDisabled}
                 onClick={handleOpenShift}
               >
@@ -1050,6 +1115,94 @@ export function OpenShiftPane({
           </div>
         </section>
       </aside>
+
+      <section className={styles.bottomWide} aria-label="Активность и последние смены">
+        <div className={styles.activityPane}>
+          <div className={styles.bottomHead}>
+            <h2 className={styles.widgetTitle}>Активность за 14 дней</h2>
+            <span className={styles.bottomSummary}>
+              {pluralShifts(activityShiftCount)} · {formatHours(activityHours)}
+            </span>
+          </div>
+          <div className={styles.bars}>
+            {activityDays.map((day) => (
+              <div
+                key={day.date}
+                className={styles.barCol}
+                title={
+                  formatPrevShiftDay(day.date) +
+                  ' · ' +
+                  formatHours(day.hours) +
+                  ' · ' +
+                  pluralShifts(day.count)
+                }
+              >
+                <div className={styles.barTrack}>
+                  {day.count > 0 ? (
+                    <span
+                      className={styles.barFill}
+                      style={{ height: Math.max(10, Math.round((day.hours / activityMax) * 100)) + '%' }}
+                    />
+                  ) : (
+                    <span className={styles.barEmpty} />
+                  )}
+                </div>
+                <span className={day.isToday ? [styles.barDay, styles.barDayToday].join(' ') : styles.barDay}>
+                  {Number(day.date.slice(8, 10))}
+                </span>
+                <span
+                  className={day.isToday ? [styles.barDot, styles.barDotToday].join(' ') : styles.barDot}
+                  aria-hidden="true"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className={styles.recentPane}>
+          <div className={styles.bottomHead}>
+            <h2 className={styles.widgetTitle}>Последние смены</h2>
+            <button type="button" className={styles.widgetBtn} onClick={() => onOpenHistory()}>
+              Вся история →
+            </button>
+          </div>
+          {recentShifts.length > 0 ? (
+            <div className={styles.recentList}>
+              {recentShifts.map((shift) => {
+                const brigadeName =
+                  shift.brigade_id !== null
+                    ? brigadeById.get(shift.brigade_id)?.name ?? 'Свободный состав'
+                    : 'Свободный состав';
+                const brigadier = allEmpById.get(shift.brigadier_id);
+                const sub = [
+                  brigadier ? 'Бригадир ' + empFullName(brigadier) : null,
+                  shift.members.length + ' чел.',
+                  shift.note ? shift.note : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                return (
+                  <button
+                    key={shift.id}
+                    type="button"
+                    className={styles.recentRow}
+                    onClick={() => onOpenHistory(shift.id)}
+                  >
+                    <span className={styles.recentDate}>{formatPrevShiftDay(shift.work_date)}</span>
+                    <span className={styles.recentMain}>
+                      <span className={styles.recentTeam}>{brigadeName}</span>
+                      <span className={styles.recentSub}>{sub}</span>
+                    </span>
+                    <span className={styles.recentHours}>{formatHours(shiftManHours(shift))}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className={styles.quiet}>Закрытых смен пока нет</p>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

@@ -188,11 +188,13 @@ export function EmployeesView({
     [historyCache],
   );
 
+  const selectedEmployeeId = selectedEmployee?.id ?? null;
+
   useEffect(() => {
-    if (!selectedEmployee) return;
-    if (historyCache[selectedEmployee.id]) return;
-    void fetchHistory(selectedEmployee.id);
-  }, [selectedEmployee?.id, historyCache, fetchHistory]);
+    if (selectedEmployeeId === null) return;
+    if (historyCache[selectedEmployeeId]) return;
+    void fetchHistory(selectedEmployeeId);
+  }, [selectedEmployeeId, historyCache, fetchHistory]);
 
   useEffect(() => {
     if (!mobileSheetOpen) return;

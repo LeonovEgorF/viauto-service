@@ -103,22 +103,26 @@ export function EmployeeProfilePane({
   const [invitePending, setInvitePending] = useState(false);
   const [avatarPending, setAvatarPending] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const employeeRef = useRef(employee);
+  employeeRef.current = employee;
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    if (!employee) {
+    const current = employeeRef.current;
+    if (!current) {
       setEditForm(null);
       return;
     }
-    setEditForm(makeEditState(employee));
+    setEditForm(makeEditState(current));
     setMenuOpen(false);
     setInlineConfirmDisable(false);
   }, [employee?.id]);
 
   useEffect(() => {
-    if (employee && !editingInline) {
-      setEditForm(makeEditState(employee));
+    const current = employeeRef.current;
+    if (current && !editingInline) {
+      setEditForm(makeEditState(current));
     }
   }, [
     employee?.first_name,
@@ -413,7 +417,7 @@ export function EmployeeProfilePane({
                       setInlineConfirmDisable(true);
                     }}
                   >
-                    Отключить сотрудника
+                    Убрать в архив
                   </button>
                 )}
               </div>
@@ -529,7 +533,7 @@ export function EmployeeProfilePane({
       {inlineConfirmDisable && !isSelf && (
         <div className={styles.inlineConfirm}>
           <p className={styles.inlineConfirmText}>
-            Отключить {ROLE_GENITIVE[emp.role]} {fullName}? История смен сохранится, но в новые смены он не попадёт.
+Убрать в архив: {ROLE_GENITIVE[emp.role]} {fullName}? История смен сохранится, но в новые смены он не попадёт.
           </p>
           <div className={styles.inlineConfirmActions}>
             <button
@@ -546,7 +550,7 @@ export function EmployeeProfilePane({
               onClick={() => handleToggleDisabled(emp, true)}
               disabled={pending}
             >
-              {pending ? 'Отключаем…' : 'Да, отключить'}
+              {pending ? 'Убираем…' : 'Да, убрать в архив'}
             </button>
           </div>
         </div>
@@ -857,15 +861,20 @@ export function EmployeeProfilePane({
               </div>
             )}
             {!ready.hasBot && !emp.is_disabled && (
-              <button
-                type="button"
-                className={styles.inviteBtn}
-                onClick={() => void handleInviteToBot(emp)}
-                disabled={invitePending}
-              >
-                <TelegramIcon size={14} />
-                <span>{invitePending ? 'Готовим код…' : 'Пригласить в бота'}</span>
-              </button>
+              <div className={styles.inviteBlock}>
+                <button
+                  type="button"
+                  className={styles.inviteBtn}
+                  onClick={() => void handleInviteToBot(emp)}
+                  disabled={invitePending}
+                >
+                  <TelegramIcon size={14} />
+                  <span>{invitePending ? 'Готовим код…' : 'Пригласить в бота'}</span>
+                </button>
+                <p className={styles.inviteHint}>
+                  Создаст код приглашения и скопирует его, чтобы отправить сотруднику в Telegram.
+                </p>
+              </div>
             )}
           </section>
 

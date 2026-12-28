@@ -143,25 +143,6 @@ function ArrowLeftIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-function ChevronIcon({ size = 16, expanded = false }: { size?: number; expanded?: boolean }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      style={{ transform: expanded ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.18s ease" }}
-    >
-      <path d="m9 18 6-6-6-6" />
-    </svg>
-  );
-}
-
 function MoreDotsIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -649,9 +630,6 @@ export function BrigadesTab({
                 const isAdding = addingToBrigadeId === b.id;
                 const hasPopoverInCard =
                   openPopover?.kind === 'memberMenu' && openPopover.brigadeId === b.id;
-                const brigadier = b.brigadier_id
-                  ? employeeMap.get(b.brigadier_id) ?? null
-                  : null;
 
                 const cardCls = [
                   styles.brigadeCard,

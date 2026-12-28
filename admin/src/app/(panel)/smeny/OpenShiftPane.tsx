@@ -689,7 +689,7 @@ export function OpenShiftPane({
         }
         onClick={enterOverrideMode}
       >
-        <span className={styles.ospModeSegFull}>Другая / вручную</span>
+        <span className={styles.ospModeSegFull}>Собрать вручную</span>
         <span className={styles.ospModeSegShort}>Вручную</span>
       </button>
     </div>

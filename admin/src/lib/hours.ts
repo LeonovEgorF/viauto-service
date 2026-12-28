@@ -52,7 +52,6 @@ export const DEFAULT_HOURS: WorkHours = {
   seasonTo: '21:00',
 };
 
-const MONTH_BY_SHORT = Object.fromEntries(MONTHS.map((m) => [m.short, m.id]));
 const DAY_BY_SHORT = Object.fromEntries(WEEKDAYS.map((d) => [d.short, d.id]));
 
 function uniqSorted(values: number[], min: number, max: number): number[] {

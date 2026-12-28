@@ -1003,10 +1003,20 @@ export function ActiveShiftBoard({
                   <span className={styles.asbMastersChevron} aria-hidden="true">
                     ▾
                   </span>
+                  <span className={styles.asbMastersExpandLabel} aria-hidden="true">
+                    {mobileMastersOpen ? 'Свернуть' : 'Развернуть'}
+                  </span>
                 </div>
                 <p className={styles.asbPanelSub}>
                   Пауза и возврат в 1 клик · время Минска
                 </p>
+                {sortedMembers.length > 0 && (
+                  <p className={styles.asbMastersNamesMobile}>
+                    {sortedMembers
+                      .map((mem) => empById.get(mem.employee_id)?.first_name || 'Сотрудник')
+                      .join(', ')}
+                  </p>
+                )}
               </div>
             </button>
             <div className={styles.asbPanelHeadRight}>

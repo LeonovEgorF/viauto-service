@@ -4345,3 +4345,16 @@
     gap: 0;
   }
 }
+
+.inviteBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inviteHint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--t2);
+}

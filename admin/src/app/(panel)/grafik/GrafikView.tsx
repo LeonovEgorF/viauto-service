@@ -277,82 +277,30 @@ export function GrafikView({
           </div>
 
           {calendarChrome && !calendarChrome.isPastMonth && (
-            <>
-              <div
-                className={[
-                  styles.pageHeaderActions,
-                  calendarChrome.clearableCount > 0 || calendarChrome.clearConfirm
-                    ? styles.pageHeaderActionsMulti
-                    : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
+            <div className={styles.pageHeaderMonthTools}>
+              <button
+                type="button"
+                className={
+                  calendarChrome.patternOpen
+                    ? styles.calFillMonthBtnActive
+                    : styles.calFillMonthBtn
+                }
+                disabled={calendarChrome.pending}
+                onClick={() => {
+                  if (calendarChrome.patternOpen) calendarChrome.closeFill();
+                  else calendarChrome.openFill();
+                }}
               >
-                {calendarChrome.clearableCount > 0 &&
-                  (calendarChrome.clearConfirm ? (
-                    <div className={styles.clearMonthConfirm}>
-                      <span className={styles.clearMonthConfirmText}>
-                        {calendarChrome.isCurrentMonth
-                          ? 'Очистить с сегодня (' +
-                            calendarChrome.clearableCount +
-                            ' дн.)?'
-                          : 'Очистить месяц (' +
-                            calendarChrome.clearableCount +
-                            ' дн.)?'}
-                      </span>
-                      <div className={styles.clearMonthConfirmBtns}>
-                        <button
-                          type="button"
-                          className={styles.dangerBtnSm}
-                          disabled={calendarChrome.pending}
-                          onClick={calendarChrome.confirmClear}
-                        >
-                          {calendarChrome.pending ? 'Очищаем…' : 'Да, очистить'}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.calmBtn}
-                          disabled={calendarChrome.pending}
-                          onClick={calendarChrome.cancelClear}
-                        >
-                          Отмена
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className={styles.calClearMonthBtn}
-                      disabled={calendarChrome.pending}
-                      onClick={calendarChrome.requestClear}
-                    >
-                      Очистить месяц
-                    </button>
-                  ))}
-                {!calendarChrome.clearConfirm && (
-                  <button
-                    type="button"
-                    className={
-                      calendarChrome.patternOpen
-                        ? styles.calFillMonthBtnActive
-                        : styles.calFillMonthBtn
-                    }
-                    disabled={calendarChrome.pending}
-                    onClick={() => {
-                      if (calendarChrome.patternOpen) calendarChrome.closeFill();
-                      else calendarChrome.openFill();
-                    }}
-                  >
-                    Заполнить месяц
-                  </button>
-                )}
-              </div>
+                <span className={styles.pageHeaderFillFull}>Заполнить месяц</span>
+                <span className={styles.pageHeaderFillShort}>Заполнить</span>
+              </button>
 
+              {(calendarChrome.clearableCount > 0 || calendarChrome.clearConfirm) && (
               <div className={styles.pageHeaderMobileMenuWrap} ref={mobileMonthMenuRef}>
                 <button
                   type="button"
                   className={
-                    mobileMonthMenuOpen || calendarChrome.patternOpen
+                    mobileMonthMenuOpen || calendarChrome.clearConfirm
                       ? styles.pageHeaderMenuBtnOn
                       : styles.pageHeaderMenuBtn
                   }
@@ -422,39 +370,7 @@ export function GrafikView({
                         </div>
                       </div>
                     ) : (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className={styles.pageHeaderMenuItem}
-                          disabled={calendarChrome.pending}
-                          onClick={() => {
-                            setMobileMonthMenuOpen(false);
-                            if (calendarChrome.patternOpen) calendarChrome.closeFill();
-                            else calendarChrome.openFill();
-                          }}
-                        >
-                          <svg
-                            width="15"
-                            height="15"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                          >
-                            <rect x="3" y="4" width="18" height="18" rx="2" />
-                            <line x1="16" y1="2" x2="16" y2="6" />
-                            <line x1="8" y1="2" x2="8" y2="6" />
-                            <line x1="3" y1="10" x2="21" y2="10" />
-                            <line x1="12" y1="14" x2="12" y2="18" />
-                            <line x1="10" y1="16" x2="14" y2="16" />
-                          </svg>
-                          <span>Заполнить месяц</span>
-                        </button>
-                        {calendarChrome.clearableCount > 0 && (
+                      calendarChrome.clearableCount > 0 && (
                           <button
                             type="button"
                             role="menuitem"
@@ -480,13 +396,13 @@ export function GrafikView({
                             </svg>
                             <span>Очистить месяц</span>
                           </button>
-                        )}
-                      </>
+                        )
                     )}
                   </div>
                 )}
               </div>
-            </>
+              )}
+            </div>
           )}
         </div>
       </header>

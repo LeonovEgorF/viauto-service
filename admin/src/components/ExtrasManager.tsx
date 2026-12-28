@@ -38,7 +38,7 @@ export interface ExtraView {
 
 const initial: SettingsState = {};
 
-function noopDirty(_dirty: boolean) {}
+function noopDirty() {}
 
 
 const HINT_PRICE =

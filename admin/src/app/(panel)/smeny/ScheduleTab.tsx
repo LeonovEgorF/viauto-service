@@ -3127,12 +3127,12 @@ export function ScheduleTab({
                     className={styles.dayDrawerBackBtn}
                     onClick={() => setInspectEmployeeId(null)}
                   >
-                    ‹ Назад
+                    ← Назад ко дню
                   </button>
                   <button
                     type="button"
                     className={styles.dayDrawerMobileBack}
-                    aria-label="Назад"
+                    aria-label="Назад ко дню"
                     onClick={() => setInspectEmployeeId(null)}
                   >
                     <svg
@@ -3150,7 +3150,7 @@ export function ScheduleTab({
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <span>Назад</span>
+                    <span>Назад ко дню</span>
                   </button>
                   <button
                     type="button"
@@ -3179,12 +3179,12 @@ export function ScheduleTab({
                     className={styles.dayDrawerBackBtn}
                     onClick={backFromManualPanel}
                   >
-                    ‹ Назад
+                    ← Назад ко дню
                   </button>
                   <button
                     type="button"
                     className={styles.dayDrawerMobileBack}
-                    aria-label="Назад"
+                    aria-label="Назад ко дню"
                     onClick={backFromManualPanel}
                   >
                     <svg
@@ -3202,7 +3202,7 @@ export function ScheduleTab({
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <span>Назад</span>
+                    <span>Назад ко дню</span>
                   </button>
                   <button
                     type="button"
@@ -3294,14 +3294,14 @@ export function ScheduleTab({
                       className={styles.dayDrawerBackBtn}
                       onClick={backToOverview}
                     >
-                      ‹ Назад
+                      ← Назад ко дню
                     </button>
                   ) : null}
                   {showEditFromOverview || showNote ? (
                     <button
                       type="button"
                       className={styles.dayDrawerMobileBack}
-                      aria-label="Назад"
+                      aria-label="Назад ко дню"
                       onClick={backToOverview}
                     >
                       <svg
@@ -3319,7 +3319,7 @@ export function ScheduleTab({
                           strokeLinejoin="round"
                         />
                       </svg>
-                      <span>Назад</span>
+                      <span>Назад ко дню</span>
                     </button>
                   ) : (
                     <button

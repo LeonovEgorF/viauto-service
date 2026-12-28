@@ -549,7 +549,6 @@ function CarTypeCard({
 
 export function PricesForm({
   rows,
-  radii: _radii,
   empty,
 }: {
   rows: PriceRowView[];
@@ -568,6 +567,8 @@ export function PricesForm({
 
   const [scope, setScope] = useState<string>('all');
   const [mobileCar, setMobileCar] = useState<string>(() => rows[0]?.car_type ?? '');
+  const mobileCarRef = useRef(mobileCar);
+  mobileCarRef.current = mobileCar;
   const [shiftOpen, setShiftOpen] = useState(false);
   const [sheetTarget, setSheetTarget] = useState<string>('all');
   const lastN = useRef<number | undefined>(undefined);
@@ -576,7 +577,7 @@ export function PricesForm({
     const next = buildMap(rows);
     setBaseline(next);
     setValues(next);
-    if (rows.length > 0 && !rows.some((r) => r.car_type === mobileCar)) {
+    if (rows.length > 0 && !rows.some((r) => r.car_type === mobileCarRef.current)) {
       setMobileCar(rows[0].car_type);
     }
   }, [rows]);

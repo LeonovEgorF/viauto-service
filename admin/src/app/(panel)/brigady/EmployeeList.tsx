@@ -202,7 +202,7 @@ export function EmployeeList({
                     }
                   }}
                   tabIndex={0}
-                  aria-selected={isSelected}
+                  aria-current={isSelected ? 'true' : undefined}
                 >
                   {/* 1. Сотрудник */}
                   <div className={styles.rowEmployee}>

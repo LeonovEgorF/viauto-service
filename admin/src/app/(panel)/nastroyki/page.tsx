@@ -10,7 +10,7 @@ import {
   type SiteFormValues,
 } from '@/components/SettingsForms';
 import { AdminIcon } from '@/components/AdminIcons';
-import { SettingsStatusBar } from '@/components/SettingsStatusBar';
+import { SettingsStatusBar, SettingsUnsavedBanner } from '@/components/SettingsStatusBar';
 import {
   CAR_TYPES,
   RADII,
@@ -163,6 +163,7 @@ export default async function SettingsPage({
             </Link>
           ))}
         </nav>
+        <SettingsUnsavedBanner resetKey={tab} />
       </header>
       <div className={styles.setWrap} data-settings-wrap>
         {storeMode() === 'local' && (

@@ -33,6 +33,8 @@ interface SmenyViewProps {
   initialShiftId?: number | null;
   workingDays?: number[];
   initialAbsences?: StaffAbsence[];
+  tomorrowDate?: string;
+  initialTomorrowSchedule?: ShiftScheduleEntry | null;
 }
 
 function parseTabParam(raw: string | null | undefined): SmenyTab {
@@ -54,6 +56,8 @@ export function SmenyView({
   initialTab = 'current',
   initialShiftId = null,
   initialAbsences = [],
+  tomorrowDate,
+  initialTomorrowSchedule = null,
 }: SmenyViewProps) {
   const [activeShift, setActiveShift] = useState<ShiftRecord | null>(initialActiveShift);
   const [history, setHistory] = useState<ShiftRecord[]>(initialHistory);
@@ -149,11 +153,6 @@ export function SmenyView({
     return () => window.removeEventListener('popstate', onPop);
   }, [history]);
 
-  const todayClosedShifts = useMemo(
-    () => history.filter((s) => s.work_date === todayDate),
-    [history, todayDate],
-  );
-
   const activeLive = useMemo(() => {
     if (!activeShift) return null;
     const activeMembers = activeShift.members.filter((m) => m.ended_at === null);
@@ -173,15 +172,6 @@ export function SmenyView({
     const monthHours = monthManHours(allShifts, ym);
     return { monthShifts, monthHours };
   }, [activeShift, history, initialMonth]);
-
-  function handleOpenHistory(shiftId?: number) {
-    if (shiftId !== undefined) {
-      setTab('history');
-      handleSelectHistoryShift(shiftId);
-    } else {
-      selectTab('history');
-    }
-  }
 
   return (
     <div className={styles.page}>
@@ -311,13 +301,14 @@ export function SmenyView({
                 absences={initialAbsences}
                 todayDate={todayDate}
                 todaySchedule={todaySchedule}
-                todayClosedShifts={todayClosedShifts}
                 workHoursRaw={workHoursRaw}
+                history={history}
+                tomorrowDate={tomorrowDate}
+                tomorrowSchedule={initialTomorrowSchedule}
                 onShiftOpened={(opened) => {
                   setActiveShift(opened);
                   selectTab('current');
                 }}
-                onOpenHistory={handleOpenHistory}
               />
             )}
           </div>

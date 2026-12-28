@@ -6,6 +6,7 @@ import type { EmployeeRecord } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
 import type { ShiftRecord } from '@/lib/shifts-store';
 import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
+import type { StaffAbsence } from '@/lib/absences';
 import { ScheduleTab, type ScheduleCalendarChrome } from '../smeny/ScheduleTab';
 import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
 import { AdminIcon } from '@/components/AdminIcons';
@@ -29,6 +30,7 @@ interface GrafikViewProps {
   initialSelectedDay?: string | null;
   workingDays?: number[];
   workHoursRaw?: string | null;
+  initialAbsences?: StaffAbsence[];
 }
 
 export function GrafikView({
@@ -42,6 +44,7 @@ export function GrafikView({
   initialSelectedDay = null,
   workingDays,
   workHoursRaw = null,
+  initialAbsences = [],
 }: GrafikViewProps) {
   const router = useRouter();
 
@@ -424,6 +427,7 @@ export function GrafikView({
             nowMs={nowMs}
             workingDays={workingDays}
             workHoursRaw={workHoursRaw}
+            absences={initialAbsences}
             onMonthDayUrlChange={(m, d) => {
               setViewMonth(m);
               setSelectedDay(d);

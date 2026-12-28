@@ -13,6 +13,9 @@ import {
 } from './brigady-helpers';
 import { PhoneIcon, TelegramIcon } from './brigady-icons';
 import styles from './brigady.module.css';
+import type { StaffAbsence } from '@/lib/absences';
+import { activeAbsenceMapForDate, formatAbsenceBadge } from '@/lib/absences';
+import absenceStyles from '@/components/absence-ui.module.css';
 
 export interface EmployeeListProps {
   filter: FilterId;
@@ -27,6 +30,8 @@ export interface EmployeeListProps {
   onShiftSet: Set<number>;
   onSelectEmployee: (emp: EmployeeRecord, startEdit?: boolean, openSheet?: boolean) => void;
   onOpenCreate: (defaultRole?: AssignableRole) => void;
+  absences?: StaffAbsence[];
+  todayDate?: string;
 }
 
 export function EmployeeList({
@@ -42,7 +47,11 @@ export function EmployeeList({
   onShiftSet,
   onSelectEmployee,
   onOpenCreate,
+  absences = [],
+  todayDate = '',
 }: EmployeeListProps) {
+  const absenceToday = activeAbsenceMapForDate(absences, todayDate);
+
   const filters: Array<{ id: FilterId; label: string; count: number }> = [
     { id: 'active', label: 'Активные', count: counts.active },
     { id: 'masters', label: 'Мастера', count: counts.masters },
@@ -181,10 +190,12 @@ export function EmployeeList({
               const tgUrl = buildTelegramUrl(emp);
               const empBrigades = brigadesByEmployee.get(emp.id) ?? [];
 
+              const absence = !emp.is_disabled ? absenceToday.get(emp.id) ?? null : null;
               const rowClass = [
                 styles.empRow,
                 emp.is_disabled ? styles.rowDisabled : '',
                 isSelected ? styles.rowSelected : '',
+                absence ? styles.rowAbsent : '',
               ]
                 .filter(Boolean)
                 .join(' ');
@@ -235,6 +246,11 @@ export function EmployeeList({
                         )}
                       </div>
                       <div className={styles.rowMobileMeta}>
+                        {absence ? (
+                          <span className={absenceStyles.reasonBadge}>
+                            {formatAbsenceBadge(absence, 'staff')}
+                          </span>
+                        ) : null}
                         <a
                           className={styles.phoneText}
                           href={telHref(emp.phone)}
@@ -304,7 +320,11 @@ export function EmployeeList({
 
                   {/* 4. Статус */}
                   <div className={styles.rowStatus}>
-                    {onShiftSet.has(emp.id) && !emp.is_disabled ? (
+                    {absence ? (
+                      <span className={absenceStyles.reasonBadge}>
+                        {formatAbsenceBadge(absence, 'staff')}
+                      </span>
+                    ) : onShiftSet.has(emp.id) && !emp.is_disabled ? (
                       <span className={styles.onShiftChip}>
                         <span className={styles.onShiftChipDot} aria-hidden="true" />
                         На смене

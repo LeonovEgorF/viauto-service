@@ -8,6 +8,7 @@ import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
 import type { TodayPostsLoadSummary } from '@/lib/shift-bookings-summary';
 import { OpenShiftPane } from './OpenShiftPane';
 import { ActiveShiftBoard } from './ActiveShiftBoard';
+import type { StaffAbsence } from '@/lib/absences';
 import { ShiftHistoryTab } from './ShiftHistoryTab';
 import { AdminIcon } from '@/components/AdminIcons';
 import { formatHours } from './smeny-helpers';
@@ -31,6 +32,7 @@ interface SmenyViewProps {
   initialTab?: SmenyTab;
   initialShiftId?: number | null;
   workingDays?: number[];
+  initialAbsences?: StaffAbsence[];
 }
 
 function parseTabParam(raw: string | null | undefined): SmenyTab {
@@ -51,6 +53,7 @@ export function SmenyView({
   initialSchedule = [],
   initialTab = 'current',
   initialShiftId = null,
+  initialAbsences = [],
 }: SmenyViewProps) {
   const [activeShift, setActiveShift] = useState<ShiftRecord | null>(initialActiveShift);
   const [history, setHistory] = useState<ShiftRecord[]>(initialHistory);
@@ -289,6 +292,7 @@ export function SmenyView({
                 shift={activeShift}
                 brigades={initialBrigades}
                 employees={initialEmployees}
+                absences={initialAbsences}
                 postsLoad={todayPostsLoad}
                 workHoursRaw={workHoursRaw}
                 onShiftUpdated={setActiveShift}
@@ -304,6 +308,7 @@ export function SmenyView({
                 key={todaySchedule?.updatedAt ?? 'no-plan'}
                 brigades={initialBrigades}
                 employees={initialEmployees}
+                absences={initialAbsences}
                 todayDate={todayDate}
                 todaySchedule={todaySchedule}
                 todayClosedShifts={todayClosedShifts}

@@ -4358,3 +4358,22 @@
   line-height: 1.4;
   color: var(--t2);
 }
+
+.rowAbsent {
+  opacity: 0.92;
+}
+
+@media (max-width: 420px) {
+  .segBtn,
+  .segBtnOn {
+    padding: 0 7px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .segCount,
+  .segCountOn {
+    padding: 1px 4px;
+    font-size: 10px;
+  }
+}

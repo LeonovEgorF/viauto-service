@@ -41,6 +41,10 @@ import {
   roleTone,
 } from './smeny-helpers';
 import styles from './smeny.module.css';
+import type { StaffAbsence } from '@/lib/absences';
+import { activeAbsenceMapForDate } from '@/lib/absences';
+import { AbsenceConflictBanner, AbsenceReasonBadge } from '@/components/AbsenceUi';
+import absenceStyles from '@/components/absence-ui.module.css';
 
 interface ActiveShiftBoardProps {
   shift: ShiftRecord;
@@ -50,6 +54,7 @@ interface ActiveShiftBoardProps {
   workHoursRaw?: string | null;
   onShiftUpdated: (next: ShiftRecord) => void;
   onShiftClosed: (closedShift: ShiftRecord, nextHistory?: ShiftRecord[]) => void;
+  absences?: StaffAbsence[];
 }
 
 type OptimisticPauseOverride =
@@ -139,9 +144,14 @@ export function ActiveShiftBoard({
   workHoursRaw = null,
   onShiftUpdated,
   onShiftClosed,
+  absences = [],
 }: ActiveShiftBoardProps) {
   const toast = useToast();
   const [boardPending, startBoardTransition] = useTransition();
+  const absenceOnShiftDate = useMemo(
+    () => activeAbsenceMapForDate(absences, shift.work_date),
+    [absences, shift.work_date],
+  );
   // 0 на SSR и первом клиентском кадре — без hydration mismatch
   const [nowMs, setNowMs] = useState(0);
   const [optimisticPauses, setOptimisticPauses] = useState<
@@ -1065,6 +1075,24 @@ export function ActiveShiftBoard({
               Сейчас нет активных мастеров на смене.
             </p>
           ) : (
+            <>
+            <div className={styles.asbMastersBody}>
+              <AbsenceConflictBanner
+                items={sortedMembers
+                  .map((m) => {
+                    const emp = empById.get(m.employee_id);
+                    const absence = absenceOnShiftDate.get(m.employee_id);
+                    return emp && absence
+                      ? { id: emp.id, name: empFullName(emp), absence }
+                      : null;
+                  })
+                  .filter(
+                    (x): x is { id: number; name: string; absence: StaffAbsence } =>
+                      x !== null,
+                  )}
+                place="smeny"
+              />
+            </div>
             <div
               id="asb-masters-body"
               className={[styles.asbMemberGrid, styles.asbMastersBody].join(' ')}
@@ -1072,6 +1100,7 @@ export function ActiveShiftBoard({
               {sortedMembers.map((m) => {
                 const emp = empById.get(m.employee_id);
                 const isBrig = m.employee_id === displayShift.brigadier_id;
+                const absence = absenceOnShiftDate.get(m.employee_id) ?? null;
                 const isPaused = m.activePause !== null;
                 const isBusy = Boolean(busyMemberIds[m.id]);
                 const { worked, pauses } = liveMemberMinutes(m);
@@ -1094,7 +1123,8 @@ export function ActiveShiftBoard({
                 const cardClasses = [
                   styles.asbMemberCard,
                   isPaused ? styles.asbMemberCardPaused : styles.asbMemberCardWork,
-                ].join(' ');
+                  absence ? absenceStyles.conflictRow : '',
+                ].filter(Boolean).join(' ');
 
                 return (
                   <article key={m.id} className={cardClasses}>
@@ -1120,6 +1150,7 @@ export function ActiveShiftBoard({
                             {empFullName(emp)}
                           </div>
                           <div className={styles.asbMemberMeta}>
+                            {absence ? <AbsenceReasonBadge absence={absence} /> : null}
                             {isBrig && (
                               <span className={styles.asbBrigBadge}>
                                 ★ Бригадир
@@ -1267,11 +1298,30 @@ export function ActiveShiftBoard({
                         )}
                       </div>
                     </div>
+                    {absence ? (
+                      <div className={styles.asbMemberActions}>
+                        {isBrig ? (
+                          <span className={absenceStyles.unavailableLabel}>
+                            Сначала передайте роль бригадира
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className={absenceStyles.removeBtn}
+                            disabled={boardPending}
+                            onClick={() => handleCloseMember(m)}
+                          >
+                            Убрать из смены
+                          </button>
+                        )}
+                      </div>
+                    ) : null}
                     </div>
                   </article>
                 );
               })}
             </div>
+            </>
           )}
         </section>
 
@@ -1560,9 +1610,23 @@ export function ActiveShiftBoard({
                 <div className={styles.asbDrawerList}>
                   {candidates.map((emp) => {
                     const isAddingThis = addingEmpId === emp.id;
+                    const absence = absenceOnShiftDate.get(emp.id) ?? null;
                     return (
-                      <div key={emp.id} className={styles.asbCandRow}>
-                        <div className={styles.asbCandInfo}>
+                      <div
+                        key={emp.id}
+                        className={
+                          absence
+                            ? styles.asbCandRow + ' ' + absenceStyles.unavailableRow
+                            : styles.asbCandRow
+                        }
+                      >
+                        <div
+                          className={
+                            absence
+                              ? styles.asbCandInfo + ' ' + absenceStyles.unavailableDim
+                              : styles.asbCandInfo
+                          }
+                        >
                           <EmployeeAvatar
                             firstName={emp.first_name}
                             lastName={emp.last_name}
@@ -1577,8 +1641,12 @@ export function ActiveShiftBoard({
                             <span className={styles.asbCandMeta}>
                               {emp.role === 'мастер' ? 'Мастер' : emp.role}
                             </span>
+                            {absence ? <AbsenceReasonBadge absence={absence} /> : null}
                           </div>
                         </div>
+                        {absence ? (
+                          <span className={absenceStyles.unavailableLabel}>Недоступен</span>
+                        ) : (
                         <button
                           type="button"
                           className={styles.asbCandAddBtn}
@@ -1593,6 +1661,7 @@ export function ActiveShiftBoard({
                           )}
                           <span>{isAddingThis ? 'Добавляем…' : '+ Добавить'}</span>
                         </button>
+                        )}
                       </div>
                     );
                   })}

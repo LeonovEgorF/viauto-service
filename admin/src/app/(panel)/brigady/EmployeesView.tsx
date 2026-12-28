@@ -7,6 +7,7 @@ import type {
   EmployeeRecord,
 } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
+import type { StaffAbsence } from '@/lib/absences';
 import { getEmployeeHistoryAction } from './actions';
 import { BrigadesTab } from './BrigadesTab';
 import { EmployeeAvatar } from './EmployeeAvatar';
@@ -42,6 +43,8 @@ interface EmployeesViewProps {
   onShiftEmployeeIds: number[];
   initialTab?: 'employees' | 'brigades';
   initialMobileBrigadeId?: number | null;
+  initialAbsences?: StaffAbsence[];
+  todayDate?: string;
 }
 
 export function EmployeesView({
@@ -53,6 +56,8 @@ export function EmployeesView({
   onShiftEmployeeIds,
   initialTab = 'employees',
   initialMobileBrigadeId = null,
+  initialAbsences = [],
+  todayDate = '',
 }: EmployeesViewProps) {
   const [mainTab, setMainTab] = useState<'employees' | 'brigades'>(initialTab);
   const [brigades, setBrigades] = useState<BrigadeRecord[]>(initialBrigades);
@@ -525,6 +530,8 @@ export function EmployeesView({
               onShiftSet={onShiftSet}
               onSelectEmployee={selectEmployee}
               onOpenCreate={openCreate}
+              absences={initialAbsences}
+              todayDate={todayDate}
             />
 
             {/* Правая постоянная панель профиля (30% на десктопе > 980px) */}

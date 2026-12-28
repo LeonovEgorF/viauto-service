@@ -121,6 +121,7 @@ export function ShiftHistoryTab({
   const [hoursDraft, setHoursDraft] = useState('');
   const [hoursError, setHoursError] = useState<string | null>(null);
   const [savingHours, setSavingHours] = useState(false);
+  const [hoursPendingKind, setHoursPendingKind] = useState<'save' | 'revert' | null>(null);
 
   const [noteEditing, setNoteEditing] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
@@ -231,6 +232,7 @@ export function ShiftHistoryTab({
 
   async function saveHours(shiftId: number, memberId: number, value: number | null) {
     setSavingHours(true);
+    setHoursPendingKind(value === null ? 'revert' : 'save');
     try {
       const res = await setHistoryMemberHoursAction(shiftId, memberId, value);
       if (!res.ok) {
@@ -244,6 +246,7 @@ export function ShiftHistoryTab({
       toast.success(value === null ? 'Часы возвращены по таймеру' : 'Часы сохранены');
     } finally {
       setSavingHours(false);
+      setHoursPendingKind(null);
     }
   }
 
@@ -434,7 +437,7 @@ export function ShiftHistoryTab({
                         disabled={savingHours}
                         onClick={() => submitHours(shift.id, mem.id)}
                       >
-                        Сохранить
+                        {savingHours && hoursPendingKind === 'save' ? 'Сохраняем...' : 'Сохранить'}
                       </button>
                       <button
                         type="button"
@@ -478,7 +481,9 @@ export function ShiftHistoryTab({
                             else setEditingMemberId(null);
                           }}
                         >
-                          Вернуть по таймеру ({formatHours(timer)})
+                          {savingHours && hoursPendingKind === 'revert'
+                            ? 'Возвращаем...'
+                            : 'Вернуть по таймеру (' + formatHours(timer) + ')'}
                         </button>
                       </>
                     )}

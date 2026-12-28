@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import { currentAdmin } from '@/lib/session';
 import { listEmployees } from '@/lib/employees-store';
 import { listBrigades } from '@/lib/brigades-store';
+import { listAbsences } from '@/lib/absences-store';
+import type { StaffAbsence } from '@/lib/absences';
 import { getActiveShift, listShiftHistory, minskWorkDate } from '@/lib/shifts-store';
 import {
   isValidIsoDate,
@@ -38,7 +40,7 @@ export default async function GrafikPage({
 
   const { fromDate, toDate } = monthDateRange(initialMonth);
 
-  const [activeShift, history, brigades, employees, scheduleEntries, settings] =
+  const [activeShift, history, brigades, employees, scheduleEntries, settings, absences] =
     await Promise.all([
       getActiveShift(),
       listShiftHistory(),
@@ -46,6 +48,7 @@ export default async function GrafikPage({
       listEmployees(),
       listScheduleRange(fromDate, toDate),
       getSettings(),
+      listAbsences().catch((): StaffAbsence[] => []),
     ]);
 
   const parsedHours = parseWorkHours(settings?.work_hours);
@@ -64,6 +67,7 @@ export default async function GrafikPage({
       initialSelectedDay={initialSelectedDay}
       workingDays={workingDays}
       workHoursRaw={settings?.work_hours ?? null}
+      initialAbsences={absences}
     />
   );
 }

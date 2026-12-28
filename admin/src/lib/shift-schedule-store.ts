@@ -1,3 +1,4 @@
+import { findAbsentStaffOnDate } from './absences-store';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { storeMode } from './store';
@@ -364,6 +365,20 @@ export async function upsertScheduleDay(
   const payload = normalizeUpsertPayload(input, nowIso);
   if (payload.work_date < minskWorkDate()) {
     throw new Error('Нельзя изменять план за прошлые даты.');
+  }
+
+
+  // Отсутствующих нельзя поставить в график заново.
+  // Уже стоявших до внесения отсутствия оставляем: владелец сам уберёт накладку.
+  if (!payload.is_day_off && payload.member_ids.length > 0) {
+    const previous = await getScheduleForDate(payload.work_date);
+    const prevIds = new Set<number>(previous && !previous.isDayOff ? previous.memberIds : []);
+    if (previous?.brigadierId) prevIds.add(previous.brigadierId);
+    const fresh = payload.member_ids.filter((id) => !prevIds.has(id));
+    const absent = await findAbsentStaffOnDate(fresh, payload.work_date);
+    if (absent.length > 0) {
+      throw new Error('Нельзя назначить сотрудника, который в этот день отсутствует.');
+    }
   }
 
   if (storeMode() === 'supabase') {

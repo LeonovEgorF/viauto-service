@@ -1,3 +1,4 @@
+import { findAbsentStaffOnDate } from './absences-store';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { storeMode } from './store';
@@ -503,6 +504,15 @@ export async function openShift(input: OpenShiftInput): Promise<ShiftMutationRes
     }
   }
 
+
+  const absentOnOpen = await findAbsentStaffOnDate(uniqueMembers, minskWorkDate());
+  if (absentOnOpen.length > 0) {
+    return {
+      ok: false,
+      error: 'В составе есть сотрудник, который сегодня отсутствует. Уберите его из смены.',
+    };
+  }
+
   const existingActive = await getActiveShift();
   if (existingActive) {
     return { ok: false, error: 'Уже идёт активная смена. Сначала закройте текущую.' };
@@ -636,6 +646,11 @@ export async function addMemberToActiveShift(
   const emp = employees.find((e) => e.id === employeeId);
   if (!emp || emp.is_disabled) {
     return { ok: false, error: 'Сотрудник не найден или отключён.' };
+  }
+
+  const absentOnAdd = await findAbsentStaffOnDate([employeeId], shift.work_date || minskWorkDate());
+  if (absentOnAdd.length > 0) {
+    return { ok: false, error: 'Этот сотрудник сейчас отсутствует, добавить его в смену нельзя.' };
   }
 
   const alreadyOnShift = shift.members.some(

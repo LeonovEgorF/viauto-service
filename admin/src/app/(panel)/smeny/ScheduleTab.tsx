@@ -56,6 +56,10 @@ import {
 } from './schedule-day-view';
 import { ScheduleMonthGrid } from './ScheduleMonthGrid';
 import { ScheduleWeekList } from './ScheduleWeekList';
+import type { StaffAbsence } from '@/lib/absences';
+import { activeAbsenceMapForDate } from '@/lib/absences';
+import { AbsenceConflictBanner, AbsenceReasonBadge } from '@/components/AbsenceUi';
+import absenceStyles from '@/components/absence-ui.module.css';
 
 function normalizeTelegramUsername(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -104,6 +108,8 @@ interface ScheduleTabProps {
   onManageActiveShift?: () => void;
   onOpenHistoryShift?: (shiftId: number | null) => void;
   onCalendarChromeChange?: (chrome: ScheduleCalendarChrome | null) => void;
+  /** Отсутствия сотрудников (P1.2). */
+  absences?: StaffAbsence[];
 }
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -203,9 +209,15 @@ export function ScheduleTab({
   onManageActiveShift,
   onOpenHistoryShift,
   onCalendarChromeChange,
+  absences = [],
 }: ScheduleTabProps) {
   const toast = useToast();
   const [pending, startTransition] = useTransition();
+
+  const absenceFor = (empId: number, isoDate: string | null): StaffAbsence | null => {
+    if (!isoDate) return null;
+    return activeAbsenceMapForDate(absences, isoDate).get(empId) ?? null;
+  };
   const [loadingMonth, setLoadingMonth] = useState(false);
 
   const [month, setMonth] = useState(initialMonth);
@@ -1106,7 +1118,9 @@ export function ScheduleTab({
   }
 
   function applyBrigadeToDay(b: BrigadeRecord) {
-    const validMembers = b.member_ids.filter((id) => activeEmpById.has(id));
+    const validMembers = b.member_ids.filter(
+      (id) => activeEmpById.has(id) && !absenceFor(id, openDay),
+    );
     const validBrigadier =
       b.brigadier_id !== null &&
       activeEmpById.has(b.brigadier_id) &&
@@ -1133,7 +1147,57 @@ export function ScheduleTab({
     setDayBrigadierId(validBrigadier);
   }
 
+  function removeAbsentFromDay(empId: number) {
+    if (!openDay || pending) return;
+    const nextMembers = dayMemberIds.filter((id) => id !== empId);
+    let nextBrig = dayBrigadierId === empId ? null : dayBrigadierId;
+    if (nextBrig === null && nextMembers.length > 0) nextBrig = nextMembers[0];
+    setDayMemberIds(nextMembers);
+    setDayBrigadierId(nextBrig);
+    const saved = entriesMap[openDay] ?? null;
+    const wasSaved = Boolean(
+      saved && !saved.isDayOff && (saved.memberIds.includes(empId) || saved.brigadierId === empId),
+    );
+    if (!wasSaved || !saved) return;
+    const targetDay = openDay;
+    startTransition(async () => {
+      if (nextMembers.length === 0) {
+        const res = await clearScheduleDayAction(targetDay);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        setEntriesMap((prev) => {
+          const copy = { ...prev };
+          delete copy[targetDay];
+          return copy;
+        });
+        if (targetDay === todayDate) onTodayScheduleChange(null);
+        toast.success('Сотрудник убран из смены');
+        return;
+      }
+      const res = await saveScheduleDayAction({
+        workDate: targetDay,
+        isDayOff: false,
+        brigadeId: saved.brigadeId,
+        brigadierId: nextBrig,
+        memberIds: nextMembers,
+        note: saved.note,
+        plannedStartTime: saved.plannedStartTime ?? null,
+        plannedEndTime: saved.plannedEndTime ?? null,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setEntriesMap((prev) => ({ ...prev, [res.entry.workDate]: res.entry }));
+      if (res.entry.workDate === todayDate) onTodayScheduleChange(res.entry);
+      toast.success('Сотрудник убран из смены');
+    });
+  }
+
   function toggleDayMember(empId: number) {
+    if (!dayMemberIds.includes(empId) && absenceFor(empId, openDay)) return;
     if (dayMode === 'dayoff' || dayMode === 'none') setDayMode('manual');
     setDayMemberIds((prev) => {
       if (prev.includes(empId)) {
@@ -1145,6 +1209,7 @@ export function ScheduleTab({
   }
 
   function pickDayBrigadier(empId: number) {
+    if (!dayMemberIds.includes(empId) && absenceFor(empId, openDay)) return;
     if (dayMode === 'dayoff' || dayMode === 'none') setDayMode('manual');
     if (!dayMemberIds.includes(empId)) {
       setDayMemberIds((prev) => [...prev, empId]);
@@ -1822,9 +1887,19 @@ export function ScheduleTab({
         entry.memberIds.every((id) => liveMemberIdSet.has(id)),
     );
     const showPlanCard = entry !== null && !liveMatchesEntry;
+    const overviewConflicts =
+      entry && !entry.isDayOff
+        ? members
+            .map((emp) => {
+              const absence = absenceFor(emp.id, isoDate);
+              return absence ? { id: emp.id, name: empFullName(emp), absence } : null;
+            })
+            .filter((x): x is { id: number; name: string; absence: StaffAbsence } => x !== null)
+        : [];
 
     return (
       <div className={styles.dayDrawerScroll}>
+        <AbsenceConflictBanner items={overviewConflicts} place="grafik" />
         {entry?.note ? (
             <button
               type="button"
@@ -2132,11 +2207,20 @@ export function ScheduleTab({
                   const empBrigades = !brig
                     ? brigadesByEmployeeId.get(emp.id) ?? []
                     : [];
+                  const absence = absenceFor(emp.id, isoDate);
                   return (
-                    <button
+                    <div
                       key={emp.id}
+                      className={
+                        absence
+                          ? styles.overviewMemberRow + ' ' + absenceStyles.conflictRow
+                          : styles.overviewMemberRow
+                      }
+                    >
+                    <button
                       type="button"
                       className={styles.overviewMemberRow}
+                      style={{ flex: 1, minWidth: 0, background: 'transparent', border: 0, padding: 0 }}
                       onClick={() => setInspectEmployeeId(emp.id)}
                     >
                       <EmployeeAvatar
@@ -2151,6 +2235,7 @@ export function ScheduleTab({
                           <span className={styles.overviewMemberName}>
                             {empFullName(emp)}
                           </span>
+                          {absence ? <AbsenceReasonBadge absence={absence} /> : null}
                           {emp.is_disabled ? (
                             <span className={styles.composerDisabledBadge}>
                               Отключён
@@ -2195,6 +2280,17 @@ export function ScheduleTab({
                         ›
                       </span>
                     </button>
+                    {absence ? (
+                      <button
+                        type="button"
+                        className={absenceStyles.removeBtn}
+                        disabled={pending}
+                        onClick={() => removeAbsentFromDay(emp.id)}
+                      >
+                        Убрать из смены
+                      </button>
+                    ) : null}
+                    </div>
                   );
                 })}
               </div>
@@ -2283,6 +2379,16 @@ export function ScheduleTab({
 
     return (
       <div className={styles.dayDrawerScroll}>
+        <AbsenceConflictBanner
+          items={dayMemberIds
+            .map((id) => {
+              const emp = allEmpById.get(id);
+              const absence = absenceFor(id, isoDate);
+              return emp && absence ? { id, name: empFullName(emp), absence } : null;
+            })
+            .filter((x): x is { id: number; name: string; absence: StaffAbsence } => x !== null)}
+          place="grafik"
+        />
         {liveForDay && (
           <div
             className={
@@ -2636,6 +2742,17 @@ export function ScheduleTab({
 
         </div>
 
+        {(() => {
+          const conflicts = dayMemberIds
+            .map((id) => {
+              const emp = activeEmpById.get(id) ?? allEmpById.get(id);
+              const absence = absenceFor(id, isoDate);
+              return emp && absence ? { id, name: empFullName(emp), absence } : null;
+            })
+            .filter((x): x is { id: number; name: string; absence: StaffAbsence } => x !== null);
+          return <AbsenceConflictBanner items={conflicts} place="grafik" />;
+        })()}
+
         <div className={styles.composerList}>
           {disabledSelectedEmps.map((emp) => (
             <div key={'disabled-' + emp.id} className={styles.composerCardDisabled}>
@@ -2704,17 +2821,24 @@ export function ScheduleTab({
             const checked = dayMemberSet.has(emp.id);
             const isBrig = dayBrigadierId === emp.id;
             const empBrigades = brigadesByEmployeeId.get(emp.id) ?? [];
+            const absence = absenceFor(emp.id, isoDate);
+            const unavailable = Boolean(absence) && !checked;
+            const conflict = Boolean(absence) && checked;
 
             return (
               <div
                 key={emp.id}
-                className={
+                className={[
                   isBrig
                     ? styles.composerCardGold
                     : checked
                       ? styles.composerCardOn
-                      : styles.composerCard
-                }
+                      : styles.composerCard,
+                  unavailable ? absenceStyles.unavailableRow : '',
+                  conflict ? absenceStyles.conflictRow : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
               >
                 <div className={styles.composerCardTop}>
                   <button
@@ -2722,6 +2846,8 @@ export function ScheduleTab({
                     className={styles.composerCardProfile}
                     aria-pressed={checked}
                     onClick={() => toggleDayMember(emp.id)}
+                    disabled={unavailable}
+                    aria-disabled={unavailable || undefined}
                   >
                     <EmployeeAvatar
                       firstName={emp.first_name}
@@ -2730,10 +2856,17 @@ export function ScheduleTab({
                       tone={roleTone(emp.role)}
                       size="sm"
                     />
-                    <span className={styles.composerCardInfo}>
+                    <span
+                      className={
+                        unavailable
+                          ? styles.composerCardInfo + ' ' + absenceStyles.unavailableDim
+                          : styles.composerCardInfo
+                      }
+                    >
                       <span className={styles.composerCardName}>
                         {empFullName(emp)}
                       </span>
+                      {absence ? <AbsenceReasonBadge absence={absence} /> : null}
                       <span className={styles.composerCardMeta}>
                         <span className={styles.composerCardRole}>
                           {roleLabel(emp.role)}
@@ -2782,26 +2915,51 @@ export function ScheduleTab({
                         <line x1="12" y1="8" x2="12.01" y2="8" />
                       </svg>
                     </button>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={checked}
-                      aria-label={
-                        checked
-                          ? 'Убрать ' + empFullName(emp) + ' из состава'
-                          : 'Добавить ' + empFullName(emp) + ' в состав'
-                      }
-                      className={
-                        checked ? styles.composerSwitchOn : styles.composerSwitch
-                      }
-                      onClick={() => toggleDayMember(emp.id)}
-                    >
-                      <span className={styles.composerSwitchThumb} aria-hidden="true" />
-                    </button>
+                    {unavailable ? (
+                      <span className={absenceStyles.unavailableLabel}>Недоступен</span>
+                    ) : conflict && !isBrig ? (
+                      <button
+                        type="button"
+                        className={absenceStyles.removeBtn}
+                        disabled={pending}
+                        onClick={() => removeAbsentFromDay(emp.id)}
+                      >
+                        Убрать из смены
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={checked}
+                        aria-label={
+                          checked
+                            ? 'Убрать ' + empFullName(emp) + ' из состава'
+                            : 'Добавить ' + empFullName(emp) + ' в состав'
+                        }
+                        className={
+                          checked ? styles.composerSwitchOn : styles.composerSwitch
+                        }
+                        onClick={() => toggleDayMember(emp.id)}
+                      >
+                        <span className={styles.composerSwitchThumb} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {checked && (
+                {conflict && isBrig && (
+                  <div className={styles.composerCardBrigRow}>
+                    <button
+                      type="button"
+                      className={absenceStyles.removeBtn}
+                      disabled={pending}
+                      onClick={() => removeAbsentFromDay(emp.id)}
+                    >
+                      Убрать из смены
+                    </button>
+                  </div>
+                )}
+                {checked && !conflict && (
                   <div className={styles.composerCardBrigRow}>
                     <button
                       type="button"
@@ -2891,6 +3049,10 @@ export function ScheduleTab({
           size="xs"
         />
         <span className={styles.dayDrawerMemberName}>{empFullName(emp)}</span>
+        {(() => {
+          const absence = absenceFor(emp.id, openDay);
+          return absence ? <AbsenceReasonBadge absence={absence} /> : null;
+        })()}
         {opts?.isDisabled ? (
           <span className={styles.composerDisabledBadge}>Отключён</span>
         ) : opts?.isBrigadier ? (

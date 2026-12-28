@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation';
 import { currentAdmin } from '@/lib/session';
 import { getEmployeeHistory, listEmployees, listOnShiftEmployeeIds } from '@/lib/employees-store';
 import { listBrigades } from '@/lib/brigades-store';
+import { listAbsences } from '@/lib/absences-store';
+import type { StaffAbsence } from '@/lib/absences';
+import { minskWorkDate } from '@/lib/shifts-store';
 import { EmployeesView } from './EmployeesView';
 
 export const dynamic = 'force-dynamic';
@@ -21,10 +24,11 @@ export default async function BrigadyPage({
 
   const params = await searchParams;
 
-  const [employees, brigades, onShiftEmployeeIds] = await Promise.all([
+  const [employees, brigades, onShiftEmployeeIds, absences] = await Promise.all([
     listEmployees(),
     listBrigades(),
     listOnShiftEmployeeIds(),
+    listAbsences().catch((): StaffAbsence[] => []),
   ]);
   const initialSelected =
     employees.find((e) => e.id === me.id) ?? employees[0] ?? null;
@@ -59,6 +63,8 @@ export default async function BrigadyPage({
       initialSelectedId={initialSelected?.id ?? null}
       initialHistory={initialHistory}
       onShiftEmployeeIds={onShiftEmployeeIds}
+      initialAbsences={absences}
+      todayDate={minskWorkDate()}
       initialTab={initialTab}
       initialMobileBrigadeId={initialMobileBrigadeId}
     />

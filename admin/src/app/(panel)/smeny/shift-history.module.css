@@ -972,3 +972,24 @@
     padding-left: 46px;
   }
 }
+
+/* Редактор часов всегда второй строкой под именем, в том числе на десктопе */
+.memberTop {
+  flex-wrap: wrap;
+}
+
+.memberInfo {
+  flex: 1 1 auto;
+}
+
+.hoursEditor {
+  flex: 1 1 100%;
+  width: 100%;
+  padding-left: 46px;
+  flex-wrap: wrap;
+}
+
+.hoursInput {
+  flex: 0 1 72px;
+  min-width: 64px;
+}

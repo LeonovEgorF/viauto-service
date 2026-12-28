@@ -15,6 +15,10 @@ import {
   resolvePlannedShiftWindow,
 } from '@/lib/shift-hours';
 import { openShiftAction } from './actions';
+import type { StaffAbsence } from '@/lib/absences';
+import { activeAbsenceMapForDate } from '@/lib/absences';
+import { AbsenceConflictBanner, AbsenceReasonBadge } from '@/components/AbsenceUi';
+import absenceStyles from '@/components/absence-ui.module.css';
 import {
   empFullName,
   formatHours,
@@ -33,6 +37,7 @@ interface OpenShiftPaneProps {
   workHoursRaw?: string | null;
   onShiftOpened: (shift: ShiftRecord) => void;
   onOpenHistory: (shiftId?: number) => void;
+  absences?: StaffAbsence[];
 }
 
 type SourceKey = 'plan' | 'manual' | `brigade:${number}`;
@@ -184,9 +189,11 @@ export function OpenShiftPane({
   workHoursRaw = null,
   onShiftOpened,
   onOpenHistory,
+  absences = [],
 }: OpenShiftPaneProps) {
   const toast = useToast();
   const [pending, startTransition] = useTransition();
+  const absenceToday = useMemo(() => activeAbsenceMapForDate(absences, todayDate), [absences, todayDate]);
   const [launchSource, setLaunchSource] = useState<'plan' | 'custom' | null>(null);
   const [overrideMode, setOverrideMode] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -421,6 +428,15 @@ export function OpenShiftPane({
   const [error, setError] = useState<string | null>(null);
 
   const selectedSet = useMemo(() => new Set(memberIds), [memberIds]);
+
+  const conflictItemsFor = (ids: number[]) =>
+    ids
+      .map((id) => {
+        const emp = empById.get(id);
+        const absence = absenceToday.get(id);
+        return emp && absence ? { id, name: empFullName(emp), absence } : null;
+      })
+      .filter((x): x is { id: number; name: string; absence: StaffAbsence } => x !== null);
   const selectedBrigade =
     selectedBrigadeId !== null ? brigadeById.get(selectedBrigadeId) ?? null : null;
   const brigadierEmp = brigadierId !== null ? empById.get(brigadierId) ?? null : null;
@@ -522,8 +538,24 @@ export function OpenShiftPane({
     setBrigadierId(null);
   }
 
+  function removeAbsentFromOpen(empId: number) {
+    setError(null);
+    const base =
+      memberIds.length > 0
+        ? memberIds
+        : todayPlanInfo?.validMembers ?? [];
+    const next = base.filter((id) => id !== empId);
+    setMemberIds(next);
+    if (brigadierId === empId || (brigadierId === null && todayPlanInfo?.brigadier?.id === empId)) {
+      setBrigadierId(null);
+    }
+    setSourceKey('manual');
+    setIsEditingRoster(true);
+  }
+
   function toggleMember(empId: number) {
     setError(null);
+    if (!selectedSet.has(empId) && absenceToday.has(empId)) return;
     if (selectedSet.has(empId)) {
       setMemberIds((prev) => prev.filter((id) => id !== empId));
       if (brigadierId === empId) setBrigadierId(null);
@@ -534,6 +566,7 @@ export function OpenShiftPane({
 
   function pickBrigadier(empId: number) {
     setError(null);
+    if (!selectedSet.has(empId) && absenceToday.has(empId)) return;
     if (!selectedSet.has(empId)) {
       setMemberIds((prev) => [...prev, empId]);
     }
@@ -555,6 +588,12 @@ export function OpenShiftPane({
 
   function handleLaunchPlan() {
     if (!todayPlanInfo?.canQuickLaunch || pending || submitLockRef.current) return;
+    if (todayPlanInfo.validMembers.some((id) => absenceToday.has(id))) {
+      const msg = 'В составе по графику есть отсутствующий сотрудник. Уберите его перед запуском.';
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
     submitLockRef.current = true;
     setError(null);
     setLaunchSource('plan');
@@ -586,6 +625,12 @@ export function OpenShiftPane({
 
   function handleOpenShift() {
     if (!canOpen || pending || submitLockRef.current) return;
+    if (memberIds.some((id) => absenceToday.has(id))) {
+      const msg = 'В составе есть отсутствующий сотрудник. Уберите его перед запуском.';
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
     submitLockRef.current = true;
     setError(null);
     setLaunchSource('custom');
@@ -802,15 +847,23 @@ export function OpenShiftPane({
           </div>
 
           <div className={styles.ospPlanHeroBody}>
+            <AbsenceConflictBanner
+              items={conflictItemsFor(todayPlanInfo.validMembers)}
+              place="smeny"
+            />
             <div className={styles.ospPreviewGrid}>
               {todayPlanInfo.memberEmps.map((emp) => {
                 const isBrig = emp.id === todayPlanInfo.brigadier?.id;
+                const absence = absenceToday.get(emp.id) ?? null;
                 return (
                   <div
                     key={emp.id}
-                    className={
-                      isBrig ? styles.ospPreviewCardBrig : styles.ospPreviewCard
-                    }
+                    className={[
+                      isBrig ? styles.ospPreviewCardBrig : styles.ospPreviewCard,
+                      absence ? absenceStyles.conflictRow : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   >
                     <EmployeeAvatar
                       firstName={emp.first_name}
@@ -826,8 +879,18 @@ export function OpenShiftPane({
                       <span className={styles.ospPreviewRole}>
                         {emp.role === 'мастер' ? 'Мастер' : emp.role}
                       </span>
+                      {absence ? <AbsenceReasonBadge absence={absence} /> : null}
                     </div>
-                    {isBrig && (
+                    {absence ? (
+                      <button
+                        type="button"
+                        className={absenceStyles.removeBtn}
+                        onClick={() => removeAbsentFromOpen(emp.id)}
+                      >
+                        Убрать из смены
+                      </button>
+                    ) : null}
+                    {isBrig && !absence && (
                       <span className={styles.ospPreviewBrigBadge}>
                         <span
                           className={styles.ospPreviewBrigStar}
@@ -899,7 +962,7 @@ export function OpenShiftPane({
             <button
               type="button"
               className={styles.ospLaunchPrimaryBtn}
-              disabled={pending}
+              disabled={pending || conflictItemsFor(todayPlanInfo.validMembers).length > 0}
               onClick={handleLaunchPlan}
             >
               {pending && launchSource === 'plan'
@@ -1076,18 +1139,19 @@ export function OpenShiftPane({
               </button>
             )}
 
+            <AbsenceConflictBanner items={conflictItemsFor(memberIds)} place="smeny" />
             {selectedEmployees.length > 0 ? (
               <div className={styles.ospPreviewGrid}>
                 {selectedEmployees.map((emp) => {
                   const isBrig = emp.id === brigadierId;
+                  const absence = absenceToday.get(emp.id) ?? null;
                   return (
                     <div
                       key={emp.id}
-                      className={
-                        isBrig
-                          ? styles.ospPreviewCardBrig
-                          : styles.ospPreviewCard
-                      }
+                      className={[
+                        isBrig ? styles.ospPreviewCardBrig : styles.ospPreviewCard,
+                        absence ? absenceStyles.conflictRow : '',
+                      ].filter(Boolean).join(' ')}
                     >
                       <EmployeeAvatar
                         firstName={emp.first_name}
@@ -1103,8 +1167,14 @@ export function OpenShiftPane({
                         <span className={styles.ospPreviewRole}>
                           {emp.role === 'мастер' ? 'Мастер' : emp.role}
                         </span>
+                        {absence ? <AbsenceReasonBadge absence={absence} /> : null}
                       </div>
-                      {isBrig && (
+                      {absence ? (
+                        <button type="button" className={absenceStyles.removeBtn} onClick={() => removeAbsentFromOpen(emp.id)}>
+                          Убрать из смены
+                        </button>
+                      ) : null}
+                      {isBrig && !absence && (
                         <span className={styles.ospPreviewBrigBadge}>
                           <span
                             className={styles.ospPreviewBrigStar}
@@ -1316,17 +1386,18 @@ export function OpenShiftPane({
                   </button>
                 </div>
 
+                <AbsenceConflictBanner items={conflictItemsFor(memberIds)} place="smeny" />
                 <div className={styles.ospPreviewGrid}>
                   {selectedEmployees.map((emp) => {
                     const isBrig = emp.id === brigadierId;
+                    const absence = absenceToday.get(emp.id) ?? null;
                     return (
                       <div
                         key={emp.id}
-                        className={
-                          isBrig
-                            ? styles.ospPreviewCardBrig
-                            : styles.ospPreviewCard
-                        }
+                        className={[
+                          isBrig ? styles.ospPreviewCardBrig : styles.ospPreviewCard,
+                          absence ? absenceStyles.conflictRow : '',
+                        ].filter(Boolean).join(' ')}
                       >
                         <EmployeeAvatar
                           firstName={emp.first_name}
@@ -1342,8 +1413,14 @@ export function OpenShiftPane({
                           <span className={styles.ospPreviewRole}>
                             {emp.role === 'мастер' ? 'Мастер' : emp.role}
                           </span>
+                          {absence ? <AbsenceReasonBadge absence={absence} /> : null}
                         </div>
-                        {isBrig && (
+                        {absence ? (
+                          <button type="button" className={absenceStyles.removeBtn} onClick={() => removeAbsentFromOpen(emp.id)}>
+                            Убрать из смены
+                          </button>
+                        ) : null}
+                        {isBrig && !absence && (
                           <span className={styles.ospPreviewBrigBadge}>
                             <span
                               className={styles.ospPreviewBrigStar}
@@ -1418,11 +1495,15 @@ export function OpenShiftPane({
                   </div>
                 </div>
 
+                <AbsenceConflictBanner items={conflictItemsFor(memberIds)} place="smeny" />
                 {visibleEmployees.length > 0 ? (
                   <div className={styles.ospMemberGrid}>
                     {visibleEmployees.map((emp) => {
                       const checked = selectedSet.has(emp.id);
                       const isBrigadier = brigadierId === emp.id;
+                      const absence = absenceToday.get(emp.id) ?? null;
+                      const unavailable = Boolean(absence) && !checked;
+                      const conflict = Boolean(absence) && checked;
                       return (
                         <div
                           key={emp.id}
@@ -1430,6 +1511,8 @@ export function OpenShiftPane({
                             styles.ospEmpCard,
                             checked ? styles.ospEmpCardOn : '',
                             isBrigadier ? styles.ospEmpCardBrig : '',
+                            unavailable ? absenceStyles.unavailableRow : '',
+                            conflict ? absenceStyles.conflictRow : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
@@ -1439,6 +1522,7 @@ export function OpenShiftPane({
                             className={styles.ospEmpPickBtn}
                             onClick={() => toggleMember(emp.id)}
                             aria-pressed={checked}
+                            disabled={unavailable}
                           >
                             <EmployeeAvatar
                               firstName={emp.first_name}
@@ -1454,10 +1538,24 @@ export function OpenShiftPane({
                               <span className={styles.ospEmpRole}>
                                 {emp.role === 'мастер' ? 'Мастер' : emp.role}
                               </span>
+                              {absence ? <AbsenceReasonBadge absence={absence} /> : null}
                             </span>
                           </button>
 
-                          <div className={styles.ospEmpRight}>
+                          <div className={unavailable ? styles.ospEmpRight + ' ' + absenceStyles.unavailableDim : styles.ospEmpRight}>
+                            {unavailable ? (
+                              <span className={absenceStyles.unavailableLabel}>Недоступен</span>
+                            ) : conflict ? (
+                              <button
+                                type="button"
+                                className={absenceStyles.removeBtn}
+                                onClick={() => removeAbsentFromOpen(emp.id)}
+                              >
+                                Убрать из смены
+                              </button>
+                            ) : null}
+                            {!unavailable && !conflict && (
+                            <>
                             <button
                               type="button"
                               className={
@@ -1494,6 +1592,8 @@ export function OpenShiftPane({
                             >
                               {checked ? '✓' : ''}
                             </span>
+                            </>
+                            )}
                           </div>
                         </div>
                       );
@@ -1604,7 +1704,7 @@ export function OpenShiftPane({
             <button
               type="button"
               className={styles.ospLaunchPrimaryBtn}
-              disabled={!canOpen || pending}
+              disabled={!canOpen || pending || conflictItemsFor(memberIds).length > 0}
               onClick={handleOpenShift}
             >
               {pending && launchSource === 'custom'
@@ -1682,6 +1782,10 @@ export function OpenShiftPane({
                     )}
                   </div>
 
+                  <AbsenceConflictBanner
+                    items={conflictItemsFor(todayPlanInfo.validMembers)}
+                    place="smeny"
+                  />
                   <div className={styles.ospPlanChips}>
                     {todayPlanInfo.validMembers.map((id) => {
                       const emp = empById.get(id);
@@ -1719,7 +1823,7 @@ export function OpenShiftPane({
                       <button
                         type="button"
                         className={styles.ospPlanFoldLaunchBtn}
-                        disabled={pending}
+                        disabled={pending || conflictItemsFor(todayPlanInfo.validMembers).length > 0}
                         onClick={handleLaunchPlan}
                       >
                         {pending && launchSource === 'plan'
@@ -1892,11 +1996,15 @@ export function OpenShiftPane({
             </div>
 
             <div className={styles.ospSheetBody}>
+              <AbsenceConflictBanner items={conflictItemsFor(memberIds)} place="smeny" />
               {visibleEmployees.length > 0 ? (
                 <div className={styles.ospSheetList}>
                   {visibleEmployees.map((emp) => {
                     const checked = selectedSet.has(emp.id);
                     const isBrigadier = brigadierId === emp.id;
+                    const absence = absenceToday.get(emp.id) ?? null;
+                    const unavailable = Boolean(absence) && !checked;
+                    const conflict = Boolean(absence) && checked;
                     return (
                       <div
                         key={emp.id}
@@ -1904,6 +2012,8 @@ export function OpenShiftPane({
                           styles.ospSheetRow,
                           checked ? styles.ospSheetRowOn : '',
                           isBrigadier ? styles.ospSheetRowBrig : '',
+                          unavailable ? absenceStyles.unavailableRow : '',
+                          conflict ? absenceStyles.conflictRow : '',
                         ]
                           .filter(Boolean)
                           .join(' ')}
@@ -1913,6 +2023,7 @@ export function OpenShiftPane({
                           className={styles.ospSheetPickBtn}
                           onClick={() => toggleMember(emp.id)}
                           aria-pressed={checked}
+                          disabled={unavailable}
                         >
                           <span
                             className={
@@ -1937,10 +2048,21 @@ export function OpenShiftPane({
                               {emp.role === 'мастер' ? 'Мастер' : emp.role}
                               {isBrigadier ? ' · Бригадир' : ''}
                             </span>
+                            {absence ? <AbsenceReasonBadge absence={absence} /> : null}
                           </span>
                         </button>
 
-                        {checked && (
+                        {unavailable ? (
+                          <span className={absenceStyles.unavailableLabel}>Недоступен</span>
+                        ) : conflict ? (
+                          <button
+                            type="button"
+                            className={absenceStyles.removeBtn}
+                            onClick={() => removeAbsentFromOpen(emp.id)}
+                          >
+                            Убрать из смены
+                          </button>
+                        ) : checked && (
                           <button
                             type="button"
                             className={

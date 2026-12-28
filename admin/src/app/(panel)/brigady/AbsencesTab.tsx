@@ -1,16 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import {
   ABSENCE_NOTE_MAX,
   ABSENCE_TYPES,
   ABSENCE_TYPE_LABELS,
+  absenceLengthDays,
   addDaysIso,
   bucketAbsencesForTab,
   defaultEndDateForType,
-  formatAbsenceDateTrigger,
   formatAbsenceRowPeriod,
+  formatShortDay,
+  isAbsenceActiveOnDate,
   isValidIsoDate,
   longOpenSickLeaveReminder,
   validateAbsenceInput,
@@ -43,20 +45,109 @@ const FILTERS: Array<{ id: AbsenceListFilter; label: string }> = [
   { id: 'archive', label: 'Архив' },
 ];
 
-const EMPTY_TEXT: Record<AbsenceListFilter, string> = {
-  current: 'Сейчас все сотрудники в строю',
-  upcoming: 'Запланированных отсутствий нет',
-  archive: 'Архив отсутствий пуст',
+const EMPTY_STATE: Record<AbsenceListFilter, { title: string; hint: string }> = {
+  current: {
+    title: 'Сейчас все мастера в строю',
+    hint: 'Выберите мастера в форме справа или нажмите на карточку ниже, чтобы оформить отсутствие.',
+  },
+  upcoming: {
+    title: 'Запланированных отсутствий пока нет',
+    hint: 'Можно заранее внести отпуск или отгул, чтобы они учлись в графике смен.',
+  },
+  archive: {
+    title: 'Архив отсутствий пуст',
+    hint: 'Завершённые отпуска, отгулы и закрытые больничные появятся здесь.',
+  },
 };
+
+const MONTHS_NOMINATIVE = [
+  'Январь',
+  'Февраль',
+  'Март',
+  'Апрель',
+  'Май',
+  'Июнь',
+  'Июль',
+  'Август',
+  'Сентябрь',
+  'Октябрь',
+  'Ноябрь',
+  'Декабрь',
+];
+
+const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 function fullName(emp: EmployeeRecord | undefined): string {
   if (!emp) return 'Сотрудник удалён';
   return [emp.first_name, emp.last_name].filter(Boolean).join(' ');
 }
 
+function parseYearMonth(iso: string): { year: number; month: number } {
+  if (isValidIsoDate(iso)) {
+    const [y, m] = iso.split('-').map(Number);
+    return { year: y, month: m - 1 };
+  }
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() };
+}
+
+function toIso(year: number, month: number, day: number): string {
+  const dt = new Date(Date.UTC(year, month, day));
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
+
+interface CalendarCell {
+  iso: string;
+  day: number;
+  outside: boolean;
+}
+
+function buildCalendarCells(year: number, month: number): CalendarCell[] {
+  const firstDow = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7; // 0 = Пн
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const totalSlots = Math.ceil((firstDow + daysInMonth) / 7) * 7;
+  const cells: CalendarCell[] = [];
+  for (let i = 0; i < totalSlots; i++) {
+    const offsetDay = i - firstDow + 1;
+    const dt = new Date(Date.UTC(year, month, offsetDay));
+    cells.push({
+      iso: toIso(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()),
+      day: dt.getUTCDate(),
+      outside: dt.getUTCMonth() !== month,
+    });
+  }
+  return cells;
+}
+
+function shiftMonth(ym: { year: number; month: number }, delta: number): { year: number; month: number } {
+  const dt = new Date(Date.UTC(ym.year, ym.month + delta, 1));
+  return { year: dt.getUTCFullYear(), month: dt.getUTCMonth() };
+}
+
+function formatSummary(
+  type: AbsenceType,
+  startDate: string,
+  endDate: string | null,
+  openEnded: boolean,
+): string {
+  if (!isValidIsoDate(startDate)) return 'Выберите дату начала';
+  if (type === 'sick_leave' && (openEnded || !endDate)) {
+    return 'С ' + formatShortDay(startDate) + ' · открытый больничный';
+  }
+  const end = endDate && isValidIsoDate(endDate) && endDate >= startDate ? endDate : startDate;
+  const days = absenceLengthDays({ start_date: startDate, end_date: end });
+  if (end === startDate) {
+    return formatShortDay(startDate) + ' · ' + days + ' дн.';
+  }
+  return formatShortDay(startDate) + ' – ' + formatShortDay(end) + ' · ' + days + ' дн.';
+}
+
 function TrashIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 6h18" />
       <path d="M8 6V4h8v2" />
       <path d="M19 6l-1 14H6L5 6" />
@@ -65,10 +156,87 @@ function TrashIcon() {
   );
 }
 
-function ChevronIcon() {
+function CalendarIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M6 9l6 6 6-6" />
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="18" rx="3" />
+      <path d="M16 2v4M8 2v4M3 10h18" />
+    </svg>
+  );
+}
+
+function ChevronLeftIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 18l6-6-6-6" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 6L9 17l-5-5" />
+    </svg>
+  );
+}
+
+function TypeIcon({ type }: { type: AbsenceType }) {
+  if (type === 'sick_leave') {
+    return (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="4" />
+        <path d="M12 8v8M8 12h8" />
+      </svg>
+    );
+  }
+  if (type === 'vacation') {
+    return (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+function EmptyIcon({ filter }: { filter: AbsenceListFilter }) {
+  if (filter === 'current') {
+    return (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="M9 12l2 2 4-4" />
+      </svg>
+    );
+  }
+  if (filter === 'upcoming') {
+    return (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="3" />
+        <path d="M16 2v4M8 2v4M3 10h18" />
+        <path d="M9 16h6" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="4" width="20" height="5" rx="1.5" />
+      <path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9" />
+      <path d="M10 13h4" />
     </svg>
   );
 }
@@ -79,10 +247,10 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
   const [startDate, setStartDate] = useState(todayDate);
   const [endDate, setEndDate] = useState<string | null>(null);
   const [openEnded, setOpenEnded] = useState(true);
+  const [calMonth, setCalMonth] = useState(() => parseYearMonth(todayDate));
+  const [pickingEnd, setPickingEnd] = useState(false);
   const [note, setNote] = useState('');
-  const [noteOpen, setNoteOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [popoverOpen, setPopoverOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<AbsenceListFilter>('current');
@@ -90,11 +258,9 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
-  const toast = useToast();
 
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const noteRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLElement | null>(null);
+  const toast = useToast();
 
   const employeesById = useMemo(() => {
     const map = new Map<number, EmployeeRecord>();
@@ -102,41 +268,43 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
     return map;
   }, [employees]);
 
+  const activeEmployees = useMemo(
+    () => employees.filter((e) => !e.is_disabled),
+    [employees],
+  );
+
   const selectableStaff = useMemo(() => {
-    const list = employees.filter((e) => !e.is_disabled);
-    // При редактировании записи отключённого сотрудника показываем его в списке.
+    const list = [...activeEmployees];
     if (staffId !== '' && !list.some((e) => e.id === staffId)) {
       const current = employeesById.get(staffId);
       if (current) list.push(current);
     }
     return list;
-  }, [employees, employeesById, staffId]);
+  }, [activeEmployees, employeesById, staffId]);
+
+  const currentlyAbsentIds = useMemo(() => {
+    const set = new Set<number>();
+    for (const a of absences) {
+      if (isAbsenceActiveOnDate(a, todayDate)) set.add(a.staff_id);
+    }
+    return set;
+  }, [absences, todayDate]);
+
+  const inDutyStaff = useMemo(
+    () => activeEmployees.filter((e) => !currentlyAbsentIds.has(e.id)),
+    [activeEmployees, currentlyAbsentIds],
+  );
 
   const buckets = useMemo(() => bucketAbsencesForTab(absences, todayDate), [absences, todayDate]);
   const rows = buckets[filter];
 
-  useEffect(() => {
-    if (!popoverOpen) return;
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      const target = e.target as Node;
-      if (popoverRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
-      setPopoverOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPopoverOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('touchstart', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('touchstart', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [popoverOpen]);
+  const calendarCells = useMemo(
+    () => buildCalendarCells(calMonth.year, calMonth.month),
+    [calMonth.year, calMonth.month],
+  );
+
+  const isOpenMode = type === 'sick_leave' && openEnded;
+  const effectiveEnd = isOpenMode ? null : endDate && endDate >= startDate ? endDate : startDate;
 
   function resetForm() {
     setStaffId('');
@@ -144,17 +312,18 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
     setStartDate(todayDate);
     setEndDate(null);
     setOpenEnded(true);
+    setCalMonth(parseYearMonth(todayDate));
+    setPickingEnd(false);
     setNote('');
-    setNoteOpen(false);
     setEditingId(null);
     setError(null);
-    setPopoverOpen(false);
   }
 
   function changeType(next: AbsenceType) {
     if (next === type) return;
     setType(next);
     setError(null);
+    setPickingEnd(false);
     if (next === 'sick_leave') {
       setOpenEnded(true);
       setEndDate(null);
@@ -164,14 +333,57 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
     }
   }
 
-  function changeStart(next: string) {
-    setStartDate(next);
+  function toggleOpenEnded() {
+    const next = !openEnded;
+    setOpenEnded(next);
+    setPickingEnd(false);
     setError(null);
-    if (!isValidIsoDate(next)) return;
-    if (type === 'day_off' && (!endDate || endDate < next || endDate === startDate)) {
-      setEndDate(next);
-    } else if (endDate && endDate < next) {
-      setEndDate(type === 'vacation' ? addDaysIso(next, 6) : next);
+    if (next) {
+      setEndDate(null);
+    } else {
+      setEndDate(endDate && endDate >= startDate ? endDate : addDaysIso(startDate, 2));
+    }
+  }
+
+  function handleDayClick(iso: string, outside: boolean) {
+    setError(null);
+    if (outside) {
+      setCalMonth(parseYearMonth(iso));
+    }
+    if (isOpenMode) {
+      setStartDate(iso);
+      setEndDate(null);
+      setPickingEnd(false);
+      return;
+    }
+    if (!pickingEnd) {
+      setStartDate(iso);
+      setEndDate(iso);
+      setPickingEnd(true);
+    } else if (iso < startDate) {
+      setStartDate(iso);
+      setEndDate(iso);
+      setPickingEnd(true);
+    } else {
+      setEndDate(iso);
+      setPickingEnd(false);
+    }
+  }
+
+  function applyPreset(nextStart: string, nextEnd: string | null, nextOpen: boolean) {
+    setStartDate(nextStart);
+    setEndDate(nextEnd);
+    setOpenEnded(nextOpen);
+    setPickingEnd(false);
+    setCalMonth(parseYearMonth(nextStart));
+    setError(null);
+  }
+
+  function selectFromDuty(id: number) {
+    setStaffId(id);
+    setError(null);
+    if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
@@ -182,13 +394,15 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
     setStartDate(a.start_date);
     setEndDate(a.end_date);
     setOpenEnded(a.type === 'sick_leave' && a.end_date === null);
+    setCalMonth(parseYearMonth(a.start_date));
+    setPickingEnd(false);
     setNote(a.note ?? '');
-    setNoteOpen(Boolean(a.note));
     setError(null);
     setRowError(null);
     setConfirmDeleteId(null);
-    setPopoverOpen(false);
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   async function submit() {
@@ -205,12 +419,10 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
     const isOpen = type === 'sick_leave' && openEnded;
     if (type === 'vacation' && !endDate) {
       setError('Для отпуска укажите дату окончания.');
-      setPopoverOpen(true);
       return;
     }
     if (type === 'sick_leave' && !openEnded && !endDate) {
-      setError('Укажите дату окончания больничного или отметьте «Открытый больничный».');
-      setPopoverOpen(true);
+      setError('Укажите дату окончания больничного или включите «Открытый больничный».');
       return;
     }
     const input = {
@@ -228,6 +440,7 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
     }
     setSaving(true);
     try {
+      const wasEditing = Boolean(editingId);
       const res = editingId
         ? await updateAbsenceAction(editingId, input)
         : await createAbsenceAction(input);
@@ -242,10 +455,13 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
         (a) => a.staff_id === saved.staffId && a.start_date === saved.startDate,
       )
         ? 'current'
-        : nextBuckets.upcoming.some((a) => a.staff_id === saved.staffId && a.start_date === saved.startDate)
+        : nextBuckets.upcoming.some(
+              (a) => a.staff_id === saved.staffId && a.start_date === saved.startDate,
+            )
           ? 'upcoming'
           : 'archive';
       setFilter(target);
+      toast.success(wasEditing ? 'Изменения сохранены' : 'Отсутствие добавлено');
       resetForm();
     } catch {
       setError('Не удалось сохранить отсутствие. Попробуйте ещё раз.');
@@ -286,6 +502,7 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
       }
       onAbsencesChange(res.absences);
       setConfirmDeleteId(null);
+      toast.success('Запись удалена');
       if (editingId === id) resetForm();
     } catch {
       setRowError('Не удалось удалить отсутствие. Попробуйте ещё раз.');
@@ -294,277 +511,540 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
     }
   }
 
-  const triggerLabel = formatAbsenceDateTrigger(type, startDate, endDate, openEnded);
-  const showEnd = !(type === 'sick_leave' && openEnded);
+  const baseStart = isValidIsoDate(startDate) ? startDate : todayDate;
+  const tomorrowDate = addDaysIso(todayDate, 1);
+
+  const presets: Array<{
+    key: string;
+    label: string;
+    active: boolean;
+    onClick: () => void;
+  }> =
+    type === 'day_off'
+      ? [
+          {
+            key: 'today',
+            label: 'Сегодня',
+            active: !openEnded && startDate === todayDate && endDate === todayDate,
+            onClick: () => applyPreset(todayDate, todayDate, false),
+          },
+          {
+            key: 'tomorrow',
+            label: 'Завтра',
+            active: !openEnded && startDate === tomorrowDate && endDate === tomorrowDate,
+            onClick: () => applyPreset(tomorrowDate, tomorrowDate, false),
+          },
+        ]
+      : type === 'vacation'
+        ? [
+            {
+              key: '7d',
+              label: '7 дней',
+              active: !openEnded && endDate === addDaysIso(baseStart, 6),
+              onClick: () => applyPreset(baseStart, addDaysIso(baseStart, 6), false),
+            },
+            {
+              key: '14d',
+              label: '14 дней',
+              active: !openEnded && endDate === addDaysIso(baseStart, 13),
+              onClick: () => applyPreset(baseStart, addDaysIso(baseStart, 13), false),
+            },
+          ]
+        : [
+            {
+              key: 'open-today',
+              label: 'Сегодня (открытый)',
+              active: openEnded && startDate === todayDate,
+              onClick: () => applyPreset(todayDate, null, true),
+            },
+            {
+              key: '3d',
+              label: '3 дня',
+              active: !openEnded && endDate === addDaysIso(baseStart, 2),
+              onClick: () => applyPreset(baseStart, addDaysIso(baseStart, 2), false),
+            },
+            {
+              key: '5d',
+              label: '5 дней',
+              active: !openEnded && endDate === addDaysIso(baseStart, 4),
+              onClick: () => applyPreset(baseStart, addDaysIso(baseStart, 4), false),
+            },
+          ];
+
+  const summaryText = formatSummary(type, startDate, endDate, openEnded);
 
   return (
-    <div className={styles.tab}>
-      <section className={styles.formCard} aria-label={editingId ? 'Редактирование отсутствия' : 'Добавить отсутствие'}>
-        {editingId && <div className={styles.editHint}>Редактирование записи</div>}
-        <div className={styles.formRow}>
-          <label className={styles.masterField}>
-            <span className={styles.masterPrefix}>Мастер:</span>
-            <select
-              className={styles.masterSelect}
-              value={staffId === '' ? '' : String(staffId)}
-              onChange={(e) => {
-                setStaffId(e.target.value ? Number(e.target.value) : '');
-                setError(null);
-              }}
-              aria-label="Мастер"
-            >
-              <option value="">Выберите мастера</option>
-              {selectableStaff.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {fullName(e)}
-                </option>
-              ))}
-            </select>
-          </label>
+    <div className={styles.layout}>
+      {/* Левая колонка: фильтр, карточки отсутствий и блок «Сейчас в строю» */}
+      <div className={styles.listCol}>
+        <div className={styles.listHeader}>
+          <div className={styles.filterSeg} role="tablist" aria-label="Фильтр отсутствий">
+            {FILTERS.map((f) => {
+              const active = filter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={active ? styles.filterOn : styles.filterBtn}
+                  onClick={() => {
+                    setFilter(f.id);
+                    setConfirmDeleteId(null);
+                    setRowError(null);
+                  }}
+                >
+                  <span>{f.label}</span>
+                  <span className={active ? styles.filterCountOn : styles.filterCount}>
+                    {buckets[f.id].length}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-          <div className={styles.typeSeg} role="radiogroup" aria-label="Тип отсутствия">
-            {ABSENCE_TYPES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="radio"
-                aria-checked={type === t}
-                className={type === t ? styles.typeBtnOn : styles.typeBtn}
-                onClick={() => changeType(t)}
-              >
-                {ABSENCE_TYPE_LABELS[t]}
-              </button>
-            ))}
+        {rowError && (
+          <div className={styles.errorBanner} role="alert">
+            {rowError}
+          </div>
+        )}
+
+        {rows.length === 0 ? (
+          <div className={styles.emptyCard}>
+            <div className={styles.emptyIconWrap}>
+              <EmptyIcon filter={filter} />
+            </div>
+            <p className={styles.emptyTitle}>{EMPTY_STATE[filter].title}</p>
+            <p className={styles.emptyHint}>{EMPTY_STATE[filter].hint}</p>
+          </div>
+        ) : (
+          <ul className={styles.cardList}>
+            {rows.map((a) => {
+              const emp = employeesById.get(a.staff_id);
+              const isOpenSick = a.type === 'sick_leave' && a.end_date === null;
+              const reminder = longOpenSickLeaveReminder(a, todayDate);
+              const confirming = confirmDeleteId === a.id;
+              const isEditing = editingId === a.id;
+
+              return (
+                <li
+                  key={a.id}
+                  className={isEditing ? styles.absenceCardEditing : styles.absenceCard}
+                  data-type={a.type}
+                >
+                  <div className={styles.cardTop}>
+                    <div className={styles.cardPerson}>
+                      <EmployeeAvatar
+                        firstName={emp?.first_name ?? '?'}
+                        lastName={emp?.last_name ?? null}
+                        avatarUrl={emp?.avatar_url ?? null}
+                        tone={emp ? roleTone(emp.role) : 'master'}
+                        size="md"
+                      />
+                      <div className={styles.cardIdentity}>
+                        <div className={styles.cardNameRow}>
+                          <span className={styles.cardName}>{fullName(emp)}</span>
+                          {isEditing && <span className={styles.editingPill}>Редактируется</span>}
+                        </div>
+                        <span className={styles.cardRole}>
+                          {emp ? ROLE_LABELS[emp.role] : 'Сотрудник'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span className={styles.typeBadge} data-type={a.type}>
+                      <span className={styles.typeDot} aria-hidden="true" />
+                      {ABSENCE_TYPE_LABELS[a.type]}
+                    </span>
+                  </div>
+
+                  <div className={styles.cardPeriodBlock}>
+                    <div className={styles.cardPeriod}>
+                      <span className={styles.cardPeriodIcon}>
+                        <CalendarIcon />
+                      </span>
+                      <span>{formatAbsenceRowPeriod(a, todayDate)}</span>
+                    </div>
+                    {reminder && <span className={styles.reminderPill}>{reminder}</span>}
+                  </div>
+
+                  {a.note && <p className={styles.cardNote}>{a.note}</p>}
+
+                  <div className={styles.cardActions}>
+                    {confirming ? (
+                      <div className={styles.confirmBar}>
+                        <span className={styles.confirmText}>Удалить эту запись?</span>
+                        <div className={styles.confirmBtns}>
+                          <button
+                            type="button"
+                            className={styles.confirmYes}
+                            onClick={() => void remove(a.id)}
+                            disabled={deletingId === a.id}
+                          >
+                            {deletingId === a.id ? 'Удаляем...' : 'Да, удалить'}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.confirmNo}
+                            onClick={() => setConfirmDeleteId(null)}
+                            disabled={deletingId === a.id}
+                          >
+                            Отмена
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className={styles.cardActionsLeft}>
+                          {isOpenSick && (
+                            <button
+                              type="button"
+                              className={styles.closeSickBtn}
+                              onClick={() => void closeSick(a.id)}
+                              disabled={closingId === a.id}
+                            >
+                              <CheckIcon />
+                              <span>{closingId === a.id ? 'Закрываем...' : 'Закрыть больничный'}</span>
+                            </button>
+                          )}
+                        </div>
+                        <div className={styles.cardActionsRight}>
+                          <button
+                            type="button"
+                            className={styles.actionBtn}
+                            onClick={() => startEdit(a)}
+                            aria-label={'Редактировать отсутствие: ' + fullName(emp)}
+                          >
+                            <EditIcon size={15} />
+                            <span>Изменить</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.actionBtnDanger}
+                            onClick={() => setConfirmDeleteId(a.id)}
+                            title="Удалить"
+                            aria-label={'Удалить отсутствие: ' + fullName(emp)}
+                          >
+                            <TrashIcon />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {/* Блок «Сейчас в строю» */}
+        <section className={styles.dutyCard} aria-label="Сейчас в строю">
+          <div className={styles.dutyHead}>
+            <div className={styles.dutyTitleRow}>
+              <span className={styles.dutyDot} aria-hidden="true" />
+              <h3 className={styles.dutyTitle}>Сейчас в строю</h3>
+              <span className={styles.dutyCount}>
+                {inDutyStaff.length} из {activeEmployees.length}
+              </span>
+            </div>
+            <span className={styles.dutyHint}>Нажмите, чтобы выбрать в форме</span>
           </div>
 
-          <div className={styles.dateWrap}>
-            <button
-              ref={triggerRef}
-              type="button"
-              className={popoverOpen ? styles.dateTriggerOn : styles.dateTrigger}
-              aria-haspopup="dialog"
-              aria-expanded={popoverOpen}
-              onClick={() => setPopoverOpen((v) => !v)}
-            >
-              <span className={styles.dateTriggerText}>{triggerLabel}</span>
-              <ChevronIcon />
-            </button>
-            {popoverOpen && (
-              <div ref={popoverRef} className={styles.popover} role="dialog" aria-label="Даты отсутствия">
-                <label className={styles.popField}>
-                  <span className={styles.popLabel}>С</span>
-                  <input
-                    type="date"
-                    className={styles.dateInput}
-                    value={startDate}
-                    onChange={(e) => changeStart(e.target.value)}
-                  />
-                </label>
-                <label className={styles.popField}>
-                  <span className={styles.popLabel}>По</span>
-                  <input
-                    type="date"
-                    className={styles.dateInput}
-                    value={showEnd ? endDate ?? '' : ''}
-                    min={startDate || undefined}
-                    disabled={!showEnd}
-                    onChange={(e) => {
-                      setEndDate(e.target.value || null);
-                      setError(null);
-                    }}
-                  />
-                </label>
-                {type === 'sick_leave' && (
-                  <label className={styles.checkRow}>
-                    <input
-                      type="checkbox"
-                      checked={openEnded}
-                      onChange={(e) => {
-                        setOpenEnded(e.target.checked);
-                        if (!e.target.checked && !endDate) setEndDate(startDate);
-                        setError(null);
-                      }}
+          {inDutyStaff.length === 0 ? (
+            <p className={styles.dutyEmpty}>Сегодня никого нет на смене, у всех оформлено отсутствие.</p>
+          ) : (
+            <div className={styles.dutyChips}>
+              {inDutyStaff.map((emp) => {
+                const selected = staffId === emp.id;
+                return (
+                  <button
+                    key={emp.id}
+                    type="button"
+                    className={selected ? styles.dutyChipOn : styles.dutyChip}
+                    onClick={() => selectFromDuty(emp.id)}
+                  >
+                    <EmployeeAvatar
+                      firstName={emp.first_name}
+                      lastName={emp.last_name}
+                      avatarUrl={emp.avatar_url}
+                      tone={roleTone(emp.role)}
+                      size="xs"
                     />
-                    <span>Открытый больничный (без даты окончания)</span>
-                  </label>
-                )}
-                {type === 'day_off' && <p className={styles.popHint}>Если «По» не указано, отгул займёт один день.</p>}
-                <button type="button" className={styles.popDone} onClick={() => setPopoverOpen(false)}>
-                  Готово
-                </button>
-              </div>
+                    <span className={styles.dutyChipName}>{fullName(emp)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Правая колонка: интерактивная форма добавления / редактирования */}
+      <aside
+        ref={formRef}
+        className={styles.formCol}
+        aria-label={editingId ? 'Редактирование отсутствия' : 'Новое отсутствие'}
+      >
+        <div className={editingId ? styles.formCardEditing : styles.formCard}>
+          <div className={styles.formHead}>
+            <h2 className={styles.formTitle}>
+              {editingId ? 'Редактирование записи' : 'Новое отсутствие'}
+            </h2>
+            {editingId && (
+              <button
+                type="button"
+                className={styles.headCancelBtn}
+                onClick={resetForm}
+                disabled={saving}
+              >
+                Отмена
+              </button>
             )}
           </div>
 
-          <div className={styles.submitGroup}>
-            <button type="button" className={styles.primaryBtn} onClick={() => void submit()} disabled={saving}>
-              {saving ? 'Сохраняем...' : editingId ? 'Сохранить' : 'Добавить'}
+          {/* 1. Выбор мастера чипами */}
+          <div className={styles.fieldBlock}>
+            <div className={styles.fieldLabelRow}>
+              <span className={styles.fieldLabel}>Мастер</span>
+              {staffId !== '' && (
+                <span className={styles.fieldSelectedName}>
+                  {fullName(employeesById.get(staffId))}
+                </span>
+              )}
+            </div>
+            <div className={styles.masterGrid} role="radiogroup" aria-label="Выбор мастера">
+              {selectableStaff.map((emp) => {
+                const active = staffId === emp.id;
+                const absentNow = currentlyAbsentIds.has(emp.id);
+                return (
+                  <button
+                    key={emp.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={active ? styles.masterChipOn : styles.masterChip}
+                    onClick={() => {
+                      setStaffId(emp.id);
+                      setError(null);
+                    }}
+                  >
+                    <EmployeeAvatar
+                      firstName={emp.first_name}
+                      lastName={emp.last_name}
+                      avatarUrl={emp.avatar_url}
+                      tone={roleTone(emp.role)}
+                      size="xs"
+                    />
+                    <span className={styles.masterChipName}>{fullName(emp)}</span>
+                    {absentNow && (
+                      <span
+                        className={styles.masterAbsentDot}
+                        title="Сейчас на отсутствии"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2. Тип отсутствия */}
+          <div className={styles.fieldBlock}>
+            <span className={styles.fieldLabel}>Тип отсутствия</span>
+            <div className={styles.typeGrid} role="radiogroup" aria-label="Тип отсутствия">
+              {ABSENCE_TYPES.map((t) => {
+                const active = type === t;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    data-type={t}
+                    className={active ? styles.typeBtnOn : styles.typeBtn}
+                    onClick={() => changeType(t)}
+                  >
+                    <TypeIcon type={t} />
+                    <span>{ABSENCE_TYPE_LABELS[t]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3. Даты: пресеты, свитч открытого больничного и кастомный календарь */}
+          <div className={styles.fieldBlock}>
+            <span className={styles.fieldLabel}>Даты</span>
+
+            <div className={styles.presetRow}>
+              {presets.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  className={p.active ? styles.presetChipOn : styles.presetChip}
+                  onClick={p.onClick}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            {type === 'sick_leave' && (
+              <div className={styles.switchRow}>
+                <div className={styles.switchTexts}>
+                  <span className={styles.switchLabel}>Открытый больничный</span>
+                  <span className={styles.switchSub}>Без даты окончания</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={openEnded}
+                  aria-label="Открытый больничный без даты окончания"
+                  className={openEnded ? styles.composerSwitchOn : styles.composerSwitch}
+                  onClick={toggleOpenEnded}
+                >
+                  <span className={styles.composerSwitchThumb} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            <div className={styles.calBox}>
+              <div className={styles.calHeader}>
+                <button
+                  type="button"
+                  className={styles.calNavBtn}
+                  onClick={() => setCalMonth((m) => shiftMonth(m, -1))}
+                  aria-label="Предыдущий месяц"
+                >
+                  <ChevronLeftIcon />
+                </button>
+                <span className={styles.calMonthLabel}>
+                  {MONTHS_NOMINATIVE[calMonth.month]} {calMonth.year}
+                </span>
+                <button
+                  type="button"
+                  className={styles.calNavBtn}
+                  onClick={() => setCalMonth((m) => shiftMonth(m, 1))}
+                  aria-label="Следующий месяц"
+                >
+                  <ChevronRightIcon />
+                </button>
+              </div>
+
+              <div className={styles.calWeekdays} aria-hidden="true">
+                {WEEKDAYS.map((wd, idx) => (
+                  <span
+                    key={wd}
+                    className={idx >= 5 ? styles.calWeekdayWeekend : styles.calWeekday}
+                  >
+                    {wd}
+                  </span>
+                ))}
+              </div>
+
+              <div className={styles.calGrid} role="grid" aria-label="Выбор дат отсутствия">
+                {calendarCells.map((cell) => {
+                  const isToday = cell.iso === todayDate;
+                  const isStart = cell.iso === startDate;
+                  const isEnd = !isOpenMode && effectiveEnd !== null && cell.iso === effectiveEnd;
+                  const inRange =
+                    !isOpenMode &&
+                    effectiveEnd !== null &&
+                    cell.iso > startDate &&
+                    cell.iso < effectiveEnd;
+                  const isSingle = isStart && (isOpenMode || isEnd);
+
+                  const cls = [
+                    styles.calDay,
+                    cell.outside ? styles.calDayOutside : '',
+                    isToday ? styles.calDayToday : '',
+                    inRange ? styles.calDayInRange : '',
+                    isStart && !isSingle ? styles.calDayStart : '',
+                    isEnd && !isSingle ? styles.calDayEnd : '',
+                    isSingle ? styles.calDaySelected : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+
+                  return (
+                    <button
+                      key={cell.iso}
+                      type="button"
+                      className={cls}
+                      aria-pressed={isStart || isEnd || inRange}
+                      aria-label={cell.iso}
+                      onClick={() => handleDayClick(cell.iso, cell.outside)}
+                    >
+                      <span>{cell.day}</span>
+                      {isToday && <span className={styles.calTodayDot} aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className={styles.dateSummary}>
+              <div className={styles.dateSummaryMain}>
+                <CalendarIcon />
+                <span>{summaryText}</span>
+              </div>
+              {pickingEnd && !isOpenMode && (
+                <span className={styles.dateSummaryHint}>Выберите дату окончания</span>
+              )}
+            </div>
+          </div>
+
+          {/* 4. Комментарий */}
+          <div className={styles.fieldBlock}>
+            <label className={styles.fieldLabel} htmlFor="absence-note-input">
+              Комментарий
+            </label>
+            <input
+              id="absence-note-input"
+              type="text"
+              className={styles.noteInput}
+              placeholder="Необязательно, например: семейные обстоятельства"
+              maxLength={ABSENCE_NOTE_MAX}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+
+          {error && (
+            <div className={styles.errorBanner} role="alert">
+              {error}
+            </div>
+          )}
+
+          {/* 5. CTA */}
+          <div className={styles.submitRow}>
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              onClick={() => void submit()}
+              disabled={saving}
+            >
+              {saving
+                ? 'Сохраняем...'
+                : editingId
+                  ? 'Сохранить изменения'
+                  : 'Добавить отсутствие'}
             </button>
             {editingId && (
-              <button type="button" className={styles.cancelBtn} onClick={resetForm} disabled={saving}>
+              <button
+                type="button"
+                className={styles.cancelBtn}
+                onClick={resetForm}
+                disabled={saving}
+              >
                 Отмена
               </button>
             )}
           </div>
         </div>
-
-        <button
-          type="button"
-          className={styles.noteToggle}
-          aria-expanded={noteOpen}
-          onClick={() => {
-            setNoteOpen((v) => !v);
-            if (!noteOpen) setTimeout(() => noteRef.current?.focus(), 0);
-          }}
-        >
-          {noteOpen ? 'Скрыть комментарий' : '+ Добавить комментарий'}
-        </button>
-        {noteOpen && (
-          <input
-            ref={noteRef}
-            type="text"
-            className={styles.noteInput}
-            value={note}
-            maxLength={ABSENCE_NOTE_MAX}
-            placeholder="Комментарий, например: позвонил утром, открыл лист"
-            onChange={(e) => setNote(e.target.value)}
-            aria-label="Комментарий"
-          />
-        )}
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-      </section>
-
-      <div className={styles.filters} role="tablist" aria-label="Фильтр отсутствий">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === f.id}
-            className={filter === f.id ? styles.filterOn : styles.filterBtn}
-            onClick={() => {
-              setFilter(f.id);
-              setConfirmDeleteId(null);
-            }}
-          >
-            <span>{f.label}</span>
-            <span className={styles.filterCount}>{buckets[f.id].length}</span>
-          </button>
-        ))}
-      </div>
-
-      {rowError && (
-        <p className={styles.error} role="alert">
-          {rowError}
-        </p>
-      )}
-
-      {rows.length === 0 ? (
-        <p className={styles.empty}>{EMPTY_TEXT[filter]}</p>
-      ) : (
-        <ul className={styles.list}>
-          {rows.map((a) => {
-            const emp = employeesById.get(a.staff_id);
-            const isOpenSick = a.type === 'sick_leave' && a.end_date === null;
-            const reminder = longOpenSickLeaveReminder(a, todayDate);
-            const confirming = confirmDeleteId === a.id;
-            return (
-              <li key={a.id} className={editingId === a.id ? styles.rowEditing : styles.row}>
-                <div className={styles.rowMain}>
-                  <EmployeeAvatar
-                    firstName={emp?.first_name ?? '?'}
-                    lastName={emp?.last_name ?? null}
-                    avatarUrl={emp?.avatar_url ?? null}
-                    tone={roleTone(emp?.role ?? 'мастер')}
-                    size="row"
-                  />
-                  <div className={styles.rowText}>
-                    <div className={styles.rowTop}>
-                      <span className={styles.rowName}>{fullName(emp)}</span>
-                      {emp && <span className={styles.rowRole}>{ROLE_LABELS[emp.role]}</span>}
-                      <span className={styles.typeBadge}>{ABSENCE_TYPE_LABELS[a.type]}</span>
-                    </div>
-                    <div className={styles.rowMeta}>
-                      <span>{formatAbsenceRowPeriod(a, todayDate)}</span>
-                      {a.note && (
-                        <>
-                          <span className={styles.metaDot} aria-hidden="true">·</span>
-                          <span className={styles.rowNote}>{a.note}</span>
-                        </>
-                      )}
-                      {reminder && (
-                        <>
-                          <span className={styles.metaDot} aria-hidden="true">·</span>
-                          <span className={styles.reminder}>{reminder}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className={styles.rowActions}>
-                  {confirming ? (
-                    <div className={styles.confirmBox}>
-                      <span className={styles.confirmText}>Удалить запись?</span>
-                      <button
-                        type="button"
-                        className={styles.confirmYes}
-                        onClick={() => void remove(a.id)}
-                        disabled={deletingId === a.id}
-                      >
-                        {deletingId === a.id ? 'Удаляем...' : 'Удалить'}
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.confirmNo}
-                        onClick={() => setConfirmDeleteId(null)}
-                        disabled={deletingId === a.id}
-                      >
-                        Отмена
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      {isOpenSick && (
-                        <button
-                          type="button"
-                          className={styles.closeSickBtn}
-                          onClick={() => void closeSick(a.id)}
-                          disabled={closingId === a.id}
-                        >
-                          {closingId === a.id ? 'Закрываем...' : 'Закрыть больничный'}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.iconBtn}
-                        title="Редактировать"
-                        aria-label={'Редактировать отсутствие: ' + fullName(emp)}
-                        onClick={() => startEdit(a)}
-                      >
-                        <EditIcon size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.iconBtnDanger}
-                        title="Удалить"
-                        aria-label={'Удалить отсутствие: ' + fullName(emp)}
-                        onClick={() => setConfirmDeleteId(a.id)}
-                      >
-                        <TrashIcon />
-                      </button>
-                    </>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      </aside>
     </div>
   );
 }

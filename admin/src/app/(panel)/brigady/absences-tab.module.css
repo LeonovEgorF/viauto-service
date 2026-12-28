@@ -1,109 +1,723 @@
-/* Таб «Отсутствия» в «Персонале» (P1.2, макет v4). */
+/* Таб «Отсутствия» в разделе «Персонал» (2 колонки: список + живая форма с календарём) */
 
-.tab {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-width: 0;
-  max-width: 100%;
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(360px, 440px);
+  align-items: start;
+  gap: 24px;
 }
 
-/* ---------- Верхняя панель быстрого добавления ---------- */
+/* ---------- Левая колонка: фильтр, карточки, кто в строю ---------- */
 
-.formCard {
+.listCol {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px 18px 14px;
-  border-radius: 16px;
-  background: var(--s1);
-  border: 1px solid var(--line);
+  gap: 16px;
   min-width: 0;
 }
 
-.editHint {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--acc);
-}
-
-.formRow {
+.listHeader {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.masterField {
+.filterSeg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filterBtn,
+.filterOn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-family: var(--ui);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.filterBtn {
+  border: 1px solid var(--line);
+  background: var(--s1);
+  color: var(--t2);
+}
+
+.filterBtn:hover {
+  border-color: var(--line2);
+  color: var(--t1);
+}
+
+.filterOn {
+  border: 1px solid rgba(245, 180, 0, 0.45);
+  background: rgba(245, 180, 0, 0.12);
+  color: #fcd34d;
+  font-weight: 600;
+}
+
+.filterCount,
+.filterCountOn {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.filterCount {
+  background: var(--s2);
+  color: var(--t3);
+}
+
+.filterCountOn {
+  background: rgba(245, 180, 0, 0.22);
+  color: #fde68a;
+}
+
+/* Карточки отсутствий */
+
+.cardList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.absenceCard,
+.absenceCardEditing {
   position: relative;
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line2);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.absenceCard[data-type='sick_leave'] {
+  border-left-color: rgba(245, 180, 0, 0.65);
+}
+
+.absenceCard[data-type='vacation'] {
+  border-left-color: rgba(96, 165, 250, 0.65);
+}
+
+.absenceCard[data-type='day_off'] {
+  border-left-color: rgba(148, 163, 184, 0.55);
+}
+
+.absenceCard:hover {
+  border-color: var(--line2);
+}
+
+.absenceCard[data-type='sick_leave']:hover {
+  border-left-color: rgba(245, 180, 0, 0.85);
+}
+
+.absenceCard[data-type='vacation']:hover {
+  border-left-color: rgba(96, 165, 250, 0.85);
+}
+
+.absenceCard[data-type='day_off']:hover {
+  border-left-color: rgba(148, 163, 184, 0.75);
+}
+
+.absenceCardEditing {
+  border-color: rgba(245, 180, 0, 0.55);
+  border-left: 3px solid var(--acc);
+  background: rgba(245, 180, 0, 0.04);
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cardPerson {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cardIdentity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cardNameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cardName {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--t1);
+  line-height: 1.25;
+}
+
+.cardRole {
+  font-size: 12.5px;
+  color: var(--t3);
+}
+
+.editingPill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(245, 180, 0, 0.16);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 180, 0, 0.35);
+}
+
+.typeBadge {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex: 1 1 240px;
-  min-width: 0;
-  height: 40px;
-  padding: 0 12px 0 14px;
-  border-radius: 10px;
-  background: var(--s2);
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
   border: 1px solid var(--line2);
-  cursor: pointer;
-}
-
-.masterField:focus-within {
-  border-color: rgba(245, 180, 0, 0.55);
-}
-
-.masterPrefix {
-  font-size: 14px;
+  background: var(--s2);
   color: var(--t2);
-  white-space: nowrap;
-  pointer-events: none;
 }
 
-.masterSelect {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-  border: 0;
-  outline: none;
-  background: transparent;
+.typeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.typeBadge[data-type='sick_leave'] {
+  background: rgba(245, 180, 0, 0.12);
+  border-color: rgba(245, 180, 0, 0.35);
+  color: #fcd34d;
+}
+
+.typeBadge[data-type='vacation'] {
+  background: rgba(96, 165, 250, 0.12);
+  border-color: rgba(96, 165, 250, 0.35);
+  color: #93c5fd;
+}
+
+.typeBadge[data-type='day_off'] {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.32);
+  color: #cbd5e1;
+}
+
+.cardPeriodBlock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cardPeriod {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 500;
   color: var(--t1);
-  font: inherit;
-  font-size: 14px;
+}
+
+.cardPeriodIcon {
+  display: inline-flex;
+  color: var(--t3);
+}
+
+.reminderPill {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #fbbf24;
+}
+
+.cardNote {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t2);
+  word-break: break-word;
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.cardActionsLeft,
+.cardActionsRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.closeSickBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid rgba(93, 187, 122, 0.38);
+  background: rgba(93, 187, 122, 0.1);
+  color: #86efac;
+  font-family: var(--ui);
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  padding-right: 20px;
-  text-overflow: ellipsis;
-  color-scheme: dark;
+  transition: background 140ms ease, border-color 140ms ease;
 }
 
-.masterField::after {
-  content: '';
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border-right: 1.6px solid var(--t2);
-  border-bottom: 1.6px solid var(--t2);
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
+.closeSickBtn:hover:not(:disabled) {
+  background: rgba(93, 187, 122, 0.18);
+  border-color: rgba(93, 187, 122, 0.58);
 }
 
-.typeSeg {
+.closeSickBtn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.actionBtn {
   display: inline-flex;
-  align-items: stretch;
-  flex: 0 0 auto;
-  height: 40px;
-  padding: 3px;
-  gap: 2px;
-  border-radius: 10px;
-  background: var(--s2);
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
   border: 1px solid var(--line2);
+  background: var(--s2);
+  color: var(--t2);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.actionBtn:hover {
+  background: var(--s3);
+  color: var(--t1);
+}
+
+.actionBtnDanger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--t3);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.actionBtnDanger:hover {
+  border-color: rgba(240, 138, 122, 0.45);
+  background: rgba(240, 138, 122, 0.1);
+  color: #f08a7a;
+}
+
+.confirmBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.confirmText {
+  font-size: 13px;
+  font-weight: 500;
+  color: #f08a7a;
+}
+
+.confirmBtns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirmYes,
+.confirmNo {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.confirmYes {
+  border: 1px solid rgba(240, 138, 122, 0.48);
+  background: rgba(240, 138, 122, 0.14);
+  color: #fca5a5;
+}
+
+.confirmYes:hover:not(:disabled) {
+  background: rgba(240, 138, 122, 0.22);
+}
+
+.confirmYes:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.confirmNo {
+  border: 1px solid var(--line2);
+  background: var(--s2);
+  color: var(--t2);
+}
+
+.confirmNo:hover:not(:disabled) {
+  color: var(--t1);
+}
+
+/* Пустое состояние */
+
+.emptyCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 34px 24px;
+  border-radius: 14px;
+  background: var(--s1);
+  border: 1px dashed var(--line2);
+}
+
+.emptyIconWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(93, 187, 122, 0.1);
+  border: 1px solid rgba(93, 187, 122, 0.24);
+  color: var(--ok);
+  margin-bottom: 4px;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--t1);
+}
+
+.emptyHint {
+  margin: 0;
+  max-width: 380px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t3);
+}
+
+/* Блок «Сейчас в строю» */
+
+.dutyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+}
+
+.dutyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dutyTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dutyDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(93, 187, 122, 0.16);
+}
+
+.dutyTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+}
+
+.dutyCount {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+  color: var(--t2);
+}
+
+.dutyHint {
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.dutyEmpty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--t3);
+}
+
+.dutyChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dutyChip,
+.dutyChipOn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 11px 0 6px;
+  border-radius: 999px;
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.dutyChip {
+  border: 1px solid var(--line);
+  background: var(--s2);
+  color: var(--t2);
+}
+
+.dutyChip:hover {
+  border-color: rgba(245, 180, 0, 0.35);
+  color: var(--t1);
+}
+
+.dutyChipOn {
+  border: 1px solid rgba(245, 180, 0, 0.55);
+  background: rgba(245, 180, 0, 0.12);
+  color: #fde68a;
+}
+
+.dutyChipName {
+  white-space: nowrap;
+}
+
+/* ---------- Правая колонка: форма добавления / редактирования ---------- */
+
+.formCol {
+  position: sticky;
+  top: 20px;
+  min-width: 0;
+}
+
+.formCard,
+.formCardEditing {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--s1);
+  border: 1px solid var(--line2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+}
+
+.formCardEditing {
+  border-color: rgba(245, 180, 0, 0.45);
+}
+
+.formHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.formTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--t1);
+  letter-spacing: -0.01em;
+}
+
+.headCancelBtn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line2);
+  background: var(--s2);
+  color: var(--t2);
+  font-family: var(--ui);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.headCancelBtn:hover:not(:disabled) {
+  color: var(--t1);
+}
+
+.fieldBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.fieldLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fieldLabel {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--t3);
+}
+
+.fieldSelectedName {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #fcd34d;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Выбор мастера чипами в 2 колонки */
+
+.masterGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.masterChip,
+.masterChipOn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 6px 10px 6px 7px;
+  border-radius: 10px;
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.masterChip {
+  border: 1px solid var(--line);
+  background: var(--s2);
+  color: var(--t2);
+}
+
+.masterChip:hover {
+  border-color: var(--line2);
+  background: var(--s3);
+  color: var(--t1);
+}
+
+.masterChipOn {
+  border: 1px solid rgba(245, 180, 0, 0.58);
+  background: rgba(245, 180, 0, 0.12);
+  color: var(--t1);
+  box-shadow: inset 0 0 0 1px rgba(245, 180, 0, 0.16);
+}
+
+.masterChipName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.masterAbsentDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #f59e0b;
+}
+
+/* 3 ровные кнопки типа отсутствия */
+
+.typeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .typeBtn,
@@ -111,202 +725,409 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 16px;
-  border-radius: 7px;
-  border: 1px solid transparent;
-  background: transparent;
-  font: inherit;
-  font-size: 14px;
+  gap: 5px;
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-family: var(--ui);
+  font-size: 12.5px;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.typeBtn svg,
+.typeBtnOn svg {
+  flex-shrink: 0;
 }
 
 .typeBtn {
+  border: 1px solid var(--line);
+  background: var(--s2);
   color: var(--t2);
 }
 
 .typeBtn:hover {
+  border-color: var(--line2);
   color: var(--t1);
 }
 
 .typeBtnOn {
-  color: #f5c542;
   font-weight: 600;
-  border-color: rgba(245, 180, 0, 0.6);
-  background: rgba(245, 180, 0, 0.1);
+  border: 1px solid rgba(245, 180, 0, 0.55);
+  background: rgba(245, 180, 0, 0.13);
+  color: #fde68a;
 }
 
-.dateWrap {
-  position: relative;
-  flex: 0 1 auto;
-  min-width: 0;
+.typeBtnOn[data-type='vacation'] {
+  border-color: rgba(96, 165, 250, 0.55);
+  background: rgba(96, 165, 250, 0.14);
+  color: #bfdbfe;
 }
 
-.dateTrigger,
-.dateTriggerOn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  height: 40px;
-  padding: 0 12px 0 14px;
-  border-radius: 10px;
-  background: var(--s2);
-  border: 1px solid var(--line2);
-  color: var(--t1);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
+.typeBtnOn[data-type='day_off'] {
+  border-color: rgba(148, 163, 184, 0.55);
+  background: rgba(148, 163, 184, 0.15);
+  color: #e2e8f0;
 }
 
-.dateTrigger:hover {
-  border-color: rgba(236, 237, 238, 0.24);
-}
+/* Быстрые пресеты дат */
 
-.dateTriggerOn {
-  border-color: rgba(245, 180, 0, 0.55);
-}
-
-.dateTriggerText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 30;
+.presetRow {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 300px;
-  max-width: calc(100vw - 32px);
-  padding: 14px;
-  border-radius: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.presetChip,
+.presetChipOn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-family: var(--ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.presetChip {
+  border: 1px solid var(--line);
   background: var(--s2);
-  border: 1px solid var(--line2);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
-}
-
-.popField {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-
-.popLabel {
-  font-size: 13px;
-  font-weight: 600;
   color: var(--t2);
 }
 
-.dateInput {
-  width: 100%;
-  min-width: 0;
-  height: 38px;
-  padding: 0 10px;
-  border-radius: 9px;
-  background: var(--s1);
-  border: 1px solid var(--line2);
+.presetChip:hover {
+  border-color: var(--line2);
   color: var(--t1);
-  font: inherit;
-  font-size: 14px;
-  color-scheme: dark;
 }
 
-.dateInput:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.presetChipOn {
+  border: 1px solid rgba(245, 180, 0, 0.45);
+  background: rgba(245, 180, 0, 0.12);
+  color: #fcd34d;
 }
 
-.checkRow {
+/* Свитч «Открытый больничный» в стиле composerSwitch админки */
+
+.switchRow {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
-  line-height: 1.4;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line);
+}
+
+.switchTexts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.switchLabel {
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--t1);
-  cursor: pointer;
 }
 
-.checkRow input {
-  margin-top: 2px;
-  accent-color: var(--acc);
-  flex-shrink: 0;
-}
-
-.popHint {
-  margin: 0;
+.switchSub {
   font-size: 12px;
   color: var(--t3);
 }
 
-.popDone {
-  align-self: flex-end;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 9px;
+.composerSwitch,
+.composerSwitchOn {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
   border: 1px solid var(--line2);
   background: var(--s3);
-  color: var(--t1);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
   cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
 }
 
-.submitGroup {
+.composerSwitchOn {
+  border-color: rgba(245, 180, 0, 0.7);
+  background: var(--acc);
+}
+
+.composerSwitchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--t1);
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.composerSwitchOn .composerSwitchThumb {
+  transform: translateX(20px);
+  background: var(--acc-ink);
+}
+
+/* Кастомный тёмный календарь */
+
+.calBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.calHeader {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  flex: 0 0 auto;
-  margin-left: auto;
+}
+
+.calMonthLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+}
+
+.calNavBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--s1);
+  color: var(--t2);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.calNavBtn:hover {
+  border-color: var(--line2);
+  background: var(--s2);
+  color: var(--t1);
+}
+
+.calWeekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.calWeekday,
+.calWeekdayWeekend {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.calWeekday {
+  color: var(--t3);
+}
+
+.calWeekdayWeekend {
+  color: rgba(245, 180, 0, 0.55);
+}
+
+.calGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 4px;
+  column-gap: 2px;
+}
+
+.calDay {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--t1);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.calDay:hover {
+  background: var(--s2);
+  border-color: var(--line2);
+}
+
+.calDayOutside {
+  color: var(--t3);
+  opacity: 0.38;
+}
+
+.calDayToday {
+  border-color: rgba(250, 204, 21, 0.38);
+}
+
+.calTodayDot {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cal-accent-today);
+}
+
+.calDayInRange {
+  background: rgba(245, 180, 0, 0.15);
+  color: #fde68a;
+  border-radius: 6px;
+}
+
+.calDayStart,
+.calDayEnd,
+.calDaySelected {
+  background: var(--acc);
+  color: var(--acc-ink);
+  font-weight: 700;
+  border-color: var(--acc);
+  opacity: 1;
+}
+
+.calDayStart:hover,
+.calDayEnd:hover,
+.calDaySelected:hover {
+  background: #ffbf14;
+  border-color: #ffbf14;
+  color: var(--acc-ink);
+}
+
+.calDayStart .calTodayDot,
+.calDayEnd .calTodayDot,
+.calDaySelected .calTodayDot {
+  background: var(--acc-ink);
+}
+
+.dateSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(245, 180, 0, 0.08);
+  border: 1px solid rgba(245, 180, 0, 0.25);
+}
+
+.dateSummaryMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #fde68a;
+}
+
+.dateSummaryHint {
+  font-size: 12px;
+  color: var(--t2);
+}
+
+/* Комментарий */
+
+.noteInput {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 140ms ease;
+}
+
+.noteInput::placeholder {
+  color: var(--t3);
+}
+
+.noteInput:focus {
+  border-color: rgba(245, 180, 0, 0.55);
+}
+
+/* Ошибки */
+
+.errorBanner {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(240, 138, 122, 0.42);
+  background: rgba(240, 138, 122, 0.1);
+  color: #fca5a5;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Кнопки сохранения */
+
+.submitRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .primaryBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 40px;
-  padding: 0 20px;
+  flex: 1 1 auto;
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
   border-radius: 10px;
-  border: 1px solid var(--acc);
   background: var(--acc);
   color: var(--acc-ink);
-  font: inherit;
+  font-family: var(--ui);
   font-size: 14px;
   font-weight: 700;
-  white-space: nowrap;
   cursor: pointer;
+  transition: filter 140ms ease, transform 80ms ease;
 }
 
 .primaryBtn:hover:not(:disabled) {
-  filter: brightness(1.05);
+  filter: brightness(1.06);
+}
+
+.primaryBtn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .primaryBtn:disabled {
-  opacity: 0.7;
-  cursor: default;
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .cancelBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 40px;
-  padding: 0 14px;
+  height: 44px;
+  padding: 0 16px;
   border-radius: 10px;
   border: 1px solid var(--line2);
-  background: transparent;
+  background: var(--s2);
   color: var(--t2);
-  font: inherit;
-  font-size: 14px;
+  font-family: var(--ui);
+  font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -315,410 +1136,143 @@
   color: var(--t1);
 }
 
-.noteToggle {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--t3);
-  font: inherit;
-  font-size: 13px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-color: rgba(111, 117, 124, 0.6);
-  cursor: pointer;
-}
+/* ---------- Планшет и ниже (<= 1024px): 1 колонка, форма сверху ---------- */
 
-.noteToggle:hover {
-  color: var(--t2);
-}
-
-.noteInput {
-  width: 100%;
-  min-width: 0;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: var(--s2);
-  border: 1px solid var(--line2);
-  color: var(--t1);
-  font: inherit;
-  font-size: 14px;
-}
-
-.noteInput:focus {
-  outline: none;
-  border-color: rgba(245, 180, 0, 0.55);
-}
-
-.error {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: #f08a7a;
-}
-
-/* ---------- Фильтр списка ---------- */
-
-.filters {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.filterBtn,
-.filterOn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 10px;
-  border: 1px solid var(--line2);
-  background: transparent;
-  color: var(--t2);
-  font: inherit;
-  font-size: 14px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.filterBtn:hover {
-  color: var(--t1);
-}
-
-.filterOn {
-  color: var(--acc);
-  font-weight: 600;
-  border-color: rgba(245, 180, 0, 0.55);
-  background: rgba(245, 180, 0, 0.1);
-}
-
-.filterCount {
-  font-size: 12px;
-  font-weight: 600;
-  color: inherit;
-  opacity: 0.85;
-}
-
-/* ---------- Список ---------- */
-
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-}
-
-.row,
-.rowEditing {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 4px;
-  border-bottom: 1px solid var(--line);
-  min-width: 0;
-}
-
-.rowEditing {
-  background: rgba(245, 180, 0, 0.04);
-}
-
-.rowMain {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.rowText {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.rowTop {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.rowName {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--t1);
-  overflow-wrap: anywhere;
-}
-
-.rowRole {
-  font-size: 12.5px;
-  color: var(--t3);
-}
-
-.typeBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: #f0b35a;
-  background: rgba(240, 179, 90, 0.1);
-  border: 1px solid rgba(240, 179, 90, 0.32);
-  white-space: nowrap;
-}
-
-.rowMeta {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--t2);
-  min-width: 0;
-}
-
-.metaDot {
-  color: var(--t3);
-}
-
-.rowNote {
-  color: var(--t2);
-  overflow-wrap: anywhere;
-}
-
-.reminder {
-  color: #f0b35a;
-}
-
-.rowActions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.closeSickBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
-  padding: 0 14px;
-  margin-right: 6px;
-  border-radius: 9px;
-  border: 1px solid var(--line2);
-  background: var(--s2);
-  color: var(--t1);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.closeSickBtn:hover:not(:disabled) {
-  border-color: rgba(236, 237, 238, 0.24);
-}
-
-.closeSickBtn:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
-
-.iconBtn,
-.iconBtnDanger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--t2);
-  cursor: pointer;
-}
-
-.iconBtn:hover {
-  color: var(--t1);
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.iconBtnDanger:hover {
-  color: #f08a7a;
-  background: rgba(240, 138, 122, 0.08);
-}
-
-.confirmBox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.confirmText {
-  font-size: 13px;
-  color: var(--t2);
-  margin-right: 4px;
-}
-
-.confirmYes,
-.confirmNo {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 9px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.confirmYes {
-  border: 1px solid rgba(240, 138, 122, 0.45);
-  background: rgba(240, 138, 122, 0.1);
-  color: #f08a7a;
-}
-
-.confirmYes:disabled {
-  opacity: 0.65;
-}
-
-.confirmNo {
-  border: 1px solid var(--line2);
-  background: transparent;
-  color: var(--t2);
-}
-
-.empty {
-  margin: 0;
-  padding: 22px 4px;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-  color: var(--t3);
-}
-
-/* ---------- Планшет: панель в 2 строки ---------- */
-
-@media (max-width: 1180px) {
-  .formRow {
-    flex-wrap: wrap;
+@media (max-width: 1024px) {
+  .layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
 
-  .masterField {
-    flex: 1 1 260px;
+  .formCol {
+    position: static;
+    order: -1;
+  }
+}
+
+/* ---------- Мобилка (<= 640px): 0 скролла, тач-цели >= 44px ---------- */
+
+@media (max-width: 640px) {
+  .formCard,
+  .formCardEditing {
+    padding: 16px;
+    gap: 16px;
   }
 
-  .typeSeg {
-    flex: 1 1 auto;
+  .masterChip,
+  .masterChipOn {
+    min-height: 44px;
+    font-size: 12.5px;
+    padding: 6px 8px 6px 6px;
   }
 
   .typeBtn,
   .typeBtnOn {
-    flex: 1 1 0;
+    height: 44px;
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 4px;
   }
 
-  .dateWrap {
-    flex: 1 1 240px;
+  .presetChip,
+  .presetChipOn {
+    height: 36px;
+    padding: 0 12px;
   }
 
-  .submitGroup {
-    flex: 0 0 auto;
-  }
-}
-
-/* ---------- Мобилка: панель вертикально, действия второй строкой ---------- */
-
-@media (max-width: 640px) {
-  .tab {
-    gap: 18px;
+  .calBox {
+    padding: 10px 8px;
   }
 
-  .formCard {
-    padding: 14px;
+  .calNavBtn {
+    width: 44px;
+    height: 44px;
   }
 
-  .formRow {
-    flex-direction: column;
-    align-items: stretch;
+  .calDay {
+    height: 44px;
+    font-size: 13.5px;
   }
 
-  .masterField,
-  .typeSeg,
-  .dateWrap,
-  .submitGroup,
-  .primaryBtn,
-  .cancelBtn,
   .noteInput {
+    height: 44px;
+    font-size: 14px;
+  }
+
+  .filterSeg {
     width: 100%;
-    height: 44px;
-  }
-
-  .masterField,
-  .dateWrap {
-    flex: 0 0 auto;
-  }
-
-  .submitGroup {
-    flex-direction: column;
-    align-items: stretch;
-    margin-left: 0;
-  }
-
-  .dateTrigger,
-  .dateTriggerOn {
-    height: 44px;
-    min-height: 44px;
-  }
-
-  .dateInput {
-    height: 44px;
-  }
-
-  .popover {
-    left: 0;
-    right: 0;
-    width: auto;
-    max-width: 100%;
-  }
-
-  .row,
-  .rowEditing {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 14px 0;
-  }
-
-  .rowActions {
-    padding-left: 54px;
-    flex-wrap: wrap;
-  }
-
-  .closeSickBtn {
-    flex: 1 1 auto;
-    height: 40px;
-    margin-right: 0;
-  }
-
-  .iconBtn,
-  .iconBtnDanger {
-    width: 40px;
-    height: 40px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .filterBtn,
   .filterOn {
-    flex: 1 1 0;
+    height: 44px;
     justify-content: center;
-    padding: 0 8px;
-    font-size: 13px;
+    padding: 0 6px;
+    font-size: 12.5px;
+    gap: 5px;
+  }
+
+  .absenceCard,
+  .absenceCardEditing {
+    padding: 14px;
+  }
+
+  .cardTop {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .cardActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cardActionsLeft,
+  .cardActionsRight {
+    width: 100%;
+  }
+
+  .closeSickBtn {
+    width: 100%;
+    height: 44px;
+  }
+
+  .actionBtn {
+    flex: 1 1 auto;
+    height: 44px;
+  }
+
+  .actionBtnDanger {
+    width: 44px;
+    height: 44px;
+  }
+
+  .confirmYes,
+  .confirmNo {
+    height: 44px;
+    flex: 1 1 auto;
+  }
+
+  .confirmBtns {
+    width: 100%;
+  }
+
+  .dutyChip,
+  .dutyChipOn {
+    height: 40px;
+  }
+
+  .submitRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .primaryBtn,
+  .cancelBtn {
+    width: 100%;
   }
 }

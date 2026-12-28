@@ -33,6 +33,7 @@ interface SmenyViewProps {
   initialShiftId?: number | null;
   workingDays?: number[];
   initialAbsences?: StaffAbsence[];
+  upcomingSchedule?: ShiftScheduleEntry[];
 }
 
 function parseTabParam(raw: string | null | undefined): SmenyTab {
@@ -54,6 +55,7 @@ export function SmenyView({
   initialTab = 'current',
   initialShiftId = null,
   initialAbsences = [],
+  upcomingSchedule = [],
 }: SmenyViewProps) {
   const [activeShift, setActiveShift] = useState<ShiftRecord | null>(initialActiveShift);
   const [history, setHistory] = useState<ShiftRecord[]>(initialHistory);
@@ -312,6 +314,8 @@ export function SmenyView({
                 todayDate={todayDate}
                 todaySchedule={todaySchedule}
                 todayClosedShifts={todayClosedShifts}
+                history={history}
+                upcomingSchedule={upcomingSchedule}
                 workHoursRaw={workHoursRaw}
                 onShiftOpened={(opened) => {
                   setActiveShift(opened);

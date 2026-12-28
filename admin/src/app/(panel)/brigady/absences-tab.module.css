@@ -874,6 +874,85 @@
   background: var(--acc-ink);
 }
 
+
+/* Ручной ввод дат «С» и «По» */
+
+.manualDates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.manualDateCell,
+.manualDateCellBad,
+.manualDateCellOff {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  cursor: text;
+}
+
+.manualDateCellBad {
+  background: rgba(240, 138, 122, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(240, 138, 122, 0.55);
+}
+
+.manualDateCellOff {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.manualDateTag {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t3);
+}
+
+.manualDateInput {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--t1);
+  font-family: var(--ui);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  outline: none;
+}
+
+.manualDateInput::placeholder {
+  color: var(--t3);
+}
+
+.manualDateInput:disabled {
+  color: var(--t2);
+  cursor: default;
+  -webkit-text-fill-color: var(--t2);
+  opacity: 1;
+}
+
+.manualDateCell:focus-within {
+  box-shadow: inset 0 0 0 1px rgba(245, 180, 0, 0.55);
+}
+
+.manualDateSep {
+  width: 1px;
+  margin: 8px 0;
+  background: var(--line);
+}
+
 /* Кастомный тёмный календарь */
 
 .calBox {
@@ -1192,6 +1271,18 @@
   .calDay {
     height: 44px;
     font-size: 13.5px;
+  }
+
+
+  .manualDateCell,
+  .manualDateCellBad,
+  .manualDateCellOff {
+    height: 44px;
+    padding: 0 10px;
+  }
+
+  .manualDateInput {
+    font-size: 16px;
   }
 
   .noteInput {

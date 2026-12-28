@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import {
   ABSENCE_NOTE_MAX,
@@ -120,6 +120,69 @@ function buildCalendarCells(year: number, month: number): CalendarCell[] {
     });
   }
   return cells;
+}
+
+
+function formatDisplayDate(iso: string): string {
+  if (!isValidIsoDate(iso)) return '';
+  const [y, m, d] = iso.split('-');
+  return d + '.' + m + '.' + y;
+}
+
+/** Мягкая маска: цифры сами складываются в ДД.ММ.ГГГГ. */
+function maskDateInput(raw: string, prev: string): string {
+  let digits = raw.replace(/\D/g, '').slice(0, 8);
+  const deleting = raw.length < prev.length;
+  if (
+    deleting &&
+    prev.endsWith('.') &&
+    !raw.endsWith('.') &&
+    raw.replace(/\D/g, '') === prev.replace(/\D/g, '')
+  ) {
+    digits = digits.slice(0, -1);
+  }
+  if (digits.length === 0) return '';
+  if (digits.length <= 2) {
+    if (!deleting && raw.endsWith('.') && digits.length >= 1) return digits + '.';
+    return digits;
+  }
+  if (digits.length <= 4) {
+    const base = digits.slice(0, 2) + '.' + digits.slice(2);
+    if (!deleting && raw.endsWith('.') && digits.length === 4) return base + '.';
+    return base;
+  }
+  return digits.slice(0, 2) + '.' + digits.slice(2, 4) + '.' + digits.slice(4);
+}
+
+/**
+ * Разбор ручного ввода. Полная дата (8 цифр или Д.М.ГГГГ) принимается сразу.
+ * Короткая «28.12» / «2812» -> текущий год, только если allowShort (на blur),
+ * иначе набор «28122026» успел бы примениться на промежуточных 4 цифрах.
+ */
+function parseManualDate(text: string, fallbackYear: string, allowShort: boolean): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const full = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (full) {
+    const iso = full[3] + '-' + full[2].padStart(2, '0') + '-' + full[1].padStart(2, '0');
+    return isValidIsoDate(iso) ? iso : null;
+  }
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 8 && /^\d+$/.test(trimmed)) {
+    const iso = digits.slice(4, 8) + '-' + digits.slice(2, 4) + '-' + digits.slice(0, 2);
+    return isValidIsoDate(iso) ? iso : null;
+  }
+  if (!allowShort) return null;
+  const short = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.?$/);
+  if (short) {
+    const iso = fallbackYear + '-' + short[2].padStart(2, '0') + '-' + short[1].padStart(2, '0');
+    return isValidIsoDate(iso) ? iso : null;
+  }
+  if (digits.length === 4 && /^\d{4}$/.test(trimmed)) {
+    const iso = fallbackYear + '-' + digits.slice(2, 4) + '-' + digits.slice(0, 2);
+    return isValidIsoDate(iso) ? iso : null;
+  }
+  return null;
 }
 
 function shiftMonth(ym: { year: number; month: number }, delta: number): { year: number; month: number } {
@@ -258,6 +321,10 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  const [startText, setStartText] = useState(() => formatDisplayDate(todayDate));
+  const [endText, setEndText] = useState('');
+  const [startBad, setStartBad] = useState(false);
+  const [endBad, setEndBad] = useState(false);
 
   const formRef = useRef<HTMLElement | null>(null);
   const toast = useToast();
@@ -509,6 +576,91 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
     } finally {
       setDeletingId(null);
     }
+  }
+
+
+  useEffect(() => {
+    setStartText(formatDisplayDate(startDate));
+    setStartBad(false);
+  }, [startDate]);
+
+  useEffect(() => {
+    if (isOpenMode) {
+      setEndText('');
+      setEndBad(false);
+      return;
+    }
+    const shown = endDate && isValidIsoDate(endDate) ? endDate : startDate;
+    setEndText(formatDisplayDate(shown));
+    setEndBad(false);
+  }, [endDate, isOpenMode, startDate]);
+
+  function applyManualStart(iso: string) {
+    setStartDate(iso);
+    setCalMonth(parseYearMonth(iso));
+    setPickingEnd(false);
+    setError(null);
+    if (!isOpenMode && (!endDate || endDate < iso)) {
+      setEndDate(iso);
+    }
+  }
+
+  function applyManualEnd(iso: string) {
+    setEndDate(iso);
+    setCalMonth(parseYearMonth(iso));
+    setPickingEnd(false);
+    setError(null);
+  }
+
+  function onStartTextChange(raw: string) {
+    const masked = maskDateInput(raw, startText);
+    setStartText(masked);
+    setStartBad(false);
+    const iso = parseManualDate(masked, todayDate.slice(0, 4), false);
+    if (iso) applyManualStart(iso);
+  }
+
+  function onEndTextChange(raw: string) {
+    if (isOpenMode) return;
+    const masked = maskDateInput(raw, endText);
+    setEndText(masked);
+    const iso = parseManualDate(masked, todayDate.slice(0, 4), false);
+    if (!iso) {
+      setEndBad(false);
+      return;
+    }
+    if (iso < startDate) {
+      setEndBad(true);
+      return;
+    }
+    setEndBad(false);
+    applyManualEnd(iso);
+  }
+
+  function onStartBlur() {
+    const iso = parseManualDate(startText, todayDate.slice(0, 4), true);
+    if (iso) {
+      applyManualStart(iso);
+      setStartText(formatDisplayDate(iso));
+      setStartBad(false);
+      return;
+    }
+    setStartText(formatDisplayDate(startDate));
+    setStartBad(false);
+  }
+
+  function onEndBlur() {
+    if (isOpenMode) return;
+    const iso = parseManualDate(endText, todayDate.slice(0, 4), true);
+    const fallback = endDate && isValidIsoDate(endDate) ? endDate : startDate;
+    if (iso && iso >= startDate) {
+      applyManualEnd(iso);
+      setEndText(formatDisplayDate(iso));
+      setEndBad(false);
+      return;
+    }
+    setEndText(formatDisplayDate(fallback));
+    setEndBad(false);
   }
 
   const baseStart = isValidIsoDate(startDate) ? startDate : todayDate;
@@ -909,6 +1061,53 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
                 </button>
               </div>
             )}
+
+            <div className={styles.manualDates}>
+              <label className={startBad ? styles.manualDateCellBad : styles.manualDateCell}>
+                <span className={styles.manualDateTag}>С</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={styles.manualDateInput}
+                  placeholder="ДД.ММ.ГГГГ"
+                  maxLength={10}
+                  value={startText}
+                  aria-label="Дата начала, ДД.ММ.ГГГГ"
+                  aria-invalid={startBad}
+                  onChange={(e) => onStartTextChange(e.target.value)}
+                  onBlur={onStartBlur}
+                />
+              </label>
+              <span className={styles.manualDateSep} aria-hidden="true" />
+              <label
+                className={
+                  isOpenMode
+                    ? styles.manualDateCellOff
+                    : endBad
+                      ? styles.manualDateCellBad
+                      : styles.manualDateCell
+                }
+              >
+                <span className={styles.manualDateTag}>По</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={styles.manualDateInput}
+                  placeholder={isOpenMode ? 'Открыт' : 'ДД.ММ.ГГГГ'}
+                  maxLength={10}
+                  value={isOpenMode ? 'Открыт' : endText}
+                  disabled={isOpenMode}
+                  aria-label="Дата окончания, ДД.ММ.ГГГГ"
+                  aria-invalid={endBad}
+                  onChange={(e) => onEndTextChange(e.target.value)}
+                  onBlur={onEndBlur}
+                />
+              </label>
+            </div>
 
             <div className={styles.calBox}>
               <div className={styles.calHeader}>

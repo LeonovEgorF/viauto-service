@@ -336,3 +336,96 @@ export function validateAbsenceInput(
     },
   };
 }
+
+/** Прибавить календарные дни к ISO-дате. */
+export function addDaysIso(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return dt.getUTCFullYear() + '-' + mm + '-' + dd;
+}
+
+export type AbsenceListFilter = 'current' | 'upcoming' | 'archive';
+
+export interface AbsenceTabBuckets<T> {
+  current: T[];
+  upcoming: T[];
+  archive: T[];
+}
+
+/**
+ * Разбиение для таба «Отсутствия»: «Сейчас», «В планах», «Архив».
+ * Отклонённые заявки не показываем. Сортировка как в splitAbsencesByTime:
+ * текущие и будущие по дате начала, архив от самых свежих.
+ */
+export function bucketAbsencesForTab<
+  T extends Pick<StaffAbsence, 'start_date' | 'end_date' | 'status'>,
+>(absences: T[], todayIso: string): AbsenceTabBuckets<T> {
+  const visible = absences.filter((a) => !a.status || a.status !== 'rejected');
+  const { current, upcoming, past } = splitAbsencesByTime(visible, todayIso);
+  return { current, upcoming, archive: past };
+}
+
+/** Даты в строке списка таба «Отсутствия»: «с 12 дек · открыт (16 дн.)», «24 дек – 5 янв · 13 дн.». */
+export function formatAbsenceRowPeriod(
+  absence: Pick<StaffAbsence, 'start_date' | 'end_date'>,
+  todayIso: string,
+): string {
+  if (absence.end_date === null) {
+    const days = Math.max(0, daysBetween(absence.start_date, todayIso));
+    return 'с ' + formatShortDay(absence.start_date) + ' · открыт (' + days + ' дн.)';
+  }
+  const days = absenceLengthDays(absence);
+  if (absence.end_date === absence.start_date) {
+    return formatShortDay(absence.start_date) + ' · ' + days + ' дн.';
+  }
+  return (
+    formatShortDay(absence.start_date) +
+    ' – ' +
+    formatShortDay(absence.end_date) +
+    ' · ' +
+    days +
+    ' дн.'
+  );
+}
+
+/** Мягкое напоминание для открытого больничного от 14 дней, иначе null. */
+export function longOpenSickLeaveReminder(
+  absence: Pick<StaffAbsence, 'type' | 'start_date' | 'end_date'>,
+  todayIso: string,
+): string | null {
+  if (!isLongOpenSickLeave(absence, todayIso)) return null;
+  const days = Math.max(0, daysBetween(absence.start_date, todayIso));
+  return 'открыт ' + days + ' дн., не забудьте закрыть';
+}
+
+/** Подпись кнопки выбора дат в верхней панели. */
+export function formatAbsenceDateTrigger(
+  type: AbsenceType,
+  startDate: string,
+  endDate: string | null,
+  openEnded: boolean,
+): string {
+  if (!isValidIsoDate(startDate)) return 'Выберите даты';
+  if (type === 'sick_leave' && (openEnded || !endDate)) {
+    return 'С ' + formatShortDay(startDate) + ' · Открытый больничный';
+  }
+  const end = endDate && isValidIsoDate(endDate) && endDate >= startDate ? endDate : startDate;
+  const days = absenceLengthDays({ start_date: startDate, end_date: end });
+  if (end === startDate) return formatShortDay(startDate) + ' (' + days + ' дн.)';
+  return formatShortDay(startDate) + ' – ' + formatShortDay(end) + ' (' + days + ' дн.)';
+}
+
+/** Дата «По» по умолчанию при смене типа в форме. */
+export function defaultEndDateForType(
+  type: AbsenceType,
+  startDate: string,
+  currentEnd: string | null,
+): string | null {
+  if (!isValidIsoDate(startDate)) return currentEnd;
+  if (type === 'day_off') return startDate;
+  if (type === 'sick_leave') return null;
+  if (currentEnd && isValidIsoDate(currentEnd) && currentEnd >= startDate) return currentEnd;
+  return addDaysIso(startDate, 6);
+}

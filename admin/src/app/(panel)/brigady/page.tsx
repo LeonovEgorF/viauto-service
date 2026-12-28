@@ -51,9 +51,11 @@ export default async function BrigadyPage({
       : null;
 
   const initialTab =
-    params.tab === 'brigades' || initialMobileBrigadeId !== null
-      ? 'brigades'
-      : 'employees';
+    params.tab === 'absences'
+      ? 'absences'
+      : params.tab === 'brigades' || initialMobileBrigadeId !== null
+        ? 'brigades'
+        : 'employees';
 
   return (
     <EmployeesView

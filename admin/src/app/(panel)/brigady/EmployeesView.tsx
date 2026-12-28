@@ -7,8 +7,9 @@ import type {
   EmployeeRecord,
 } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
-import type { StaffAbsence } from '@/lib/absences';
+import { bucketAbsencesForTab, getActiveAbsenceForDate, formatAbsenceBadge, type StaffAbsence } from '@/lib/absences';
 import { getEmployeeHistoryAction } from './actions';
+import { AbsencesTab } from './AbsencesTab';
 import { BrigadesTab } from './BrigadesTab';
 import { EmployeeAvatar } from './EmployeeAvatar';
 import { EmployeeList } from './EmployeeList';
@@ -34,6 +35,8 @@ import {
 import adminStyles from '@/components/admin.module.css';
 import styles from './brigady.module.css';
 
+type MainTab = 'employees' | 'brigades' | 'absences';
+
 interface EmployeesViewProps {
   initialEmployees: EmployeeRecord[];
   initialBrigades: BrigadeRecord[];
@@ -41,7 +44,7 @@ interface EmployeesViewProps {
   initialSelectedId: number | null;
   initialHistory: EmployeeHistory | null;
   onShiftEmployeeIds: number[];
-  initialTab?: 'employees' | 'brigades';
+  initialTab?: MainTab;
   initialMobileBrigadeId?: number | null;
   initialAbsences?: StaffAbsence[];
   todayDate?: string;
@@ -59,22 +62,24 @@ export function EmployeesView({
   initialAbsences = [],
   todayDate = '',
 }: EmployeesViewProps) {
-  const [mainTab, setMainTab] = useState<'employees' | 'brigades'>(initialTab);
+  const [mainTab, setMainTab] = useState<MainTab>(initialTab);
+  const [absences, setAbsences] = useState<StaffAbsence[]>(initialAbsences);
   const [brigades, setBrigades] = useState<BrigadeRecord[]>(initialBrigades);
   const [createBrigadeOpen, setCreateBrigadeOpen] = useState(false);
   const [brigadeProfileId, setBrigadeProfileId] = useState<number | null>(null);
   const [mobileBrigadeId, setMobileBrigadeId] = useState<number | null>(initialMobileBrigadeId);
 
-  function buildBrigadyUrl(tab: 'employees' | 'brigades', brigadeId: number | null) {
+  function buildBrigadyUrl(tab: MainTab, brigadeId: number | null) {
     if (tab === 'employees') return '/brigady';
     const params = new URLSearchParams();
-    params.set('tab', 'brigades');
+    params.set('tab', tab);
+    if (tab === 'absences') return '/brigady?' + params.toString();
     if (brigadeId !== null) params.set('brigade', String(brigadeId));
     return '/brigady?' + params.toString();
   }
 
   function syncBrigadyUrl(
-    tab: 'employees' | 'brigades',
+    tab: MainTab,
     brigadeId: number | null,
     mode: 'replace' | 'push' = 'replace',
   ) {
@@ -86,10 +91,15 @@ export function EmployeesView({
     else window.history.replaceState({ tab, brigadeId }, '', nextUrl);
   }
 
-  function selectMainTab(next: 'employees' | 'brigades') {
+  function selectMainTab(next: MainTab) {
     setMainTab(next);
     setBrigadeProfileId(null);
-    if (next === 'employees') {
+    if (next === 'absences') {
+      setCreateBrigadeOpen(false);
+      setMobileBrigadeId(null);
+      setMobileSheetOpen(false);
+      syncBrigadyUrl('absences', null, 'replace');
+    } else if (next === 'employees') {
       setCreateBrigadeOpen(false);
       setMobileBrigadeId(null);
       syncBrigadyUrl('employees', null, 'replace');
@@ -117,7 +127,9 @@ export function EmployeesView({
   useEffect(() => {
     const onPop = () => {
       const params = new URLSearchParams(window.location.search);
-      const tab = params.get('tab') === 'brigades' ? 'brigades' : 'employees';
+      const tabParam = params.get('tab');
+      const tab: MainTab =
+        tabParam === 'absences' ? 'absences' : tabParam === 'brigades' ? 'brigades' : 'employees';
       const rawBid = params.get('brigade');
       const parsedBid = rawBid ? Number(rawBid) : null;
       const validBid =
@@ -171,6 +183,15 @@ export function EmployeesView({
   useEffect(() => {
     setBrigades(initialBrigades);
   }, [initialBrigades]);
+
+  useEffect(() => {
+    setAbsences(initialAbsences);
+  }, [initialAbsences]);
+
+  const currentAbsenceCount = useMemo(
+    () => (todayDate ? bucketAbsencesForTab(absences, todayDate).current.length : 0),
+    [absences, todayDate],
+  );
 
   const fetchHistory = useCallback(
     async (empId: number, force = false) => {
@@ -341,6 +362,15 @@ export function EmployeesView({
         onRetryHistory={(id) => void fetchHistory(id, true)}
         onEmployeeUpdated={handleEmployeeUpdated}
         onBrigadesUpdated={setBrigades}
+        absenceBadge={
+          emp && todayDate && !emp.is_disabled
+            ? (() => {
+                const a = getActiveAbsenceForDate(absences, emp.id, todayDate);
+                return a ? formatAbsenceBadge(a, 'staff') : null;
+              })()
+            : null
+        }
+        onOpenAbsences={() => selectMainTab('absences')}
         onCollapse={() => setCollapsed(true)}
         onCloseMobileSheet={() => setMobileSheetOpen(false)}
         onClose={options?.onClose}
@@ -382,6 +412,7 @@ export function EmployeesView({
               <p className={adminStyles.pageDesc}>Сотрудники, роли и составы бригад</p>
             </div>
           </div>
+          {mainTab !== 'absences' && (
           <button
             type="button"
             className={styles.addBtn + ' ' + styles.addBtnHeader}
@@ -396,6 +427,7 @@ export function EmployeesView({
             </svg>
             <span>{mainTab === 'employees' ? 'Добавить сотрудника' : 'Создать бригаду'}</span>
           </button>
+          )}
         </div>
 
         <div className={styles.topTabsRow}>
@@ -430,6 +462,18 @@ export function EmployeesView({
               <span>Бригады</span>
               <span className={adminStyles.setTabCount}>{brigades.length}</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mainTab === 'absences'}
+              className={mainTab === 'absences' ? adminStyles.setTabOn : adminStyles.setTab}
+              onClick={() => selectMainTab('absences')}
+            >
+              <span>Отсутствия</span>
+              {currentAbsenceCount > 0 && (
+                <span className={adminStyles.setTabCount}>{currentAbsenceCount}</span>
+              )}
+            </button>
           </nav>
 
           <div className={styles.teamSummary} aria-label="Сводка команды">
@@ -458,6 +502,7 @@ export function EmployeesView({
           </div>
         </div>
 
+        {mainTab !== 'absences' && (
         <button
           type="button"
           className={styles.addBtnMobile}
@@ -484,10 +529,18 @@ export function EmployeesView({
           </svg>
           <span>{mainTab === 'employees' ? 'Добавить сотрудника' : 'Создать бригаду'}</span>
         </button>
+        )}
       </header>
 
       <div className={styles.body}>
-        {mainTab === 'brigades' ? (
+        {mainTab === 'absences' ? (
+          <AbsencesTab
+            absences={absences}
+            onAbsencesChange={setAbsences}
+            employees={employees}
+            todayDate={todayDate}
+          />
+        ) : mainTab === 'brigades' ? (
           <BrigadesTab
             brigades={brigades}
             employees={employees}
@@ -530,7 +583,7 @@ export function EmployeesView({
               onShiftSet={onShiftSet}
               onSelectEmployee={selectEmployee}
               onOpenCreate={openCreate}
-              absences={initialAbsences}
+              absences={absences}
               todayDate={todayDate}
             />
 

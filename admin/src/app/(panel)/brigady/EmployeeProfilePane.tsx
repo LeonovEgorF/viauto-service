@@ -1,5 +1,7 @@
 'use client';
 
+import absenceUiStyles from '@/components/absence-ui.module.css';
+
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useToast } from '@/components/ToastProvider';
 import type {
@@ -72,6 +74,10 @@ export interface EmployeeProfilePaneProps {
   onCloseMobileSheet?: () => void;
   onClose?: () => void;
   closeLabel?: string;
+  /** Текущее отсутствие сотрудника (компактный бейдж). */
+  absenceBadge?: string | null;
+  /** Переход на таб «Отсутствия». */
+  onOpenAbsences?: () => void;
 }
 
 export function EmployeeProfilePane({
@@ -93,6 +99,8 @@ export function EmployeeProfilePane({
   onCloseMobileSheet,
   onClose,
   closeLabel,
+  absenceBadge = null,
+  onOpenAbsences,
 }: EmployeeProfilePaneProps) {
   const toast = useToast();
   const [editForm, setEditForm] = useState<EditFormState | null>(() =>
@@ -520,6 +528,17 @@ export function EmployeeProfilePane({
             <span className={styles.disabledBadge}>Отключён</span>
           )}
         </div>
+
+        {(absenceBadge || onOpenAbsences) && (
+          <div className={styles.profileAbsenceRow}>
+            {absenceBadge && <span className={absenceUiStyles.reasonBadge}>{absenceBadge}</span>}
+            {onOpenAbsences && (
+              <button type="button" className={styles.profileAbsenceLink} onClick={onOpenAbsences}>
+                Отсутствия →
+              </button>
+            )}
+          </div>
+        )}
 
         <div className={styles.profileContactsCentered}>
           <span className={styles.profilePhoneCentered}>{emp.phone}</span>

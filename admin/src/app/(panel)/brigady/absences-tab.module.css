@@ -1,0 +1,718 @@
+/* Таб «Отсутствия» в «Персонале» (P1.2, макет v4). */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ---------- Верхняя панель быстрого добавления ---------- */
+
+.formCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px 14px;
+  border-radius: 16px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+
+.editHint {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--acc);
+}
+
+.formRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.masterField {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 240px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px 0 14px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  cursor: pointer;
+}
+
+.masterField:focus-within {
+  border-color: rgba(245, 180, 0, 0.55);
+}
+
+.masterPrefix {
+  font-size: 14px;
+  color: var(--t2);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.masterSelect {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--t1);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 20px;
+  text-overflow: ellipsis;
+  color-scheme: dark;
+}
+
+.masterField::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 1.6px solid var(--t2);
+  border-bottom: 1.6px solid var(--t2);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.typeSeg {
+  display: inline-flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+}
+
+.typeBtn,
+.typeBtnOn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.typeBtn {
+  color: var(--t2);
+}
+
+.typeBtn:hover {
+  color: var(--t1);
+}
+
+.typeBtnOn {
+  color: #f5c542;
+  font-weight: 600;
+  border-color: rgba(245, 180, 0, 0.6);
+  background: rgba(245, 180, 0, 0.1);
+}
+
+.dateWrap {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.dateTrigger,
+.dateTriggerOn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 14px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dateTrigger:hover {
+  border-color: rgba(236, 237, 238, 0.24);
+}
+
+.dateTriggerOn {
+  border-color: rgba(245, 180, 0, 0.55);
+}
+
+.dateTriggerText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+
+.popField {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.popLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--t2);
+}
+
+.dateInput {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--s1);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font: inherit;
+  font-size: 14px;
+  color-scheme: dark;
+}
+
+.dateInput:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t1);
+  cursor: pointer;
+}
+
+.checkRow input {
+  margin-top: 2px;
+  accent-color: var(--acc);
+  flex-shrink: 0;
+}
+
+.popHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.popDone {
+  align-self: flex-end;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--line2);
+  background: var(--s3);
+  color: var(--t1);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submitGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.primaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1px solid var(--acc);
+  background: var(--acc);
+  color: var(--acc-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.primaryBtn:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.primaryBtn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.cancelBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line2);
+  background: transparent;
+  color: var(--t2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cancelBtn:hover:not(:disabled) {
+  color: var(--t1);
+}
+
+.noteToggle {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--t3);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(111, 117, 124, 0.6);
+  cursor: pointer;
+}
+
+.noteToggle:hover {
+  color: var(--t2);
+}
+
+.noteInput {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--s2);
+  border: 1px solid var(--line2);
+  color: var(--t1);
+  font: inherit;
+  font-size: 14px;
+}
+
+.noteInput:focus {
+  outline: none;
+  border-color: rgba(245, 180, 0, 0.55);
+}
+
+.error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #f08a7a;
+}
+
+/* ---------- Фильтр списка ---------- */
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.filterBtn,
+.filterOn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line2);
+  background: transparent;
+  color: var(--t2);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.filterBtn:hover {
+  color: var(--t1);
+}
+
+.filterOn {
+  color: var(--acc);
+  font-weight: 600;
+  border-color: rgba(245, 180, 0, 0.55);
+  background: rgba(245, 180, 0, 0.1);
+}
+
+.filterCount {
+  font-size: 12px;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* ---------- Список ---------- */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.row,
+.rowEditing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+
+.rowEditing {
+  background: rgba(245, 180, 0, 0.04);
+}
+
+.rowMain {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rowTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.rowName {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--t1);
+  overflow-wrap: anywhere;
+}
+
+.rowRole {
+  font-size: 12.5px;
+  color: var(--t3);
+}
+
+.typeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #f0b35a;
+  background: rgba(240, 179, 90, 0.1);
+  border: 1px solid rgba(240, 179, 90, 0.32);
+  white-space: nowrap;
+}
+
+.rowMeta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--t2);
+  min-width: 0;
+}
+
+.metaDot {
+  color: var(--t3);
+}
+
+.rowNote {
+  color: var(--t2);
+  overflow-wrap: anywhere;
+}
+
+.reminder {
+  color: #f0b35a;
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.closeSickBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  margin-right: 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line2);
+  background: var(--s2);
+  color: var(--t1);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.closeSickBtn:hover:not(:disabled) {
+  border-color: rgba(236, 237, 238, 0.24);
+}
+
+.closeSickBtn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.iconBtn,
+.iconBtnDanger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--t2);
+  cursor: pointer;
+}
+
+.iconBtn:hover {
+  color: var(--t1);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.iconBtnDanger:hover {
+  color: #f08a7a;
+  background: rgba(240, 138, 122, 0.08);
+}
+
+.confirmBox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.confirmText {
+  font-size: 13px;
+  color: var(--t2);
+  margin-right: 4px;
+}
+
+.confirmYes,
+.confirmNo {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.confirmYes {
+  border: 1px solid rgba(240, 138, 122, 0.45);
+  background: rgba(240, 138, 122, 0.1);
+  color: #f08a7a;
+}
+
+.confirmYes:disabled {
+  opacity: 0.65;
+}
+
+.confirmNo {
+  border: 1px solid var(--line2);
+  background: transparent;
+  color: var(--t2);
+}
+
+.empty {
+  margin: 0;
+  padding: 22px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--t3);
+}
+
+/* ---------- Планшет: панель в 2 строки ---------- */
+
+@media (max-width: 1180px) {
+  .formRow {
+    flex-wrap: wrap;
+  }
+
+  .masterField {
+    flex: 1 1 260px;
+  }
+
+  .typeSeg {
+    flex: 1 1 auto;
+  }
+
+  .typeBtn,
+  .typeBtnOn {
+    flex: 1 1 0;
+  }
+
+  .dateWrap {
+    flex: 1 1 240px;
+  }
+
+  .submitGroup {
+    flex: 0 0 auto;
+  }
+}
+
+/* ---------- Мобилка: панель вертикально, действия второй строкой ---------- */
+
+@media (max-width: 640px) {
+  .tab {
+    gap: 18px;
+  }
+
+  .formCard {
+    padding: 14px;
+  }
+
+  .formRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .masterField,
+  .typeSeg,
+  .dateWrap,
+  .submitGroup,
+  .primaryBtn,
+  .cancelBtn,
+  .noteInput {
+    width: 100%;
+    height: 44px;
+  }
+
+  .masterField,
+  .dateWrap {
+    flex: 0 0 auto;
+  }
+
+  .submitGroup {
+    flex-direction: column;
+    align-items: stretch;
+    margin-left: 0;
+  }
+
+  .dateInput {
+    height: 44px;
+  }
+
+  .popover {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .row,
+  .rowEditing {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px 0;
+  }
+
+  .rowActions {
+    padding-left: 54px;
+    flex-wrap: wrap;
+  }
+
+  .closeSickBtn {
+    flex: 1 1 auto;
+    height: 40px;
+    margin-right: 0;
+  }
+
+  .iconBtn,
+  .iconBtnDanger {
+    width: 40px;
+    height: 40px;
+  }
+
+  .filterBtn,
+  .filterOn {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+}

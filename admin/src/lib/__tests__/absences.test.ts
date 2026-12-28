@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   absenceReasonPhrase,
+  addDaysIso,
+  bucketAbsencesForTab,
+  defaultEndDateForType,
+  formatAbsenceDateTrigger,
+  formatAbsenceRowPeriod,
+  longOpenSickLeaveReminder,
   findOverlappingAbsence,
   formatAbsenceBadge,
   formatAbsencePeriod,
@@ -171,5 +177,63 @@ describe('absences: валидация', () => {
       findOverlappingAbsence([vacation], { staffId: 9, startDate: '2026-12-01', endDate: '2026-12-29' })?.id,
       'v1',
     );
+  });
+});
+
+describe('absences: таб «Отсутствия»', () => {
+  const today = '2026-12-28';
+  const currentSick = mk({ id: 'c1', staff_id: 1, type: 'sick_leave', start_date: '2026-12-12' });
+  const currentVac = mk({ id: 'c2', staff_id: 2, type: 'vacation', start_date: '2026-12-24', end_date: '2027-01-05' });
+  const planA = mk({ id: 'u1', staff_id: 3, type: 'day_off', start_date: '2027-01-10', end_date: '2027-01-10' });
+  const planB = mk({ id: 'u2', staff_id: 4, type: 'vacation', start_date: '2027-01-03', end_date: '2027-01-08' });
+  const pastOld = mk({ id: 'p1', staff_id: 5, type: 'vacation', start_date: '2026-10-01', end_date: '2026-10-10' });
+  const pastNew = mk({ id: 'p2', staff_id: 6, type: 'sick_leave', start_date: '2026-12-01', end_date: '2026-12-20' });
+  const rejected = mk({ id: 'r1', staff_id: 7, type: 'vacation', start_date: '2026-12-27', end_date: '2026-12-30', status: 'rejected' });
+
+  it('делит на «Сейчас», «В планах», «Архив» и сортирует', () => {
+    const res = bucketAbsencesForTab([planA, pastOld, currentVac, rejected, pastNew, planB, currentSick], today);
+    assert.deepEqual(res.current.map((a) => a.id), ['c1', 'c2']);
+    assert.deepEqual(res.upcoming.map((a) => a.id), ['u2', 'u1']);
+    assert.deepEqual(res.archive.map((a) => a.id), ['p2', 'p1']);
+  });
+
+  it('границы: закончившееся вчера в архиве, начинающееся завтра в планах', () => {
+    const endedYesterday = mk({ id: 'e1', staff_id: 1, type: 'day_off', start_date: '2026-12-27', end_date: '2026-12-27' });
+    const endsToday = mk({ id: 'e2', staff_id: 2, type: 'day_off', start_date: '2026-12-28', end_date: '2026-12-28' });
+    const startsTomorrow = mk({ id: 'e3', staff_id: 3, type: 'day_off', start_date: '2026-12-29', end_date: '2026-12-29' });
+    const res = bucketAbsencesForTab([endedYesterday, endsToday, startsTomorrow], today);
+    assert.deepEqual(res.archive.map((a) => a.id), ['e1']);
+    assert.deepEqual(res.current.map((a) => a.id), ['e2']);
+    assert.deepEqual(res.upcoming.map((a) => a.id), ['e3']);
+  });
+
+  it('даты в строке списка', () => {
+    assert.equal(formatAbsenceRowPeriod(currentSick, today), 'с 12 дек · открыт (16 дн.)');
+    assert.equal(formatAbsenceRowPeriod(currentVac, today), '24 дек – 5 янв · 13 дн.');
+    assert.equal(formatAbsenceRowPeriod(planA, today), '10 янв · 1 дн.');
+  });
+
+  it('напоминание о долгом открытом больничном с 14-го дня', () => {
+    assert.equal(longOpenSickLeaveReminder(currentSick, '2026-12-25'), null);
+    assert.equal(longOpenSickLeaveReminder(currentSick, '2026-12-26'), 'открыт 14 дн., не забудьте закрыть');
+    assert.equal(longOpenSickLeaveReminder(currentSick, today), 'открыт 16 дн., не забудьте закрыть');
+    assert.equal(longOpenSickLeaveReminder({ ...currentSick, end_date: '2026-12-30' }, today), null);
+    assert.equal(longOpenSickLeaveReminder(currentVac, today), null);
+  });
+
+  it('подпись кнопки дат', () => {
+    assert.equal(formatAbsenceDateTrigger('sick_leave', today, null, true), 'С 28 дек · Открытый больничный');
+    assert.equal(formatAbsenceDateTrigger('vacation', '2026-12-28', '2027-01-05', false), '28 дек – 5 янв (9 дн.)');
+    assert.equal(formatAbsenceDateTrigger('day_off', '2026-12-29', '2026-12-29', false), '29 дек (1 дн.)');
+    assert.equal(formatAbsenceDateTrigger('vacation', '', null, false), 'Выберите даты');
+  });
+
+  it('даты по умолчанию при смене типа', () => {
+    assert.equal(addDaysIso('2026-12-28', 6), '2027-01-03');
+    assert.equal(defaultEndDateForType('day_off', '2026-12-29', '2027-01-05'), '2026-12-29');
+    assert.equal(defaultEndDateForType('sick_leave', '2026-12-29', '2027-01-05'), null);
+    assert.equal(defaultEndDateForType('vacation', '2026-12-28', null), '2027-01-03');
+    assert.equal(defaultEndDateForType('vacation', '2026-12-28', '2027-01-05'), '2027-01-05');
+    assert.equal(defaultEndDateForType('vacation', '2026-12-28', '2026-12-20'), '2027-01-03');
   });
 });

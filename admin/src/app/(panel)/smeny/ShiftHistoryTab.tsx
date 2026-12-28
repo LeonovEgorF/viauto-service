@@ -1,210 +1,396 @@
 'use client';
 
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { EmployeeRecord } from '@/lib/employees-store';
 import type { BrigadeRecord } from '@/lib/brigades-store';
 import type { ShiftRecord } from '@/lib/shifts-store';
 import type { ShiftScheduleEntry } from '@/lib/shift-schedule-store';
 import {
-  buildMonthlyTimesheet,
-  buildTimesheetCsv,
-} from '@/lib/smeny-timesheet';
-import { fetchScheduleMonthAction } from './actions';
+  buildMasterTimesheet,
+  buildMasterTimesheetCsv,
+  buildShiftHistoryCsv,
+  effectiveHours,
+  inPeriod,
+  isManual,
+  minskToday,
+  parseManualHoursInput,
+  periodCutoff,
+  periodLabel,
+  shiftHasManualEdits,
+  shiftManHours,
+  timerHours,
+  type HistoryPeriod,
+} from '@/lib/shift-history';
+import { useToast } from '@/components/ToastProvider';
 import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
 import {
   empFullName,
   formatDurationMinutes,
   formatHours,
   formatMinskTime,
-  formatMonthTitle,
   formatShiftDate,
   pluralMasters,
   roleTone,
-  shiftMonth, shiftDurationHours } from './smeny-helpers';
-import styles from './smeny.module.css';
+} from './smeny-helpers';
+import { setHistoryMemberHoursAction, updateHistoryShiftNoteAction } from './actions';
+import base from './smeny.module.css';
+import styles from './shift-history.module.css';
 
-type PeriodFilter = '7' | '30' | 'all';
-
-type HistoryViewMode = 'journal' | 'timesheet';
+type HistoryViewMode = 'shifts' | 'masters';
 
 interface ShiftHistoryTabProps {
   history: ShiftRecord[];
   schedule: ShiftScheduleEntry[];
   brigades: BrigadeRecord[];
   employees: EmployeeRecord[];
-  initialMonth: string;
+  workHoursRaw: string | null;
   selectedShiftId: number | null;
   mobileDrillId: number | null;
   onSelectShift: (id: number) => void;
   onCloseMobileDrill: () => void;
+  onHistoryChange: (history: ShiftRecord[]) => void;
+}
+
+function fmtSigned(n: number): string {
+  const v = Math.round(n * 10) / 10;
+  const s = String(Math.abs(v)).replace('.', ',');
+  if (v > 0) return '+' + s + ' ч';
+  if (v < 0) return '-' + s + ' ч';
+  return '0 ч';
+}
+
+function pluralMastersWord(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'мастер';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'мастера';
+  return 'мастеров';
+}
+
+function downloadCsv(csv: string, filename: string) {
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function PencilIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M5 21h14" />
+    </svg>
+  );
 }
 
 export function ShiftHistoryTab({
   history,
-  schedule: initialSchedule,
+  schedule,
   brigades,
   employees,
-  initialMonth,
+  workHoursRaw,
   selectedShiftId,
   mobileDrillId,
   onSelectShift,
   onCloseMobileDrill,
+  onHistoryChange,
 }: ShiftHistoryTabProps) {
-  const [period, setPeriod] = useState<PeriodFilter>('30');
-  const [viewMode, setViewMode] = useState<HistoryViewMode>('journal');
-  const [sheetMonth, setSheetMonth] = useState(initialMonth);
-  const [sheetSchedule, setSheetSchedule] = useState(initialSchedule);
-  const [sheetLoading, startSheetLoad] = useTransition();
+  const toast = useToast();
+  const [period, setPeriod] = useState<HistoryPeriod>('30');
+  const [viewMode, setViewMode] = useState<HistoryViewMode>('shifts');
+  const [brigadeFilter, setBrigadeFilter] = useState<string>('all');
+  const [masterFilter, setMasterFilter] = useState<string>('all');
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-  useEffect(() => {
-    setSheetSchedule(initialSchedule);
-  }, [initialSchedule]);
+  const [editingMemberId, setEditingMemberId] = useState<number | null>(null);
+  const [hoursDraft, setHoursDraft] = useState('');
+  const [hoursError, setHoursError] = useState<string | null>(null);
+  const [savingHours, setSavingHours] = useState(false);
 
-  useEffect(() => {
-    setSheetMonth(initialMonth);
-  }, [initialMonth]);
+  const [noteEditing, setNoteEditing] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
 
-  useEffect(() => {
-    if (viewMode !== 'timesheet') return;
-    startSheetLoad(async () => {
-      const res = await fetchScheduleMonthAction(sheetMonth);
-      if (res.ok) setSheetSchedule(res.entries);
-    });
-  }, [viewMode, sheetMonth]);
+  const empById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
+  const brigadeById = useMemo(() => new Map(brigades.map((b) => [b.id, b])), [brigades]);
 
-  function loadSheetMonth(next: string) {
-    setSheetMonth(next);
-  }
+  const cutoff = useMemo(() => periodCutoff(period), [period]);
+  const today = useMemo(() => minskToday(), []);
 
-  const timesheet = useMemo(
-    () =>
-      buildMonthlyTimesheet({
-        month: sheetMonth,
-        employees,
-        schedule: sheetSchedule,
-        history,
-      }),
-    [sheetMonth, employees, sheetSchedule, history],
-  );
-
-  function downloadTimesheetCsv() {
-    const csv = buildTimesheetCsv(timesheet);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'tabel-' + sheetMonth + '.csv';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  }
-
-  const empById = useMemo(
-    () => new Map(employees.map((e) => [e.id, e])),
-    [employees],
-  );
-  const brigadeById = useMemo(
-    () => new Map(brigades.map((b) => [b.id, b])),
-    [brigades],
-  );
-
-  const counts = useMemo(() => {
-    const now = Date.now();
-    const cut7 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Minsk' }).format(
-      new Date(now - 7 * 86400000),
-    );
-    const cut30 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Minsk' }).format(
-      new Date(now - 30 * 86400000),
-    );
-    let d7 = 0;
-    let d30 = 0;
-    for (const s of history) {
-      if (s.work_date >= cut7) d7 += 1;
-      if (s.work_date >= cut30) d30 += 1;
-    }
-    return { d7, d30, all: history.length, cut7, cut30 };
-  }, [history]);
+  const filtersActive = brigadeFilter !== 'all' || masterFilter !== 'all';
+  const brigadeId = brigadeFilter === 'all' ? null : Number(brigadeFilter);
+  const masterId = masterFilter === 'all' ? null : Number(masterFilter);
 
   const visible = useMemo(() => {
-    if (period === '7') return history.filter((s) => s.work_date >= counts.cut7);
-    if (period === '30') return history.filter((s) => s.work_date >= counts.cut30);
-    return history;
-  }, [history, period, counts]);
+    return history.filter((s) => {
+      if (!inPeriod(s.work_date, cutoff, today)) return false;
+      if (brigadeId !== null && s.brigade_id !== brigadeId) return false;
+      if (masterId !== null && !s.members.some((m) => m.employee_id === masterId)) return false;
+      return true;
+    });
+  }, [history, cutoff, today, brigadeId, masterId]);
 
-  const historyById = useMemo(
-    () => new Map(history.map((s) => [s.id, s])),
-    [history],
+  const visibleSchedule = useMemo(() => {
+    return schedule.filter((e) => inPeriod(e.workDate, cutoff, today));
+  }, [schedule, cutoff, today]);
+
+  const masters = useMemo(
+    () =>
+      buildMasterTimesheet({
+        shifts: visible,
+        schedule: visibleSchedule,
+        employees,
+        brigades,
+        workHoursRaw,
+        brigadeFilter: brigadeId,
+        masterFilter: masterId,
+      }),
+    [visible, visibleSchedule, employees, brigades, workHoursRaw, brigadeId, masterId],
   );
+
+  const masterOptions = useMemo(() => {
+    const ids = new Set<number>();
+    for (const s of history) for (const m of s.members) ids.add(m.employee_id);
+    for (const e of employees) if (!e.is_disabled && e.role === 'мастер') ids.add(e.id);
+    return employees
+      .filter((e) => ids.has(e.id))
+      .sort((a, b) => empFullName(a).localeCompare(empFullName(b), 'ru'));
+  }, [employees, history]);
+
+  const historyById = useMemo(() => new Map(history.map((s) => [s.id, s])), [history]);
 
   const activeDetail = useMemo(() => {
-    const targetId = mobileDrillId ?? selectedShiftId;
-    if (targetId !== null) {
-      const fromHistory = historyById.get(targetId);
-      if (fromHistory) return fromHistory;
+    if (selectedShiftId !== null) {
+      const found = visible.find((s) => s.id === selectedShiftId);
+      if (found) return found;
+    }
+    if (mobileDrillId !== null) {
+      const found = visible.find((s) => s.id === mobileDrillId);
+      if (found) return found;
     }
     return visible[0] ?? null;
-  }, [visible, historyById, selectedShiftId, mobileDrillId]);
+  }, [visible, selectedShiftId, mobileDrillId]);
 
-  const mobileDetailShift = useMemo(
-    () => (mobileDrillId !== null ? historyById.get(mobileDrillId) ?? null : null),
-    [historyById, mobileDrillId],
-  );
+  // Ссылка ?shift=ID на узком экране открывает шторку.
+  useEffect(() => {
+    if (mobileDrillId !== null && historyById.has(mobileDrillId)) {
+      if (window.matchMedia('(max-width: 1024px)').matches) setDrawerOpen(true);
+    }
+  }, [mobileDrillId, historyById]);
 
-  function renderDetail(shift: ShiftRecord) {
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeDrawer();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawerOpen]);
+
+  function closeDrawer() {
+    setDrawerOpen(false);
+    setEditingMemberId(null);
+    setNoteEditing(false);
+    if (mobileDrillId !== null) onCloseMobileDrill();
+  }
+
+  function handleRowClick(id: number) {
+    onSelectShift(id);
+    setEditingMemberId(null);
+    setNoteEditing(false);
+    if (window.matchMedia('(max-width: 1024px)').matches) setDrawerOpen(true);
+  }
+
+  function resetFilters() {
+    setPeriod('30');
+    setBrigadeFilter('all');
+    setMasterFilter('all');
+  }
+
+  function startEditHours(memberId: number, current: number) {
+    setEditingMemberId(memberId);
+    setHoursDraft(String(Math.round(current * 10) / 10).replace('.', ','));
+    setHoursError(null);
+  }
+
+  async function saveHours(shiftId: number, memberId: number, value: number | null) {
+    setSavingHours(true);
+    try {
+      const res = await setHistoryMemberHoursAction(shiftId, memberId, value);
+      if (!res.ok) {
+        setHoursError(res.error);
+        toast.error(res.error);
+        return;
+      }
+      onHistoryChange(res.history);
+      setEditingMemberId(null);
+      setHoursError(null);
+      toast.success(value === null ? 'Часы возвращены по таймеру' : 'Часы сохранены');
+    } finally {
+      setSavingHours(false);
+    }
+  }
+
+  function submitHours(shiftId: number, memberId: number) {
+    const parsed = parseManualHoursInput(hoursDraft);
+    if (parsed === null) {
+      setHoursError('Введите число от 0 до 24, например 3,5');
+      return;
+    }
+    void saveHours(shiftId, memberId, parsed);
+  }
+
+  function startEditNote(shift: ShiftRecord) {
+    setNoteEditing(true);
+    setNoteDraft(shift.note ?? '');
+  }
+
+  async function saveNote(shiftId: number) {
+    setSavingNote(true);
+    try {
+      const res = await updateHistoryShiftNoteAction(shiftId, noteDraft);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      onHistoryChange(res.history);
+      setNoteEditing(false);
+      toast.success('Заметка сохранена');
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  function handleDownload() {
+    const suffix = period === 'all' ? 'vse' : period + 'd';
+    if (viewMode === 'masters') {
+      downloadCsv(buildMasterTimesheetCsv(masters, period), 'smeny-po-masteram-' + suffix + '.csv');
+    } else {
+      downloadCsv(buildShiftHistoryCsv(visible, employees, brigades), 'istoriya-smen-' + suffix + '.csv');
+    }
+  }
+
+  function renderDetail(shift: ShiftRecord, inDrawer: boolean) {
     const brig = shift.brigade_id !== null ? brigadeById.get(shift.brigade_id) : null;
     const brigadier = empById.get(shift.brigadier_id);
 
     return (
-      <div className={styles.sideCard}>
-        <div className={styles.detailHead}>
+      <div className={inDrawer ? styles.detailCardDrawer : styles.detailCard}>
+        <div className={base.detailHead}>
           <div>
-            <h2 className={styles.sideTitle}>{formatShiftDate(shift.work_date)}</h2>
-            <p className={styles.sideSub}>
-              {formatMinskTime(shift.started_at)} — {formatMinskTime(shift.closed_at)}
+            <h2 className={styles.detailTitle}>{formatShiftDate(shift.work_date)}</h2>
+            <p className={styles.detailSub}>
+              {formatMinskTime(shift.started_at)} – {formatMinskTime(shift.closed_at)}
               {brig ? ' · ' + brig.name : ' · Свободный состав'}
             </p>
           </div>
-          <span className={styles.hoursPill}>{formatHours(shiftDurationHours(shift))}</span>
+          <div className={styles.detailHeadRight}>
+            <span className={styles.sumPill}>{formatHours(shiftManHours(shift))} · сумма</span>
+            {inDrawer && (
+              <button type="button" className={styles.drawerClose} onClick={closeDrawer} aria-label="Закрыть">
+                ✕
+              </button>
+            )}
+          </div>
         </div>
 
         <div className={styles.summaryBlock}>
-          <div className={styles.summaryRow}>
-            <span className={styles.summaryKey}>Бригадир</span>
-            <span className={styles.summaryValGold}>★ {empFullName(brigadier)}</span>
+          <div className={base.summaryRow}>
+            <span className={base.summaryKey}>Бригадир</span>
+            <span className={base.summaryValGold}>★ {empFullName(brigadier)}</span>
           </div>
-          <div className={styles.summaryRow}>
-            <span className={styles.summaryKey}>Состав</span>
-            <span className={styles.summaryVal}>{pluralMasters(shift.members.length)}</span>
+          <div className={base.summaryRow}>
+            <span className={base.summaryKey}>Состав</span>
+            <span className={base.summaryVal}>{pluralMasters(shift.members.length)}</span>
           </div>
-          <div className={styles.summaryRow}>
-            <span className={styles.summaryKey}>Паузы всего</span>
-            <span className={styles.summaryVal}>
-              {shift.totalPausesMinutes > 0
-                ? formatDurationMinutes(shift.totalPausesMinutes)
-                : 'Без пауз'}
+          <div className={base.summaryRow}>
+            <span className={base.summaryKey}>Паузы всего</span>
+            <span className={base.summaryVal}>
+              {shift.totalPausesMinutes > 0 ? formatDurationMinutes(shift.totalPausesMinutes) : 'Без пауз'}
             </span>
           </div>
         </div>
 
-        {shift.note && (
-          <div className={styles.noteBox}>
+        <div className={styles.noteBox}>
+          <div className={styles.noteHead}>
             <span className={styles.noteLabel}>Заметка</span>
-            <p className={styles.noteBody}>{shift.note}</p>
+            {!noteEditing && (
+              <button type="button" className={styles.noteEditBtn} onClick={() => startEditNote(shift)}>
+                {shift.note ? 'Изменить' : 'Добавить'}
+              </button>
+            )}
           </div>
-        )}
+          {noteEditing ? (
+            <div className={styles.noteEditor}>
+              <textarea
+                className={styles.noteTextarea}
+                value={noteDraft}
+                maxLength={500}
+                rows={3}
+                autoFocus
+                onChange={(e) => setNoteDraft(e.target.value)}
+                aria-label="Заметка смены"
+              />
+              <div className={styles.noteActions}>
+                <button
+                  type="button"
+                  className={styles.saveBtn}
+                  disabled={savingNote}
+                  onClick={() => void saveNote(shift.id)}
+                >
+                  Сохранить
+                </button>
+                <button
+                  type="button"
+                  className={styles.cancelBtn}
+                  disabled={savingNote}
+                  onClick={() => setNoteEditing(false)}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className={shift.note ? styles.noteBody : styles.noteEmpty}>{shift.note ?? 'Без заметки'}</p>
+          )}
+        </div>
 
-        <div className={styles.detailMembers}>
-          <div className={styles.detailMembersTitle}>Участники и время</div>
-          {shift.members.map((m) => {
-            const emp = empById.get(m.employee_id);
-            const isBrig = m.employee_id === shift.brigadier_id;
-            const hrs = m.manual_hours ?? m.hours ?? Math.round((m.workedMinutes / 60) * 10) / 10;
+        <div className={styles.members}>
+          <div className={styles.membersTitle}>Участники и время</div>
+          {shift.members.map((mem) => {
+            const emp = empById.get(mem.employee_id);
+            const isBrig = mem.employee_id === shift.brigadier_id;
+            const manual = isManual(mem);
+            const hrs = effectiveHours(mem);
+            const timer = timerHours(mem);
+            const editing = editingMemberId === mem.id;
 
             return (
-              <div key={m.id} className={isBrig ? styles.detailMemberGold : styles.detailMember}>
-                <div className={styles.detailMemberTop}>
-                  <div className={styles.candInfo}>
+              <div
+                key={mem.id}
+                className={[
+                  isBrig ? styles.memberGold : styles.member,
+                  editing ? styles.memberEditing : '',
+                ].join(' ')}
+              >
+                <div className={styles.memberTop}>
+                  <div className={styles.memberInfo}>
                     <EmployeeAvatar
                       firstName={emp?.first_name ?? '?'}
                       lastName={emp?.last_name ?? null}
@@ -212,29 +398,90 @@ export function ShiftHistoryTab({
                       tone={emp ? roleTone(emp.role) : 'master'}
                       size="sm"
                     />
-                    <div className={styles.candText}>
-                      <span className={styles.candName}>
+                    <div className={styles.memberText}>
+                      <span className={styles.memberName}>
                         {empFullName(emp)}
-                        {isBrig ? ' ★' : ''}
+                        {isBrig ? <span className={styles.star}> ★</span> : null}
                       </span>
-                      <span className={styles.candMeta}>
-                        {formatMinskTime(m.started_at)} — {formatMinskTime(m.ended_at)}
+                      <span className={styles.memberMeta}>
+                        {formatMinskTime(mem.started_at)} – {formatMinskTime(mem.ended_at)}
                       </span>
                     </div>
                   </div>
-                  <span className={styles.detailHours}>{formatHours(hrs)}</span>
+
+                  {editing ? (
+                    <div className={styles.hoursEditor}>
+                      <input
+                        className={styles.hoursInput}
+                        inputMode="decimal"
+                        value={hoursDraft}
+                        autoFocus
+                        aria-label="Часы вручную"
+                        disabled={savingHours}
+                        onChange={(e) => {
+                          setHoursDraft(e.target.value);
+                          setHoursError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') submitHours(shift.id, mem.id);
+                          if (e.key === 'Escape') setEditingMemberId(null);
+                        }}
+                      />
+                      <span className={styles.hoursUnit}>ч</span>
+                      <button
+                        type="button"
+                        className={styles.saveBtn}
+                        disabled={savingHours}
+                        onClick={() => submitHours(shift.id, mem.id)}
+                      >
+                        Сохранить
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.cancelBtn}
+                        disabled={savingHours}
+                        onClick={() => setEditingMemberId(null)}
+                      >
+                        Отмена
+                      </button>
+                    </div>
+                  ) : (
+                    <div className={styles.memberRight}>
+                      <span className={styles.memberHours}>{formatHours(hrs)}</span>
+                      {manual && <span className={styles.manualBadge}>вручную</span>}
+                      <button
+                        type="button"
+                        className={styles.pencilBtn}
+                        aria-label={'Изменить часы: ' + empFullName(emp)}
+                        onClick={() => startEditHours(mem.id, hrs)}
+                      >
+                        <PencilIcon />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                {m.pauses.length > 0 && (
-                  <div className={styles.pauseLine}>
-                    Пауз: {m.pauses.length} ({formatDurationMinutes(m.pausesMinutes)})
-                    {m.pauses.some((p) => p.reason)
-                      ? ' · ' +
-                        m.pauses
-                          .map((p) => p.reason)
-                          .filter(Boolean)
-                          .join(', ')
-                      : ''}
+                {editing && (
+                  <div className={styles.timerLine}>
+                    {hoursError ? (
+                      <span className={styles.hoursError} role="alert">{hoursError}</span>
+                    ) : (
+                      <>
+                        <span>По таймеру: {formatHours(timer)}</span>
+                        <span className={styles.dotSep}>·</span>
+                        <button
+                          type="button"
+                          className={styles.revertBtn}
+                          disabled={savingHours}
+                          onClick={() => {
+                            if (manual) void saveHours(shift.id, mem.id, null);
+                            else setEditingMemberId(null);
+                          }}
+                        >
+                          Вернуть по таймеру ({formatHours(timer)})
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -245,251 +492,233 @@ export function ShiftHistoryTab({
     );
   }
 
-  function renderTimesheet() {
+  function renderEmpty(kind: 'shifts' | 'masters') {
+    const title =
+      filtersActive || period !== 'all'
+        ? kind === 'shifts' && filtersActive
+          ? 'Смен по выбранным фильтрам нет'
+          : kind === 'masters' && filtersActive
+            ? 'Мастеров по выбранным фильтрам нет'
+            : 'За выбранный период закрытых смен нет'
+        : 'Закрытых смен пока нет';
     return (
-      <div className={styles.timesheetWrap}>
-        <div className={styles.timesheetToolbar}>
-          <div className={styles.timesheetNav}>
-            <button
-              type="button"
-              className={styles.calNavBtn}
-              aria-label="Предыдущий месяц"
-              disabled={sheetLoading}
-              onClick={() => loadSheetMonth(shiftMonth(sheetMonth, -1))}
-            >
-              ←
-            </button>
-            <h2 className={styles.timesheetMonthTitle}>
-              {formatMonthTitle(sheetMonth)}
-              {sheetLoading ? ' …' : ''}
-            </h2>
-            <button
-              type="button"
-              className={styles.calNavBtn}
-              aria-label="Следующий месяц"
-              disabled={sheetLoading}
-              onClick={() => loadSheetMonth(shiftMonth(sheetMonth, 1))}
-            >
-              →
-            </button>
-          </div>
-          <button
-            type="button"
-            className={styles.timesheetCsvBtn}
-            onClick={downloadTimesheetCsv}
-          >
-            Скачать CSV
-          </button>
-        </div>
+      <div className={styles.empty}>
+        <div className={styles.emptyTitle}>{title}</div>
+        <button type="button" className={styles.resetBtn} onClick={resetFilters}>
+          Сбросить фильтры
+        </button>
+      </div>
+    );
+  }
 
-        <div className={styles.timesheetTableWrap}>
-          <table className={styles.timesheetTable}>
-            <thead>
-              <tr>
-                <th>Сотрудник</th>
-                <th>План смен</th>
-                <th>Факт смен</th>
-                <th>Бригадиром</th>
-                <th>Отработано</th>
-              </tr>
-            </thead>
-            <tbody>
-              {timesheet.rows.map((row) => {
-                const emp = empById.get(row.employeeId);
-                return (
-                  <tr key={row.employeeId}>
-                    <td>
-                      <div className={styles.timesheetEmp}>
-                        <EmployeeAvatar
-                          firstName={row.firstName}
-                          lastName={row.lastName}
-                          avatarUrl={row.avatarUrl}
-                          tone={emp ? roleTone(emp.role) : 'master'}
-                          size="xs"
-                        />
-                        <div className={styles.timesheetEmpText}>
-                          <span className={styles.timesheetEmpName}>
-                            {empFullName({
-                              first_name: row.firstName,
-                              last_name: row.lastName,
-                            })}
-                          </span>
-                          <span className={styles.timesheetEmpRole}>
-                            {row.role}
-                            {row.isDisabled ? ' · неактивен' : ''}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className={styles.timesheetNum}>{row.planShifts}</td>
-                    <td className={styles.timesheetNum}>{row.factShifts}</td>
-                    <td className={styles.timesheetNum}>{row.asBrigadier}</td>
-                    <td className={styles.timesheetHours}>
-                      {formatHours(row.hours)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td>Итого</td>
-                <td className={styles.timesheetNum}>{timesheet.totals.planShifts}</td>
-                <td className={styles.timesheetNum}>{timesheet.totals.factShifts}</td>
-                <td className={styles.timesheetNum}>{timesheet.totals.asBrigadier}</td>
-                <td className={styles.timesheetHours}>
-                  {formatHours(timesheet.totals.hours)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+  function renderMasters() {
+    if (masters.rows.length === 0) return renderEmpty('masters');
+    return (
+      <div className={styles.mastersWrap}>
+        <div className={styles.mastersTable} role="table" aria-label="Табель по мастерам">
+          <div className={styles.mastersHead} role="row">
+            <span role="columnheader">Мастер</span>
+            <span role="columnheader" className={styles.num}>Смен</span>
+            <span role="columnheader" className={styles.num}>Часы факт</span>
+            <span role="columnheader" className={styles.num}>По графику</span>
+            <span role="columnheader" className={styles.numRight}>Разница</span>
+          </div>
+          {masters.rows.map((r) => {
+            const emp = empById.get(r.employeeId);
+            const diffCls =
+              r.diffHours === null
+                ? styles.diffNone
+                : r.diffHours >= 0
+                  ? styles.diffPlus
+                  : styles.diffMinus;
+            return (
+              <div key={r.employeeId} className={styles.mastersRow} role="row">
+                <div className={styles.masterCell} role="cell">
+                  <EmployeeAvatar
+                    firstName={r.firstName}
+                    lastName={r.lastName}
+                    avatarUrl={r.avatarUrl}
+                    tone={emp ? roleTone(emp.role) : 'master'}
+                    size="sm"
+                  />
+                  <span className={styles.masterName}>
+                    {empFullName({ first_name: r.firstName, last_name: r.lastName })}
+                    {r.isBrigadier ? <span className={styles.star}> ★</span> : null}
+                  </span>
+                  {r.brigadeName && <span className={styles.brigadePill}>{r.brigadeName}</span>}
+                </div>
+                <div className={styles.metric} role="cell">
+                  <span className={styles.metricLabel}>Смен</span>
+                  <span className={styles.num}>{r.shifts}</span>
+                </div>
+                <div className={styles.metric} role="cell">
+                  <span className={styles.metricLabel}>Часы факт</span>
+                  <span className={styles.factCell}>
+                    <span className={styles.num}>{formatHours(r.factHours)}</span>
+                    {r.hasManualEdits && <span className={styles.manualBadge}>вручную</span>}
+                  </span>
+                </div>
+                <div className={styles.metric} role="cell">
+                  <span className={styles.metricLabel}>По графику</span>
+                  <span className={styles.num}>{r.planHours === null ? '—' : formatHours(r.planHours)}</span>
+                </div>
+                <div className={[styles.metric, styles.metricRight].join(' ')} role="cell">
+                  <span className={styles.metricLabel}>Разница</span>
+                  <span className={diffCls}>{r.diffHours === null ? '—' : fmtSigned(r.diffHours)}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className={styles.mastersFoot}>
+          Итого за {periodLabel(period)} · {masters.mastersCount} {pluralMastersWord(masters.mastersCount)} ·{' '}
+          {formatHours(masters.totalFactHours)} факт
         </div>
       </div>
     );
   }
 
+  const drawerShift =
+    drawerOpen && activeDetail && visible.some((s) => s.id === activeDetail.id) ? activeDetail : null;
+
   return (
-    <div className={styles.historyWrap}>
-      <div className={styles.historyModeTabs} role="tablist" aria-label="Режим истории">
+    <div className={styles.wrap}>
+      <div className={styles.modeTabs} role="tablist" aria-label="Режим истории">
         <button
           type="button"
           role="tab"
-          aria-selected={viewMode === 'journal'}
-          className={viewMode === 'journal' ? styles.historyModeOn : styles.historyMode}
-          onClick={() => setViewMode('journal')}
+          aria-selected={viewMode === 'shifts'}
+          className={viewMode === 'shifts' ? styles.modeOn : styles.mode}
+          onClick={() => setViewMode('shifts')}
         >
-          Журнал смен
+          По сменам
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={viewMode === 'timesheet'}
-          className={viewMode === 'timesheet' ? styles.historyModeOn : styles.historyMode}
-          onClick={() => setViewMode('timesheet')}
+          aria-selected={viewMode === 'masters'}
+          className={viewMode === 'masters' ? styles.modeOn : styles.mode}
+          onClick={() => setViewMode('masters')}
         >
-          Табель по сотрудникам
+          По мастерам
         </button>
       </div>
 
-      {viewMode === 'timesheet' ? (
-        renderTimesheet()
-      ) : (
-      <>
-      {/* Мобильный drill-down */}
-      {mobileDetailShift && (
-        <div className={styles.mobileDrill}>
-          <button
-            type="button"
-            className={styles.backBtn}
-            onClick={onCloseMobileDrill}
-          >
-            ← Все смены
-          </button>
-          {renderDetail(mobileDetailShift)}
+      <div className={styles.filters}>
+        <div className={styles.periodGroup} role="tablist" aria-label="Период истории смен">
+          {(
+            [
+              { id: '7', label: '7 дней' },
+              { id: '30', label: '30 дней' },
+              { id: 'all', label: 'Все' },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={period === f.id}
+              className={period === f.id ? styles.periodOn : styles.period}
+              onClick={() => setPeriod(f.id)}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
-      )}
 
-      <div className={mobileDetailShift ? styles.desktopOnly : undefined}>
-        <div className={styles.controls}>
-          <div className={styles.segmented} role="tablist" aria-label="Период истории смен">
-            {(
-              [
-                { id: '7', label: '7 дней', count: counts.d7 },
-                { id: '30', label: '30 дней', count: counts.d30 },
-                { id: 'all', label: 'Все', count: counts.all },
-              ] as const
-            ).map((f) => {
-              const active = period === f.id;
+        <div className={styles.selects}>
+          <select
+            className={styles.select}
+            value={brigadeFilter}
+            aria-label="Бригада"
+            onChange={(e) => setBrigadeFilter(e.target.value)}
+          >
+            <option value="all">Все бригады</option>
+            {brigades.map((b) => (
+              <option key={b.id} value={String(b.id)}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className={styles.select}
+            value={masterFilter}
+            aria-label="Мастер"
+            onChange={(e) => setMasterFilter(e.target.value)}
+          >
+            <option value="all">Все мастера</option>
+            {masterOptions.map((e) => (
+              <option key={e.id} value={String(e.id)}>
+                {empFullName(e)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <button type="button" className={styles.downloadBtn} onClick={handleDownload}>
+          <DownloadIcon />
+          <span>Скачать таблицу</span>
+        </button>
+      </div>
+
+      {viewMode === 'masters' ? (
+        renderMasters()
+      ) : visible.length === 0 ? (
+        renderEmpty('shifts')
+      ) : (
+        <div className={styles.layout}>
+          <div className={styles.list}>
+            {visible.map((s) => {
+              const brig = s.brigade_id !== null ? brigadeById.get(s.brigade_id) : null;
+              const brigadier = empById.get(s.brigadier_id);
+              const isSelected = activeDetail?.id === s.id;
               return (
                 <button
-                  key={f.id}
+                  key={s.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={active ? styles.segBtnOn : styles.segBtn}
-                  onClick={() => setPeriod(f.id)}
+                  className={isSelected ? styles.rowOn : styles.row}
+                  onClick={() => handleRowClick(s.id)}
                 >
-                  <span>{f.label}</span>
-                  <span className={active ? styles.segCountOn : styles.segCount}>
-                    {f.count}
-                  </span>
+                  <div className={styles.rowMain}>
+                    <div className={styles.rowTop}>
+                      <span className={styles.rowDate}>{formatShiftDate(s.work_date)}</span>
+                      <span className={styles.rowTime}>
+                        {formatMinskTime(s.started_at)} – {formatMinskTime(s.closed_at)}
+                      </span>
+                      {brig && <span className={styles.brigadePill}>{brig.name}</span>}
+                    </div>
+                    <div className={styles.rowSub}>
+                      <span className={styles.rowBrig}>★ {empFullName(brigadier)}</span>
+                      <span className={styles.dotSep}>·</span>
+                      <span>{pluralMasters(s.members.length)}</span>
+                      {shiftHasManualEdits(s) && (
+                        <>
+                          <span className={styles.dotSep}>·</span>
+                          <span className={styles.manualHint}>правлено вручную</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className={styles.rowRight}>
+                    <span className={styles.rowHours}>
+                      {formatHours(shiftManHours(s))} <span className={styles.rowSum}>· сумма</span>
+                    </span>
+                    <span className={styles.chevron} aria-hidden="true">›</span>
+                  </div>
                 </button>
               );
             })}
           </div>
+
+          <aside className={styles.side}>{activeDetail ? renderDetail(activeDetail, false) : null}</aside>
         </div>
+      )}
 
-        {visible.length === 0 ? (
-          <div className={styles.emptyCard}>
-            <div className={styles.emptyTitle}>Закрытых смен пока нет</div>
-            <p className={styles.emptyText}>
-              После закрытия смены она появится здесь с полной разбивкой по мастерам, часам и паузам.
-            </p>
-          </div>
-        ) : (
-          <div className={styles.layout}>
-            <div className={styles.mainCol}>
-              <div className={styles.historyList}>
-                {visible.map((s) => {
-                  const brig = s.brigade_id !== null ? brigadeById.get(s.brigade_id) : null;
-                  const brigadier = empById.get(s.brigadier_id);
-                  const isSelected = activeDetail?.id === s.id;
-
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className={isSelected ? styles.historyRowOn : styles.historyRow}
-                      onClick={() => onSelectShift(s.id)}
-                    >
-                      <div className={styles.historyRowMain}>
-                        <div className={styles.historyDateRow}>
-                          <span className={styles.historyDate}>
-                            {formatShiftDate(s.work_date)}
-                          </span>
-                          <span className={styles.historyTime}>
-                            {formatMinskTime(s.started_at)} — {formatMinskTime(s.closed_at)}
-                          </span>
-                          {brig && (
-                            <span className={styles.brigadeBadgeSm}>{brig.name}</span>
-                          )}
-                        </div>
-                        <div className={styles.historySubRow}>
-                          <span className={styles.goldTagSm}>
-                            ★ {empFullName(brigadier)}
-                          </span>
-                          <span className={styles.metaSep}>·</span>
-                          <span>{pluralMasters(s.members.length)}</span>
-                          {s.totalPausesMinutes > 0 && (
-                            <>
-                              <span className={styles.metaSep}>·</span>
-                              <span>паузы {formatDurationMinutes(s.totalPausesMinutes)}</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className={styles.historyRowRight}>
-                        <span className={styles.historyHours}>
-                          {formatHours(shiftDurationHours(s))}
-                        </span>
-                        <span className={styles.rowChevron} aria-hidden="true">
-                          ›
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <aside className={styles.sideColDesktop}>
-              {activeDetail ? renderDetail(activeDetail) : null}
-            </aside>
-          </div>
-        )}
-      </div>
-      </>
+      {drawerShift && viewMode === 'shifts' && (
+        <div className={styles.drawerOverlay} role="dialog" aria-modal="true" aria-label="Карточка смены">
+          <button type="button" className={styles.drawerBackdrop} aria-label="Закрыть" onClick={closeDrawer} />
+          <div className={styles.drawerPanel}>{renderDetail(drawerShift, true)}</div>
+        </div>
       )}
     </div>
   );

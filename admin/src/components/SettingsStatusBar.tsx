@@ -34,14 +34,12 @@ export function SettingsStatusBar({
   return (
     <div className={styles.setStatusWrap}>
       <div className={styles.setHeadRight}>
-        <div
-          className={dirty ? styles.setStatusDirty : styles.setStatusOk}
-          role="status"
-          aria-live="polite"
-        >
-          <span className={styles.setStatusDot} aria-hidden="true" />
-          <span>{dirty ? 'Есть несохранённые правки' : 'Изменения сохранены'}</span>
-        </div>
+        {!dirty && (
+          <div className={styles.setStatusOk} role="status" aria-live="polite">
+            <span className={styles.setStatusDot} aria-hidden="true" />
+            <span>Изменения сохранены</span>
+          </div>
+        )}
         <a
           className={styles.setOpenSite}
           href={siteUrl}

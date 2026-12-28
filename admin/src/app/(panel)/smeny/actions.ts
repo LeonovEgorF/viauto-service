@@ -13,7 +13,10 @@ import {
   listShiftHistory,
   openShift,
   startPause,
+  setClosedShiftMemberManualHours,
+  updateClosedShiftNote,
   updateShiftPlanTimes,
+  type ShiftMutationResult,
   type ShiftRecord,
 } from '@/lib/shifts-store';
 import {
@@ -304,6 +307,52 @@ export async function copyPreviousMonthScheduleAction(
     return {
       ok: false,
       error: err instanceof Error ? err.message : 'Не удалось скопировать график.',
+    };
+  }
+}
+
+export type HistoryEditResult =
+  | { ok: true; shift: ShiftRecord; history: ShiftRecord[] }
+  | { ok: false; error: string };
+
+async function historyEditResult(res: ShiftMutationResult): Promise<HistoryEditResult> {
+  if (!res.ok) return res;
+  revalidateShiftRoutes();
+  const history = await listShiftHistory();
+  return { ok: true, shift: res.shift, history };
+}
+
+/** Ручная правка часов участника закрытой смены; hours = null возвращает часы по таймеру. */
+export async function setHistoryMemberHoursAction(
+  shiftId: number,
+  personalShiftId: number,
+  hours: number | null,
+): Promise<HistoryEditResult> {
+  await requireAdmin();
+  try {
+    return await historyEditResult(
+      await setClosedShiftMemberManualHours(shiftId, personalShiftId, hours),
+    );
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Не удалось сохранить часы.',
+    };
+  }
+}
+
+/** Инлайн-правка заметки закрытой смены. */
+export async function updateHistoryShiftNoteAction(
+  shiftId: number,
+  note: string,
+): Promise<HistoryEditResult> {
+  await requireAdmin();
+  try {
+    return await historyEditResult(await updateClosedShiftNote(shiftId, note));
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Не удалось сохранить заметку.',
     };
   }
 }

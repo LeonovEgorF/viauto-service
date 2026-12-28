@@ -1158,3 +1158,107 @@ export async function closeShift(
   await writeLocalState(nextState);
   return { ok: true, shift: hydrateLocalShift(nextState, shiftId)! };
 }
+
+/* ---------- История: ручная правка часов и заметки закрытой смены ---------- */
+
+export const MANUAL_HOURS_MAX = 24;
+export const SHIFT_NOTE_MAX = 500;
+
+/**
+ * Ручная правка часов участника закрытой смены.
+ * hours === null сбрасывает правку: снова действуют часы по таймеру (personal_shifts.hours).
+ * Колонка hours (таймер) не изменяется.
+ */
+export async function setClosedShiftMemberManualHours(
+  shiftId: number,
+  personalShiftId: number,
+  hours: number | null,
+): Promise<ShiftMutationResult> {
+  if (!Number.isInteger(shiftId) || shiftId <= 0 || !Number.isInteger(personalShiftId) || personalShiftId <= 0) {
+    return { ok: false, error: 'Некорректный идентификатор.' };
+  }
+  let next: number | null = null;
+  if (hours !== null) {
+    if (typeof hours !== 'number' || !Number.isFinite(hours) || hours < 0 || hours > MANUAL_HOURS_MAX) {
+      return { ok: false, error: 'Часы должны быть числом от 0 до 24.' };
+    }
+    next = Math.round(hours * 100) / 100;
+  }
+
+  const shift = await getShiftById(shiftId);
+  if (!shift || shift.status !== 'закрыта') {
+    return { ok: false, error: 'Закрытая смена не найдена.' };
+  }
+  if (!shift.members.some((m) => m.id === personalShiftId)) {
+    return { ok: false, error: 'Участник этой смены не найден.' };
+  }
+
+  if (storeMode() === 'supabase') {
+    await sb(
+      'personal_shifts?id=eq.' +
+        encodeURIComponent(String(personalShiftId)) +
+        '&brigade_shift_id=eq.' +
+        encodeURIComponent(String(shiftId)),
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ manual_hours: next }),
+      },
+    );
+  } else {
+    const state = await readLocalState();
+    await writeLocalState({
+      ...state,
+      personalShifts: state.personalShifts.map((m) =>
+        m.id === personalShiftId && m.brigade_shift_id === shiftId ? { ...m, manual_hours: next } : m,
+      ),
+    });
+  }
+
+  const updated = await getShiftById(shiftId);
+  if (!updated) return { ok: false, error: 'Не удалось сохранить часы.' };
+  return { ok: true, shift: updated };
+}
+
+/** Заметка закрытой смены. Пустая строка очищает заметку. */
+export async function updateClosedShiftNote(
+  shiftId: number,
+  note: string | null,
+): Promise<ShiftMutationResult> {
+  if (!Number.isInteger(shiftId) || shiftId <= 0) {
+    return { ok: false, error: 'Некорректный идентификатор смены.' };
+  }
+  const clean = typeof note === 'string' ? note.trim() : '';
+  if (clean.length > SHIFT_NOTE_MAX) {
+    return { ok: false, error: 'Заметка не длиннее ' + SHIFT_NOTE_MAX + ' символов.' };
+  }
+  const shift = await getShiftById(shiftId);
+  if (!shift || shift.status !== 'закрыта') {
+    return { ok: false, error: 'Закрытая смена не найдена.' };
+  }
+  const nextNote = clean === '' ? null : clean;
+
+  if (storeMode() === 'supabase') {
+    await sb(
+      'brigade_shifts?id=eq.' +
+        encodeURIComponent(String(shiftId)) +
+        '&status=eq.' +
+        encodeURIComponent('закрыта'),
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ note: nextNote }),
+      },
+    );
+  } else {
+    const state = await readLocalState();
+    await writeLocalState({
+      ...state,
+      shifts: state.shifts.map((s) => (s.id === shiftId ? { ...s, note: nextNote } : s)),
+    });
+  }
+
+  const updated = await getShiftById(shiftId);
+  if (!updated) return { ok: false, error: 'Не удалось сохранить заметку.' };
+  return { ok: true, shift: updated };
+}

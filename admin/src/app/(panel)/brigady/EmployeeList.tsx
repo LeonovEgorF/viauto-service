@@ -47,7 +47,7 @@ export function EmployeeList({
     { id: 'active', label: 'Активные', count: counts.active },
     { id: 'masters', label: 'Мастера', count: counts.masters },
     { id: 'admins', label: 'Админы', count: counts.admins },
-    { id: 'disabled', label: 'Отключённые', count: counts.disabled },
+    { id: 'disabled', label: 'Архив', count: counts.disabled },
   ];
 
   return (

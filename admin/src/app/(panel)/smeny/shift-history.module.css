@@ -1,0 +1,974 @@
+/* Вкладка «История» в «Сменах»: По сменам / По мастерам (макет v3) */
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.modeTabs {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.mode,
+.modeOn {
+  padding: 8px 2px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  cursor: pointer;
+}
+
+.mode {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.mode:hover {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.modeOn {
+  color: #f8fafc;
+  border-bottom-color: #f5c542;
+}
+
+/* ---------- Фильтры ---------- */
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.periodGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.period,
+.periodOn {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.period {
+  color: var(--t2);
+}
+
+.period:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+}
+
+.periodOn {
+  color: #f5c542;
+  border-color: rgba(245, 197, 66, 0.75);
+  background: rgba(245, 197, 66, 0.08);
+}
+
+.selects {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.select {
+  min-height: 38px;
+  padding: 0 34px 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.03);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 500;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.select:focus-visible {
+  outline: 2px solid rgba(245, 197, 66, 0.6);
+  outline-offset: 1px;
+}
+
+.select option {
+  background: #14171d;
+  color: #f8fafc;
+}
+
+.downloadBtn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.downloadBtn:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* ---------- Список смен ---------- */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.row,
+.rowOn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.row:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.rowOn {
+  border-color: rgba(245, 197, 66, 0.6);
+  background: rgba(245, 197, 66, 0.06);
+}
+
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rowTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rowDate {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.rowTime {
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.brigadePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+
+.rowSub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--t2);
+}
+
+.rowBrig {
+  color: #f5c542;
+  font-weight: 600;
+}
+
+.dotSep {
+  color: var(--t3);
+}
+
+.manualHint {
+  color: rgba(245, 197, 66, 0.72);
+}
+
+.rowRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.rowHours {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+
+.rowSum {
+  font-weight: 500;
+  color: var(--t2);
+}
+
+.chevron {
+  font-size: 18px;
+  color: var(--t3);
+}
+
+.side {
+  position: sticky;
+  top: 18px;
+  min-width: 0;
+}
+
+/* ---------- Карточка смены ---------- */
+
+.detailCard,
+.detailCardDrawer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 18px;
+  min-width: 0;
+}
+
+.detailCardDrawer {
+  border: none;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+.detailTitle {
+  font-size: 17px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.detailSub {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.detailHeadRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sumPill {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f5c542;
+  background: rgba(245, 197, 66, 0.1);
+  border: 1px solid rgba(245, 197, 66, 0.32);
+  padding: 5px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.summaryBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.noteBox {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.noteHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.noteLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.noteEditBtn {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t2);
+  background: none;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.noteEditBtn:hover {
+  color: #f5c542;
+}
+
+.noteBody {
+  font-size: 13px;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.noteEmpty {
+  font-size: 13px;
+  color: var(--t3);
+}
+
+.noteEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.noteTextarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 64px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.25);
+  color: #f8fafc;
+  font: inherit;
+  font-size: 13px;
+}
+
+.noteTextarea:focus {
+  outline: none;
+  border-color: rgba(245, 197, 66, 0.6);
+}
+
+.noteActions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.members {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.membersTitle {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--t2);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.member,
+.memberGold {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.memberGold {
+  border-color: rgba(245, 197, 66, 0.38);
+  background: rgba(245, 197, 66, 0.05);
+}
+
+.memberEditing {
+  border-color: rgba(245, 197, 66, 0.45);
+}
+
+.memberTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.memberInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.memberText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.memberName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.star {
+  color: #f5c542;
+}
+
+.memberMeta {
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.memberRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.memberHours {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+
+.manualBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f5c542;
+  background: rgba(245, 197, 66, 0.12);
+  border: 1px solid rgba(245, 197, 66, 0.25);
+  white-space: nowrap;
+}
+
+.pencilBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--t2);
+  cursor: pointer;
+}
+
+.pencilBtn:hover {
+  color: #f5c542;
+  border-color: rgba(245, 197, 66, 0.45);
+}
+
+.hoursEditor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hoursInput {
+  width: 72px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(245, 197, 66, 0.55);
+  background: rgba(0, 0, 0, 0.3);
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.hoursInput:focus {
+  outline: none;
+  border-color: #f5c542;
+}
+
+.hoursUnit {
+  font-size: 13px;
+  color: var(--t2);
+}
+
+.saveBtn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: #f5c542;
+  color: #1a1405;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.saveBtn:disabled,
+.cancelBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cancelBtn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.timerLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--t2);
+  padding-left: 46px;
+}
+
+.revertBtn {
+  background: none;
+  color: #f5c542;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.revertBtn:hover {
+  text-decoration: underline;
+}
+
+.hoursError {
+  color: #f0a36b;
+}
+
+/* ---------- Пустое состояние ---------- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 36px 18px;
+  border-radius: 14px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+.emptyTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.resetBtn {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  color: #f5c542;
+  background: rgba(245, 197, 66, 0.06);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------- По мастерам ---------- */
+
+.mastersWrap {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+}
+
+.mastersTable {
+  display: flex;
+  flex-direction: column;
+}
+
+.mastersHead,
+.mastersRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(70px, 0.6fr) minmax(130px, 1fr) minmax(110px, 0.9fr) minmax(110px, 0.8fr);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+.mastersHead {
+  padding-top: 16px;
+  padding-bottom: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.mastersRow {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.masterCell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.masterName {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metric {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.metricRight {
+  justify-content: flex-end;
+}
+
+.metricLabel {
+  display: none;
+  font-size: 11.5px;
+  color: var(--t3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.num {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  text-align: center;
+}
+
+.numRight {
+  text-align: right;
+}
+
+.factCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.diffPlus,
+.diffMinus,
+.diffNone {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.diffPlus {
+  color: #7fd39a;
+  background: rgba(93, 187, 122, 0.12);
+}
+
+.diffMinus {
+  color: #e3b45a;
+  background: rgba(227, 180, 90, 0.12);
+}
+
+.diffNone {
+  color: var(--t3);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.mastersFoot {
+  padding: 14px 20px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+/* ---------- Шторка ---------- */
+
+.drawerOverlay {
+  display: none;
+}
+
+.drawerClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+/* ---------- Адаптив ---------- */
+
+@media (max-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    display: none;
+  }
+
+  .drawerOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .drawerBackdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    border: none;
+    cursor: pointer;
+  }
+
+  .drawerPanel {
+    position: relative;
+    z-index: 1;
+    width: min(460px, 100%);
+    height: 100%;
+    overflow-y: auto;
+    background: #12151a;
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 18px 18px 28px;
+  }
+}
+
+@media (max-width: 760px) {
+  .mastersWrap {
+    border: none;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .mastersHead {
+    display: none;
+  }
+
+  .mastersTable {
+    gap: 10px;
+  }
+
+  .mastersRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.025);
+  }
+
+  .masterCell {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+
+  .metric,
+  .metricRight {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .metricLabel {
+    display: block;
+  }
+
+  .mastersFoot {
+    margin-top: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+    padding: 12px 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .drawerOverlay {
+    align-items: flex-end;
+  }
+
+  .drawerPanel {
+    width: 100%;
+    height: auto;
+    max-height: 90vh;
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px 20px 0 0;
+    padding: 16px 14px 24px;
+  }
+
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .periodGroup {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .period,
+  .periodOn {
+    padding: 0 8px;
+    width: 100%;
+  }
+
+  .selects {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .select {
+    width: 100%;
+    max-width: 100%;
+    padding-right: 28px;
+  }
+
+  .downloadBtn {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .row {
+    padding: 12px;
+  }
+
+  .rowOn {
+    padding: 12px;
+  }
+
+  .rowHours {
+    font-size: 14px;
+  }
+
+  /* Редактор часов всегда второй строкой под именем */
+  .memberTop {
+    flex-wrap: wrap;
+  }
+
+  .memberInfo {
+    flex: 1 1 auto;
+  }
+
+  .hoursEditor {
+    flex: 1 1 100%;
+    width: 100%;
+    padding-left: 46px;
+    flex-wrap: wrap;
+  }
+
+  .hoursInput {
+    flex: 1 1 64px;
+    min-width: 64px;
+  }
+
+  .timerLine {
+    padding-left: 46px;
+  }
+}

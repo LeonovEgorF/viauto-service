@@ -10,7 +10,8 @@ import { OpenShiftPane } from './OpenShiftPane';
 import { ActiveShiftBoard } from './ActiveShiftBoard';
 import { ShiftHistoryTab } from './ShiftHistoryTab';
 import { AdminIcon } from '@/components/AdminIcons';
-import { formatHours, shiftDurationHours } from './smeny-helpers';
+import { formatHours } from './smeny-helpers';
+import { monthManHours } from '@/lib/shift-history';
 import adminStyles from '@/components/admin.module.css';
 import styles from './smeny.module.css';
 
@@ -26,6 +27,7 @@ interface SmenyViewProps {
   initialTodaySchedule: ShiftScheduleEntry | null;
   todayPostsLoad: TodayPostsLoadSummary;
   workHoursRaw?: string | null;
+  initialSchedule?: ShiftScheduleEntry[];
   initialTab?: SmenyTab;
   initialShiftId?: number | null;
   workingDays?: number[];
@@ -46,6 +48,7 @@ export function SmenyView({
   initialTodaySchedule,
   todayPostsLoad,
   workHoursRaw = null,
+  initialSchedule = [],
   initialTab = 'current',
   initialShiftId = null,
 }: SmenyViewProps) {
@@ -59,9 +62,6 @@ export function SmenyView({
     initialShiftId ?? initialHistory[0]?.id ?? null,
   );
   const [mobileDrillId, setMobileDrillId] = useState<number | null>(initialShiftId);
-  // 0 на SSR и первом клиентском кадре — одинаково, без hydration mismatch по длительности
-  const [nowMs, setNowMs] = useState(0);
-
   useEffect(() => {
     setActiveShift(initialActiveShift);
   }, [initialActiveShift]);
@@ -73,13 +73,6 @@ export function SmenyView({
   useEffect(() => {
     setTodaySchedule(initialTodaySchedule);
   }, [initialTodaySchedule]);
-
-  useEffect(() => {
-    if (!activeShift) return;
-    setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 30000);
-    return () => window.clearInterval(id);
-  }, [activeShift]);
 
   function buildUrl(
     nextTab: SmenyTab,
@@ -167,26 +160,16 @@ export function SmenyView({
   }, [activeShift]);
 
   const metrics = useMemo(() => {
-    const onShift = activeShift
-      ? activeShift.members.filter((m) => m.ended_at === null).length
-      : 0;
-    const onPause = activeShift
-      ? activeShift.members.filter((m) => m.ended_at === null && m.activePause !== null)
-          .length
-      : 0;
     const ym = initialMonth;
     const allShifts = activeShift ? [activeShift, ...history] : history;
     let monthShifts = 0;
-    let monthHours = 0;
     for (const s of allShifts) {
-      if (s.work_date.startsWith(ym)) {
-        monthShifts += 1;
-        const refNowMs = nowMs > 0 ? nowMs : Date.parse(s.started_at);
-        monthHours += shiftDurationHours(s, refNowMs);
-      }
+      if (s.work_date.startsWith(ym)) monthShifts += 1;
     }
-    return { onShift, onPause, monthShifts, monthHours };
-  }, [activeShift, history, initialMonth, nowMs]);
+    // Человеко-часы с учётом ручных правок (manual_hours ?? таймер).
+    const monthHours = monthManHours(allShifts, ym);
+    return { monthShifts, monthHours };
+  }, [activeShift, history, initialMonth]);
 
   function handleOpenHistory(shiftId?: number) {
     if (shiftId !== undefined) {
@@ -257,34 +240,6 @@ export function SmenyView({
           </div>
 
           <div className={styles.teamSummary} aria-label="Сводка по сменам">
-            {tab !== 'current' && (
-              <>
-                <div className={styles.summaryCell}>
-                  <span
-                    className={styles.summaryDotAccent}
-                    data-tone="shift"
-                    data-zero={metrics.onShift === 0 ? 'true' : undefined}
-                    aria-hidden="true"
-                  />
-                  <div className={styles.summaryText}>
-                    <span className={styles.summaryLabel}>На смене</span>
-                    <span className={styles.summaryValue}>{metrics.onShift}</span>
-                  </div>
-                </div>
-                <div className={styles.summaryCell}>
-                  <span
-                    className={styles.summaryDotAccent}
-                    data-tone="pause"
-                    data-zero={metrics.onPause === 0 ? 'true' : undefined}
-                    aria-hidden="true"
-                  />
-                  <div className={styles.summaryText}>
-                    <span className={styles.summaryLabel}>На паузе</span>
-                    <span className={styles.summaryValue}>{metrics.onPause}</span>
-                  </div>
-                </div>
-              </>
-            )}
             <div className={styles.summaryCell}>
               <span
                 className={styles.summaryDotAccent}
@@ -317,10 +272,11 @@ export function SmenyView({
         {tab === 'history' ? (
           <ShiftHistoryTab
             history={history}
-            schedule={[]}
+            schedule={initialSchedule}
+            workHoursRaw={workHoursRaw}
+            onHistoryChange={setHistory}
             brigades={initialBrigades}
             employees={initialEmployees}
-            initialMonth={initialMonth}
             selectedShiftId={selectedShiftId}
             mobileDrillId={mobileDrillId}
             onSelectShift={handleSelectHistoryShift}

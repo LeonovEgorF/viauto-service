@@ -672,6 +672,12 @@
     margin-left: 0;
   }
 
+  .dateTrigger,
+  .dateTriggerOn {
+    height: 44px;
+    min-height: 44px;
+  }
+
   .dateInput {
     height: 44px;
   }

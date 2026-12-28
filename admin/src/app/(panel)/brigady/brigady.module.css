@@ -4403,3 +4403,53 @@
 .profileAbsenceLink:hover {
   color: var(--t1);
 }
+
+/* Три главных таба «Персонал» на мобилке: все помещаются в 390px без обрезки */
+@media (max-width: 640px) {
+  .topTabsRow .mainTabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    max-width: 100%;
+    gap: 6px;
+  }
+
+  .topTabsRow .mainTabs > button {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+    gap: 5px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .topTabsRow .mainTabs > button > span:last-child {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .topTabsRow .mainTabs > button > span[aria-hidden='true'] {
+    display: none;
+  }
+
+  .topTabsRow .mainTabs > button {
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 420px) {
+  .topTabsRow .mainTabs {
+    gap: 4px;
+  }
+
+  .topTabsRow .mainTabs > button {
+    padding: 0 3px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}

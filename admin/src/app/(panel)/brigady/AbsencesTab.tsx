@@ -24,6 +24,7 @@ import {
   deleteAbsenceAction,
   updateAbsenceAction,
 } from './absence-actions';
+import { useToast } from '@/components/ToastProvider';
 import { EmployeeAvatar } from './EmployeeAvatar';
 import { ROLE_LABELS, roleTone } from './brigady-helpers';
 import { EditIcon } from './brigady-icons';
@@ -89,6 +90,7 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  const toast = useToast();
 
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -263,6 +265,7 @@ export function AbsencesTab({ absences, onAbsencesChange, employees, todayDate }
         return;
       }
       onAbsencesChange(res.absences);
+      toast.success('Больничный закрыт');
       if (editingId === id) resetForm();
     } catch {
       setRowError('Не удалось закрыть больничный. Попробуйте ещё раз.');

@@ -213,6 +213,17 @@ describe('absences: таб «Отсутствия»', () => {
     assert.equal(formatAbsenceRowPeriod(planA, today), '10 янв · 1 дн.');
   });
 
+  it('первый день открытого больничного: «1-й день», со второго дня счётчик дней', () => {
+    const startedToday = mk({ id: 's1', staff_id: 1, type: 'sick_leave', start_date: today });
+    const secondDay = mk({ id: 's2', staff_id: 2, type: 'sick_leave', start_date: '2026-12-27' });
+    assert.equal(formatAbsenceRowPeriod(startedToday, today), 'с 28 дек · 1-й день');
+    assert.equal(formatAbsenceRowPeriod(secondDay, today), 'с 27 дек · открыт (1 дн.)');
+    // 14-й день по счётчику строки (daysBetween >= 14) и дальше
+    assert.equal(formatAbsenceRowPeriod(currentSick, '2026-12-26'), 'с 12 дек · открыт (14 дн.)');
+    assert.equal(formatAbsenceRowPeriod(currentSick, today), 'с 12 дек · открыт (16 дн.)');
+    assert.equal(longOpenSickLeaveReminder(startedToday, today), null);
+  });
+
   it('напоминание о долгом открытом больничном с 14-го дня', () => {
     assert.equal(longOpenSickLeaveReminder(currentSick, '2026-12-25'), null);
     assert.equal(longOpenSickLeaveReminder(currentSick, '2026-12-26'), 'открыт 14 дн., не забудьте закрыть');

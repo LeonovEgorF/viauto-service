@@ -373,7 +373,12 @@ export function formatAbsenceRowPeriod(
   todayIso: string,
 ): string {
   if (absence.end_date === null) {
-    const days = Math.max(0, daysBetween(absence.start_date, todayIso));
+    const elapsed = daysBetween(absence.start_date, todayIso);
+    // Первый день открытого больничного (начался сегодня): «1-й день», а не «открыт (0 дн.)».
+    if (elapsed === 0) {
+      return 'с ' + formatShortDay(absence.start_date) + ' · 1-й день';
+    }
+    const days = Math.max(0, elapsed);
     return 'с ' + formatShortDay(absence.start_date) + ' · открыт (' + days + ' дн.)';
   }
   const days = absenceLengthDays(absence);

@@ -432,7 +432,7 @@ export function EmployeesView({
 
         <div className={styles.topTabsRow}>
           <nav
-            className={[adminStyles.setTabs, adminStyles.setTabsInline, adminStyles.setTabsInStack].join(' ')}
+            className={[adminStyles.setTabs, adminStyles.setTabsInline, adminStyles.setTabsInStack, styles.mainTabs].join(' ')}
             role="tablist"
             aria-label="Подразделы персонала"
           >

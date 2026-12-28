@@ -9,7 +9,6 @@ import { getScheduleForDate, listScheduleRange } from '@/lib/shift-schedule-stor
 import { getTodayPostsLoadSummary } from '@/lib/shift-bookings-summary';
 import { getSettings } from '@/lib/settings-store';
 import { SmenyView, type SmenyTab } from './SmenyView';
-import { shiftIsoDate } from './smeny-date';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,9 +48,8 @@ export default async function SmenyPage({
 
   const todayDate = minskWorkDate();
   const currentMonth = todayDate.slice(0, 7);
-  const tomorrowDate = shiftIsoDate(todayDate, 1);
 
-  const [activeShift, history, brigades, employees, todaySchedule, todayPostsLoad, settings, historySchedule, absences, tomorrowSchedule] = await Promise.all([
+  const [activeShift, history, brigades, employees, todaySchedule, todayPostsLoad, settings, historySchedule, absences] = await Promise.all([
     getActiveShift(),
     listShiftHistory(),
     listBrigades(),
@@ -61,8 +59,6 @@ export default async function SmenyPage({
     getSettings().catch(() => null),
     listScheduleRange('2020-01-01', todayDate).catch(() => []),
     listAbsences().catch((): StaffAbsence[] => []),
-    // График на завтра для блока «Завтра по графику» (история графика грузится только до сегодня).
-    getScheduleForDate(tomorrowDate).catch(() => null),
   ]);
 
   const shiftParam = params.shift ? Number(params.shift) : NaN;
@@ -90,8 +86,6 @@ export default async function SmenyPage({
       initialTab={initialTab}
       initialShiftId={initialShiftId}
       initialAbsences={absences}
-      tomorrowDate={tomorrowDate}
-      initialTomorrowSchedule={tomorrowSchedule}
     />
   );
 }

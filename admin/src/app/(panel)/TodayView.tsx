@@ -722,7 +722,7 @@ export function TodayView({
               <>
                 <dt>Склад</dt>
                 <dd>
-                  <Link href="/sklad" className={s.storeNote}>
+                  <Link href="/hranenie" className={s.storeNote}>
                     {dialog.booking.storageLabel} →
                   </Link>
                 </dd>

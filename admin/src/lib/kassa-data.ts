@@ -5,7 +5,12 @@
  */
 
 import { storeMode } from './store';
-import { toMinskMoment, type StorageCardRow, type TireCardRow } from './today-monitor';
+import {
+  renewalPaymentRows,
+  toMinskMoment,
+  type StorageCardRow,
+  type TireCardRow,
+} from './today-monitor';
 import {
   buildKassaData,
   buildKassaShifts,
@@ -125,12 +130,34 @@ const fetchTire = (ids: number[]) =>
     ids,
   );
 
-const fetchStorage = (ids: number[]) =>
-  fetchByIds<StorageCardRow>(
-    'storage_cards?select=' + STORAGE_COLUMNS + '&payment_marked=is.true',
-    'payment_brigade_shift_id',
-    ids,
-  );
+/** Оплаты продлений хранения. До миграции колонок renewals и renewed_at их нет. */
+async function fetchRenewals(ids: number[]): Promise<StorageCardRow[]> {
+  if (!ids.length) return [];
+  const want = new Set(ids);
+  try {
+    const rows = await fetchAll<StorageCardRow>(
+      'storage_cards?select=' + STORAGE_COLUMNS + ',renewals&renewed_at=not.is.null&order=id.asc',
+    );
+    return renewalPaymentRows(rows).filter(
+      (r) => r.payment_brigade_shift_id != null && want.has(r.payment_brigade_shift_id),
+    );
+  } catch (e) {
+    if (e instanceof SbError && e.status === 400 && /renew/i.test(e.body)) return [];
+    throw e;
+  }
+}
+
+async function fetchStorage(ids: number[]): Promise<StorageCardRow[]> {
+  const [cards, renewals] = await Promise.all([
+    fetchByIds<StorageCardRow>(
+      'storage_cards?select=' + STORAGE_COLUMNS + '&payment_marked=is.true',
+      'payment_brigade_shift_id',
+      ids,
+    ),
+    fetchRenewals(ids),
+  ]);
+  return renewals.length ? [...cards, ...renewals] : cards;
+}
 
 async function quiet<T>(load: () => Promise<T[]>): Promise<T[]> {
   try {

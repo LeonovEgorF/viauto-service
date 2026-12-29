@@ -17,6 +17,7 @@ import {
   buildTodayMonitor,
   emptyMonitorRows,
   toMinskMoment,
+  renewalPaymentRows,
   type MonitorRows,
   type MonitorSource,
   type TodayMonitor,
@@ -780,13 +781,22 @@ export async function loadMonitorRows(todayIso: string): Promise<MonitorRows> {
         () => fetchRows<TireCardRow>('tire_cards?select=' + CARD_COLUMNS + cardFilter),
       ),
     ),
-    safe<StorageCardRow>('storage_cards', () =>
-      fetchRows<StorageCardRow>(
+    safe<StorageCardRow>('storage_cards', async () => {
+      const cards = await fetchRows<StorageCardRow>(
         'storage_cards?select=*&or=' +
           encodeURIComponent('(status.eq."шины приняты",created_at.gte.' + minskStart(fromIso) + ')') +
           '&order=id.desc&limit=1000',
-      ),
-    ),
+      );
+      const renewed = await fetchRows<StorageCardRow>(
+        'storage_cards?select=*&renewed_at=gte.' +
+          encodeURIComponent(fromIso + 'T00:00:00+03:00') +
+          '&order=id.desc&limit=1000',
+      ).catch(() => [] as StorageCardRow[]);
+      const payments = renewalPaymentRows(renewed).filter(
+        (r) => (toMinskMoment(r.created_at)?.date ?? '') >= fromIso,
+      );
+      return payments.length ? [...cards, ...payments] : cards;
+    }),
     safe<ShiftCashRow>('shift_cash', () =>
       fetchRows<ShiftCashRow>(
         'shift_cash?select=id,brigade_shift_id,cash_amount,card_amount,entered_at&entered_at=gte.' +

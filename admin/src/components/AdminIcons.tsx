@@ -40,7 +40,7 @@ const paths: Record<string, ReactNode> = {
       <path d="M7 16v-5M12 16V6M17 16v-8" />
     </>
   ),
-  sklad: (
+  hranenie: (
     <>
       <path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z" />
       <path d="M4 8.5 12 13l8-4.5M12 13v7" />

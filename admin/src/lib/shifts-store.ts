@@ -1233,6 +1233,22 @@ export async function cancelActiveShift(shiftId: number): Promise<CancelShiftRes
       }
     }
 
+    try {
+      const res = await sb(
+        'storage_cards?select=id&renewals=cs.' +
+          encodeURIComponent(JSON.stringify([{ shift_id: Number(shiftId) }])) +
+          '&limit=1',
+      );
+      const rows: unknown = await res.json();
+      if (Array.isArray(rows) && rows.length > 0) {
+        return { ok: false, error: 'Нельзя отменить смену: по ней уже есть связанные записи.' };
+      }
+    } catch (e) {
+      if (!(e instanceof Error && /renewals/.test(e.message))) {
+        return { ok: false, error: 'Не удалось проверить связанные записи. Смена не отменена.' };
+      }
+    }
+
     const psIds = shift.members.map((m) => m.id);
     if (psIds.length > 0) {
       await sb('pauses?personal_shift_id=in.(' + psIds.join(',') + ')', {

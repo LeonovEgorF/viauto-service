@@ -154,6 +154,7 @@ export interface StorageCardRow {
   storage_until?: string | null;
   expires_at?: string | null;
   cell?: string | number | null;
+  renewals?: unknown;
 }
 
 /** Строка public.shift_cash. */
@@ -352,6 +353,77 @@ export function buildClosedCards(
     });
   }
   return out.sort((a, b) => (a.date === b.date ? b.minutes - a.minutes : a.date < b.date ? 1 : -1));
+}
+
+export interface RenewalRecord {
+  at: string;
+  months: number;
+  from: string | null;
+  until: string;
+  amount: number;
+  method: string;
+  cash: number;
+  card: number;
+  shift_id: number | null;
+  by: number | null;
+}
+
+function renewalDate(raw: unknown): string | null {
+  const v = str(raw);
+  if (!v) return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : (toMinskMoment(v)?.date ?? null);
+}
+
+export function readRenewals(raw: unknown): RenewalRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const out: RenewalRecord[] = [];
+  for (const r of raw as Array<Record<string, unknown>>) {
+    if (!r || typeof r !== 'object') continue;
+    const amount = Number(r.amount);
+    const at = str(r.at);
+    if (!at || !Number.isFinite(amount) || amount <= 0) continue;
+    const pay = splitPayment(str(r.method), amount, r.cash, r.card);
+    const shift = Number(r.shift_id);
+    const by = Number(r.by);
+    out.push({
+      at,
+      months: Number(r.months) || 0,
+      from: renewalDate(r.from),
+      until: renewalDate(r.until) ?? '',
+      amount: pay.total,
+      method: str(r.method),
+      cash: pay.cash,
+      card: pay.card,
+      shift_id: Number.isInteger(shift) && shift > 0 ? shift : null,
+      by: Number.isInteger(by) && by > 0 ? by : null,
+    });
+  }
+  return out;
+}
+
+/** Оплаты продлений в виде строк storage_cards для «Кассы» и «Сегодня». */
+export function renewalPaymentRows(rows: StorageCardRow[]): StorageCardRow[] {
+  const out: StorageCardRow[] = [];
+  for (const row of rows) {
+    readRenewals(row.renewals).forEach((r, i) => {
+      out.push({
+        id: -(row.id * 1000 + i + 1),
+        contact_name: row.contact_name,
+        tire_brand: row.tire_brand,
+        tire_size: row.tire_size,
+        tire_card_id: row.tire_card_id ?? null,
+        status: 'продление',
+        payment_marked: true,
+        payment_method: r.method,
+        payment_amount: r.amount,
+        paid_cash: r.cash,
+        paid_terminal: r.card,
+        payment_brigade_shift_id: r.shift_id,
+        created_at: r.at,
+      });
+    });
+  }
+  return out;
 }
 
 export function filterClosedCards(cards: ClosedCard[], filter: DrawerFilter): ClosedCard[] {
@@ -1176,7 +1248,7 @@ export function buildAttentionItems(input: AttentionInput): AttentionItem[] {
           .slice(0, 3)
           .map((o) => o.name + (o.daysOverdue ? ' (' + o.daysOverdue + ' дн.)' : ''))
           .join(', ') + (od.length > 3 ? ' и ещё ' + (od.length - 3) : ''),
-      href: '/sklad',
+      href: '/hranenie',
       linkLabel: 'Склад',
     });
   }
@@ -1465,7 +1537,7 @@ export function buildHealthChecks(input: {
         id: 'storage',
         label: 'Склад без просрочек',
         meta: stored.length === 0 ? 'склад пуст' : '0 просрочек',
-        href: '/sklad',
+        href: '/hranenie',
       });
     }
   }

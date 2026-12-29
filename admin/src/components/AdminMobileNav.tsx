@@ -43,10 +43,10 @@ const MOBILE_MORE = [
   'klienty',
   'promo',
   'nepoladki',
-  'sklad',
+  'hranenie',
   'nastroyki',
 ];
-const TABLET_MORE = ['promo', 'nepoladki', 'sklad', 'nastroyki'];
+const TABLET_MORE = ['promo', 'nepoladki', 'hranenie', 'nastroyki'];
 
 const TABLET_MQ = '(min-width: 761px) and (max-width: 1240px)';
 
@@ -243,7 +243,6 @@ export function AdminMobileNav({
                       className={[
                         styles.sheetTile,
                         active ? styles.sheetTileActive : '',
-                        s.slug === 'sklad' ? styles.sheetTileMuted : '',
                       ].join(' ')}
                       aria-current={active ? 'page' : undefined}
                       onClick={close}

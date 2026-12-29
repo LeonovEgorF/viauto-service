@@ -5,7 +5,7 @@ export const ADMIN_SECTIONS = [
   { slug: 'brigady', title: 'Персонал', short: 'Персонал' },
   { slug: 'kassa', title: 'Касса', short: 'Касса' },
   { slug: 'metriki', title: 'Метрики', short: 'Метрики' },
-  { slug: 'sklad', title: 'Склад', short: 'Склад' },
+  { slug: 'hranenie', title: 'Хранение шин', short: 'Хранение шин' },
   { slug: 'nepoladki', title: 'Технические неполадки', short: 'Неполадки' },
   { slug: 'klienty', title: 'Клиенты', short: 'Клиенты' },
   { slug: 'promo', title: 'Промо', short: 'Промо' },
@@ -22,6 +22,6 @@ export const MORE_HINTS: Record<string, string> = {
   klienty: 'история',
   promo: 'коды',
   nepoladki: 'техсигналы',
-  sklad: 'скоро',
+  hranenie: 'склад и сроки',
   nastroyki: 'сервис',
 };

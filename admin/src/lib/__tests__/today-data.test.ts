@@ -765,7 +765,7 @@ describe('v7 attention signals', () => {
     assert.match(kinds.get('cash_mismatch')!.title, /касса -15 BYN/);
     assert.equal(kinds.get('cash_mismatch')?.href, '/kassa');
     assert.equal(kinds.get('issue')?.href, '/nepoladki');
-    assert.equal(kinds.get('storage_overdue')?.href, '/sklad');
+    assert.equal(kinds.get('storage_overdue')?.href, '/hranenie');
     assert.equal(kinds.get('unassigned_days')?.href, '/grafik?day=2026-12-29');
     assert.equal(kinds.get('brigades_without_brigadier')?.title, 'Бригада 1 без бригадира');
     assert.equal(kinds.get('absences_today')?.severity, 'warning');

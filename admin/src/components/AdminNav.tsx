@@ -22,21 +22,16 @@ export function AdminNav({ onShowTooltip, onHideTooltip }: AdminNavProps = {}) {
       {items.map((s) => {
         const href = s.slug ? '/' + s.slug : '/';
         const active = pathname === href;
-        const isSoon = s.slug === 'sklad';
-        const tag = isSoon ? 'скоро' : undefined;
         return (
           <Link
             key={href}
             href={href}
-            className={[
-              active ? styles.navItemActive : styles.navItem,
-              isSoon ? styles.navItemMuted : '',
-            ].join(' ')}
+            className={active ? styles.navItemActive : styles.navItem}
             aria-current={active ? 'page' : undefined}
-            aria-label={isSoon ? `${s.short} (скоро)` : s.short}
-            onMouseEnter={(e) => onShowTooltip?.(e.currentTarget, s.short, tag)}
+            aria-label={s.short}
+            onMouseEnter={(e) => onShowTooltip?.(e.currentTarget, s.short)}
             onMouseLeave={onHideTooltip}
-            onFocus={(e) => onShowTooltip?.(e.currentTarget, s.short, tag)}
+            onFocus={(e) => onShowTooltip?.(e.currentTarget, s.short)}
             onBlur={onHideTooltip}
             onClick={onHideTooltip}
           >
@@ -44,7 +39,6 @@ export function AdminNav({ onShowTooltip, onHideTooltip }: AdminNavProps = {}) {
               <AdminIcon name={s.icon} />
             </span>
             <span className={styles.navLabel}>{s.short}</span>
-            {isSoon && <span className={styles.navTag}>скоро</span>}
           </Link>
         );
       })}

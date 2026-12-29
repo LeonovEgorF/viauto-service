@@ -474,7 +474,7 @@ textarea.input{min-height:120px;resize:none;font-size:18px;font-weight:500;line-
 .red:disabled{background:var(--s2);color:var(--t3)}
 
 /* Compact modern mobile scale (feedback 2026-12-29) */
-.app{position:fixed;inset:0;width:100%;max-width:560px;height:auto;min-height:0;margin:0 auto;font-size:15px;padding-top:env(safe-area-inset-top)}
+.app{position:relative;inset:auto;width:100%;max-width:560px;height:100%;min-height:100vh;min-height:100lvh;margin:0 auto;font-size:15px;padding-top:env(safe-area-inset-top)}
 .body{padding:10px 14px 18px;gap:10px}
 .foot{padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
 .dock:has(.tabs) .foot{padding-bottom:10px}
@@ -538,5 +538,5 @@ textarea.input{min-height:120px;resize:none;font-size:18px;font-weight:500;line-
 /* iOS top blur clearance, compact centered tabbar, clean .seg height */
 .body{padding:24px 14px 18px}
 .seg{min-height:0}
-.tabs{padding:2px 8px calc(env(safe-area-inset-bottom) * 0.4)}
-.tab{height:46px;padding-top:2px;font-size:12px;gap:2px}
+.tabs{padding:0 8px calc(env(safe-area-inset-bottom) * 0.35)}
+.tab{height:48px;padding-top:2px;font-size:12px;gap:2px}

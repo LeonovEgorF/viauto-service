@@ -174,8 +174,14 @@ export function redSlotsOf(cards: Card[], st: Settings, now: number): RedSlot[] 
   return out;
 }
 
-async function loadStorage(db: Db, extras: Extra[], emps: Employee[], photos: boolean): Promise<StorageCard[]> {
-  const rows = (await db.select("storage_cards", { status: { in: ["запись на сдачу", "шины приняты"] } }, { order: "id.desc", limit: 500 }));
+async function loadStorage(db: Db, extras: Extra[], emps: Employee[], photos: boolean, shiftId: number | null): Promise<StorageCard[]> {
+  const active = await db.select("storage_cards", { status: { in: ["запись на сдачу", "шины приняты"] } }, { order: "id.desc", limit: 500 });
+  // Выданные в эту смену комплекты уже «закрыта», но их оплата остаётся в кассе этой смены.
+  const issued = shiftId != null
+    ? await db.select("storage_cards", { status: "закрыта", payment_brigade_shift_id: shiftId, payment_marked: true }, { order: "id.desc", limit: 500 })
+    : [];
+  const seen = new Set(active.map((r) => n(r.id)));
+  const rows = [...active, ...issued.filter((r) => !seen.has(n(r.id)))];
   const week = rows.filter((r) => r.status === "запись на сдачу" && r.source === "сайт" && Date.now() - Date.parse(r.created_at) > 7 * 86400_000);
   const then = week.length ? await db.select("brigade_shifts", { work_date: { in: week.map((r) => dayOf(r.created_at)) } }) : [];
   return Promise.all(rows.map(async (r) => {
@@ -237,7 +243,7 @@ export async function loadSnapshot(db: Db, meId: number, opts: { demo?: boolean;
   const storagePhotos = trained ? await db.hasColumn("storage_cards", "photos") : false;
   const [cards, storage] = seeCards ? await Promise.all([
     db.select("tire_cards", { slot_at: dayRange(today) }).then((r) => hydrateCards(db, r, emps, postRows)),
-    loadStorage(db, extras, emps, storagePhotos),
+    loadStorage(db, extras, emps, storagePhotos, shift?.id ?? null),
   ]) : [[] as Card[], [] as StorageCard[]];
 
   const posts = postRows.length

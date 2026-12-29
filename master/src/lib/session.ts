@@ -52,3 +52,15 @@ export function getPending(token: string): Pending | null {
   const p = pending().get(token);
   return p && Date.now() - p.created < 10 * 60_000 ? p : null;
 }
+
+const gc = globalThis as unknown as { __viautoConfirmed?: Map<string, number> };
+const confirmedTokens = () => (gc.__viautoConfirmed ??= new Map());
+export function markConfirmed(token: string) {
+  const m = confirmedTokens();
+  for (const [k, t] of m) if (Date.now() - t > 10 * 60_000) m.delete(k);
+  m.set(token, Date.now());
+}
+export function wasConfirmed(token: string): boolean {
+  const t = confirmedTokens().get(token);
+  return t != null && Date.now() - t < 10 * 60_000;
+}

@@ -30,7 +30,7 @@ export async function api<T = any>(url: string, init?: RequestInit): Promise<{ o
   const data = await res.json().catch(() => ({ error: "Ошибка сервера" }));
   return { ok: res.ok, status: res.status, data };
 }
-export const post = <T = any,>(url: string, body: unknown) => api<T>(url, { method: "POST", body: JSON.stringify(body) });
+export const post = <T = any,>(url: string, body: unknown, signal?: AbortSignal) => api<T>(url, { method: "POST", body: JSON.stringify(body), signal });
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [snap, setSnap] = useState<Snap | null>(null);

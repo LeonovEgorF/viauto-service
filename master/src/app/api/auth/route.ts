@@ -3,7 +3,7 @@ import { body, errorResponse, isTest, json, withSession } from "@/lib/api";
 import { findEmployeeByInvite, findEmployeeByPhone, liveDb, loadSettings, mainDb, toEmployee } from "@/lib/master-data";
 import { DEMO_IDS } from "@/lib/mock";
 import { maskPhone, validPhone } from "@/lib/phone";
-import { COOKIE, createPending, getPending, pending } from "@/lib/session";
+import { COOKIE, createPending, getPending, markConfirmed, pending, wasConfirmed } from "@/lib/session";
 import { askLogin, botLink, botReady, realChat } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +55,10 @@ export async function POST(req: NextRequest) {
       return json({ token: p.token, masked: maskPhone(phone), sent: p.sent, bot: botLink(), canTest: test });
     }
     if (b.op === "check" || b.op === "test") {
-      const p = getPending(String(b.token ?? ""));
+      const token = String(b.token ?? "");
+      const p = getPending(token);
+      // Токен уже использован успешным подтверждением: параллельный опрос не должен показывать ложное «время вышло».
+      if (!p && wasConfirmed(token)) return json({ ok: true, confirmed: true });
       if (!p) return json({ error: "Время подтверждения вышло. Введи номер снова", code: "expired" }, 410);
       if (b.op === "test") {
         if (!test) return json({ error: "Тестовое подтверждение выключено" }, 403);
@@ -63,6 +66,7 @@ export async function POST(req: NextRequest) {
       }
       if (!p.approved) return json({ ok: false });
       pending().delete(p.token);
+      markConfirmed(p.token);
       return withSession(req, json({ ok: true }), p.id, false);
     }
     return json({ error: "Неизвестное действие" }, 400);

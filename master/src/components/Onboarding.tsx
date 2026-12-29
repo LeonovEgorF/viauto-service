@@ -119,7 +119,7 @@ function Photo({ onBack, onSave }: { onBack: () => void; onSave: (img: string) =
       <input ref={cam} className={s.hidden} type="file" accept="image/*" capture="user" onChange={(e) => pick(e.target.files?.[0])} />
       <input ref={gal} className={s.hidden} type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} data-testid="avatar-file" />
       <G2>
-        <Btn icon="cam" onClick={() => cam.current?.click()}>Сфотографировать</Btn>
+        <Btn icon="cam" onClick={() => cam.current?.click()}>Камера</Btn>
         <Btn icon="image" onClick={() => gal.current?.click()}>Из галереи</Btn>
       </G2>
     </Page>

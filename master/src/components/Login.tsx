@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { fmtPhone, showPhone, telHref } from "@/lib/phone";
 import { Logo } from "./icons";
@@ -57,19 +57,40 @@ export function Login() {
     if (state === "ready" && snap && !invite && !switching) router.replace(snap.me.onboardingDone ? "/master" : "/master/shift");
   }, [state, snap, invite, router, switching]);
 
+  // После первого успешного подтверждения опрос останавливается, а запоздавшие ответы (в т.ч. 410) игнорируются.
+  const confirmed = useRef(false);
+  const pollAbort = useRef<AbortController | null>(null);
+  const stopPolling = () => { confirmed.current = true; pollAbort.current?.abort(); };
+
   const done = async () => {
+    stopPolling();
     const sn = await reload();
     router.replace(sn && !sn.me.onboardingDone ? "/master/shift" : "/master");
   };
 
   useEffect(() => {
     if (!pend) return;
+    confirmed.current = false;
+    const ac = new AbortController();
+    pollAbort.current = ac;
+    let busy = false;
+    let expiredHits = 0;
     const id = setInterval(async () => {
-      const r = await post("/api/auth", { op: "check", token: pend.token }).catch(() => null);
-      if (r?.ok && r.data.ok) { clearInterval(id); done(); }
-      else if (r && r.data.code === "expired") { setPend(null); toast(r.data.error); }
+      if (busy || confirmed.current || ac.signal.aborted) return;
+      busy = true;
+      const r = await post("/api/auth", { op: "check", token: pend.token }, ac.signal).catch(() => null);
+      busy = false;
+      if (confirmed.current || ac.signal.aborted) return;
+      if (r?.ok && r.data.ok) { stopPolling(); clearInterval(id); done(); return; }
+      if (r && r.data.code === "expired") {
+        // Одиночный 410 может прийти из-за гонки параллельных запросов, поэтому ждём несколько подряд.
+        expiredHits += 1;
+        if (expiredHits >= 3 && !confirmed.current) { clearInterval(id); setPend(null); toast(r.data.error); }
+        return;
+      }
+      if (r) expiredHits = 0;
     }, 2500);
-    return () => clearInterval(id);
+    return () => { ac.abort(); clearInterval(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pend]);
 
@@ -126,7 +147,7 @@ export function Login() {
       {pend.bot && <Pri icon="tg" onClick={() => window.open(pend.bot!, "_blank")}>Открыть Telegram</Pri>}
       {pend.canTest && <Btn kind={pend.bot ? "sec" : "pri"} onClick={async () => {
         const r = await post("/api/auth", { op: "test", token: pend.token });
-        if (r.ok) done(); else toast(r.data.error);
+        if (r.ok) { stopPolling(); done(); } else toast(r.data.error);
       }} sub="Только в тестовом режиме">Подтвердить тестово</Btn>}
       <Ghost onClick={() => setPend(null)}>Ввести другой номер</Ghost>
     </>}>

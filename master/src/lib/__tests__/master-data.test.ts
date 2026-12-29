@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { act, loadSnapshot, mockDb, resetMock } from "../master-data";
 import { DEMO_IDS } from "../mock";
-import { makePayment } from "../payment";
+import { cashSummary, makePayment } from "../payment";
+import { storagePrice } from "../pricing";
 
 const ctx = (meId: number) => ({ db: mockDb(), meId, testMode: true });
 
@@ -42,5 +43,27 @@ describe("действия на тестовой базе", () => {
     await act(m, "storage.accept", { id: 1, pay: makePayment("cash", x.amount) });
     await expect(act(m, "storage.issue", { id: 1 })).rejects.toMatchObject({ code: "forbidden" });
     await act(ctx(DEMO_IDS.brigadier), "storage.issue", { id: 1 });
+  });
+  it("оплата хранения остаётся в кассе смены, если комплект приняли и выдали в ту же смену", async () => {
+    const b = ctx(DEMO_IDS.brigadier);
+    await act(b, "shift.start", { testGeo: true });
+    const before = await loadSnapshot(b.db, b.meId);
+    const shiftId = before.shift!.id;
+    const base = cashSummary(before.cards, before.storage, shiftId);
+    const price = storagePrice("205/55 R16", before.extras);
+    const { id } = await act(b, "storage.accept", { phone: "291112233", name: "Тест Касса", brand: "Nokian", size: "205/55 R16", photos: [], pay: makePayment("cash", price) });
+    const accepted = await loadSnapshot(b.db, b.meId);
+    expect(cashSummary(accepted.cards, accepted.storage, shiftId).storageTotal).toBe(base.storageTotal + price);
+    await act(b, "storage.issue", { id });
+    const issued = await loadSnapshot(b.db, b.meId);
+    const x = issued.storage.find((s) => s.id === id)!;
+    expect(x.status).toBe("закрыта");
+    expect(x.paidShiftId).toBe(shiftId);
+    const sum = cashSummary(issued.cards, issued.storage, shiftId);
+    expect(sum.storage).toBe(base.storage + 1);
+    expect(sum.storageTotal).toBe(base.storageTotal + price);
+    expect(sum.cash).toBe(base.cash + price);
+    // В списке хранения выданный комплект не показывается.
+    expect(issued.storage.filter((s) => s.status === "шины приняты").some((s) => s.id === id)).toBe(false);
   });
 });

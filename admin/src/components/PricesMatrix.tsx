@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { savePricesAction, type SettingsState } from '@/lib/settings-actions';
 import { FieldHint } from './FieldHint';
-import { reportSettingsDirty } from './settings-dirty';
+import { reportSettingsDirty, reportSettingsSaved } from './settings-dirty';
 import { useToast } from './ToastProvider';
 import styles from './admin.module.css';
 
@@ -313,7 +313,7 @@ function ShiftSheet({
         <div className={styles.pmSheetHandle} aria-hidden="true" />
         <div className={styles.pmSheetHead}>
           <h3 className={styles.pmSheetTitle} id={titleId}>
-            Массовый сдвиг цен
+            Изменить все цены
           </h3>
           <button
             type="button"
@@ -456,7 +456,7 @@ function CarTypeCard({
             {onOpenShift && (
               <button type="button" className={styles.pmShiftOpenBtn} onClick={onOpenShift}>
                 <IconShift size={16} />
-                <span>Сдвиг цен</span>
+                <span>Изменить все цены</span>
               </button>
             )}
           </>
@@ -592,6 +592,7 @@ export function PricesForm({
     if (state.message) {
       toast.success(state.message);
       setBaseline({ ...valuesRef.current });
+      reportSettingsSaved();
       router.refresh();
     }
   }, [state, toast, router]);
@@ -762,7 +763,7 @@ export function PricesForm({
         {empty && <p className={styles.setNote}>Цены ещё не заданы. Впишите суммы и сохраните.</p>}
 
         <div className={styles.pmToolbar}>
-          <div className={styles.pmToolbarLabel}>Массовый сдвиг</div>
+          <div className={styles.pmToolbarLabel}>Изменить все цены</div>
           <div className={styles.pmToolbarBody}>
             <div className={styles.pmScopeGroup} role="group" aria-label="Область массового сдвига">
               <button

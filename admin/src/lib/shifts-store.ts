@@ -1174,6 +1174,101 @@ export async function closeShift(
   return { ok: true, shift: hydrateLocalShift(nextState, shiftId)! };
 }
 
+export const CANCEL_SHIFT_MAX_MINUTES = 5;
+
+export type CancelShiftResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+/**
+ * Отмена пробной / случайно открытой смены (только короче 5 минут и без связанных записей).
+ * Полностью удаляет смену, не оставляя нулевую запись в истории.
+ */
+export async function cancelActiveShift(shiftId: number): Promise<CancelShiftResult> {
+  const shift = await getShiftById(shiftId);
+  if (!shift || shift.status !== 'открыта') {
+    return { ok: false, error: 'Активная смена не найдена.' };
+  }
+
+  const startedMs = Date.parse(shift.started_at);
+  const elapsedMs = Number.isFinite(startedMs) ? Date.now() - startedMs : Infinity;
+  if (elapsedMs >= CANCEL_SHIFT_MAX_MINUTES * 60 * 1000) {
+    return {
+      ok: false,
+      error: 'Отменить без сохранения можно только смену короче 5 минут.',
+    };
+  }
+
+  if (storeMode() === 'supabase') {
+    const relatedChecks = [
+      ['tire_cards', 'brigade_shift_id'],
+      ['shift_cash', 'brigade_shift_id'],
+      ['storage_cards', 'payment_brigade_shift_id'],
+      ['brigade_requests', 'brigade_shift_id'],
+      ['schedule', 'brigade_shift_id'],
+    ] as const;
+    for (const [table, column] of relatedChecks) {
+      try {
+        const res = await sb(
+          table + '?select=id&' + column + '=eq.' + encodeURIComponent(String(shiftId)) + '&limit=1',
+        );
+        const rows: unknown = await res.json();
+        if (!Array.isArray(rows)) {
+          return {
+            ok: false,
+            error: 'Не удалось проверить связанные записи. Смена не отменена.',
+          };
+        }
+        if (rows.length > 0) {
+          return {
+            ok: false,
+            error: 'Нельзя отменить смену: по ней уже есть связанные записи.',
+          };
+        }
+      } catch {
+        return {
+          ok: false,
+          error: 'Не удалось проверить связанные записи. Смена не отменена.',
+        };
+      }
+    }
+
+    const psIds = shift.members.map((m) => m.id);
+    if (psIds.length > 0) {
+      await sb('pauses?personal_shift_id=in.(' + psIds.join(',') + ')', {
+        method: 'DELETE',
+        headers: { Prefer: 'return=minimal' },
+      });
+    }
+
+    await sb('personal_shifts?brigade_shift_id=eq.' + encodeURIComponent(String(shiftId)), {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+
+    await sb('brigade_shifts?id=eq.' + encodeURIComponent(String(shiftId)), {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+
+    return { ok: true };
+  }
+
+  const state = await readLocalState();
+  const shiftPsIds = new Set(
+    state.personalShifts
+      .filter((m) => m.brigade_shift_id === shiftId)
+      .map((m) => m.id),
+  );
+  const nextState: LocalShiftState = {
+    shifts: state.shifts.filter((s) => s.id !== shiftId),
+    personalShifts: state.personalShifts.filter((m) => m.brigade_shift_id !== shiftId),
+    pauses: state.pauses.filter((p) => !shiftPsIds.has(p.personal_shift_id)),
+  };
+  await writeLocalState(nextState);
+  return { ok: true };
+}
+
 /* ---------- История: ручная правка часов и заметки закрытой смены ---------- */
 
 export const MANUAL_HOURS_MAX = 24;

@@ -31,7 +31,7 @@ import styles from '@/components/admin.module.css';
 export const dynamic = 'force-dynamic';
 
 const TABS = [
-  { id: 'sayt', title: 'Контент сайта', short: 'Сайт', icon: 'site' },
+  { id: 'sayt', title: 'Сайт и режим работы', short: 'Сайт', icon: 'site' },
   { id: 'processy', title: 'Запись и слоты', short: 'Слоты', icon: 'smeny' },
   { id: 'ceny', title: 'Основной прайс', short: 'Прайс', icon: 'price' },
   { id: 'dopy', title: 'Доп. услуги', short: 'Допы', icon: 'extras' },

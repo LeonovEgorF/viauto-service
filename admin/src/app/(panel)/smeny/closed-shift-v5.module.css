@@ -20,8 +20,8 @@
   content: '';
   position: absolute;
   top: 0;
-  left: 1px;
-  right: 1px;
+  left: 16px;
+  right: 16px;
   height: 2px;
   border-radius: 15px 15px 0 0;
   background: linear-gradient(90deg, rgba(245, 180, 0, 0.65) 0%, rgba(245, 180, 0, 0.12) 60%, transparent 100%);
@@ -1093,17 +1093,52 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
     position: sticky;
     bottom: 0;
     z-index: 5;
     margin-top: 14px;
-    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
     border-radius: 14px 14px 0 0;
-    background: rgba(21, 24, 28, 0.96);
+    background: var(--s1);
     border: 1px solid var(--line2);
+    border-top: 1px solid var(--line);
     border-bottom: none;
-    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.42);
+  }
+
+  .stickyFoot .avatarStack {
+    display: none;
+  }
+
+  .stickyFootStatus {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.25;
+    color: var(--t2);
+  }
+
+  .stickyFootStatusText {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--t1);
+    font-weight: 500;
+  }
+
+  .stickyFootStatusMeta {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--t2);
   }
 
   .stickyFoot .launchBtn {

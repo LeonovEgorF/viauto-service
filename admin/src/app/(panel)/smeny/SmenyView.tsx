@@ -304,6 +304,10 @@ export function SmenyView({
                   setSelectedShiftId(closedShift.id);
                   selectTab('current');
                 }}
+                onShiftCancelled={() => {
+                  setActiveShift(null);
+                  selectTab('current');
+                }}
               />
             ) : (
               <OpenShiftPane

@@ -6,6 +6,7 @@ import { currentAdmin } from '@/lib/session';
 import { ADMIN_ROLES } from '@/lib/store';
 import {
   addMemberToActiveShift,
+  cancelActiveShift,
   changeActiveShiftBrigadier,
   closePersonalShift,
   closeShift,
@@ -37,6 +38,24 @@ import {
 export type ShiftActionResult =
   | { ok: true; shift: ShiftRecord; history?: ShiftRecord[] }
   | { ok: false; error: string };
+
+export type CancelShiftActionResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export async function cancelActiveShiftAction(
+  brigadeShiftId: number,
+): Promise<CancelShiftActionResult> {
+  await requireAdmin();
+  try {
+    const res = await cancelActiveShift(brigadeShiftId);
+    if (!res.ok) return res;
+    revalidateShiftRoutes();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Не удалось отменить смену.' };
+  }
+}
 
 async function requireAdmin() {
   const me = await currentAdmin();

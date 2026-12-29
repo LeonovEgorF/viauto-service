@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 
 export const SETTINGS_DIRTY_EVENT = 'viauto:settings-dirty';
+export const SETTINGS_SAVED_EVENT = 'viauto:settings-saved';
 
 export type SettingsDirtyDetail = { dirty: boolean };
 
@@ -13,6 +14,11 @@ export function reportSettingsDirty(dirty: boolean): void {
       detail: { dirty },
     }),
   );
+}
+
+export function reportSettingsSaved(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(SETTINGS_SAVED_EVENT));
 }
 
 export function serializeForm(form: HTMLFormElement): string {
@@ -52,6 +58,7 @@ export function useManagedFormDirty(
     if (state.message && !state.error) {
       baselineRef.current = serializeForm(form);
       reportSettingsDirty(false);
+      reportSettingsSaved();
     } else if (state.error) {
       recheck();
     } else if (baselineRef.current == null) {

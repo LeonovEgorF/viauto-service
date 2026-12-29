@@ -1687,12 +1687,17 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
+    gap: 6px;
+    width: auto;
     height: 40px;
+    padding: 0 12px;
     border-radius: 11px;
     border: 1px solid var(--line2);
     background: var(--s2);
     color: var(--t1);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
   }
@@ -3040,7 +3045,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px 10px;
-    padding-right: 52px;
+    padding-right: 100px;
   }
 
   .setStatusWrap {
@@ -3108,8 +3113,8 @@
   .setTabsInline .setTabOn {
     flex: 1 1 0;
     width: auto;
-    height: 36px;
-    min-height: 36px;
+    height: 44px;
+    min-height: 44px;
     padding: 0 10px;
     flex-direction: row;
     font-size: 13px;

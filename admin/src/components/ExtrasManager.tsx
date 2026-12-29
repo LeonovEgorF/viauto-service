@@ -19,7 +19,7 @@ import {
   type SettingsState,
 } from '@/lib/settings-actions';
 import { FieldTitle } from './FieldHint';
-import { reportSettingsDirty } from './settings-dirty';
+import { reportSettingsDirty, reportSettingsSaved } from './settings-dirty';
 import { useToast } from './ToastProvider';
 import styles from './admin.module.css';
 
@@ -238,6 +238,7 @@ function AddAddonModal({ open, onClose }: { open: boolean; onClose: () => void }
     }
     if (state.message) {
       toast.success(state.message);
+      reportSettingsSaved();
       onClose();
       router.refresh();
     }
@@ -528,6 +529,7 @@ function ExtraCard({
         return;
       }
       onChanged({ ...extra, is_active: next });
+      reportSettingsSaved();
       toast.success(res.ok ?? (next ? 'Услуга включена.' : 'Услуга скрыта.'));
     });
   }
@@ -560,6 +562,7 @@ function ExtraCard({
       };
       onChanged(next);
       onCancelEdit();
+      reportSettingsSaved();
       toast.success(res.ok ?? 'Услуга сохранена.');
     } finally {
       setSaving(false);
@@ -753,6 +756,7 @@ export function ExtrasForm({ extras }: { extras: ExtraView[] }) {
       }
       setList((prev) => prev.filter((x) => x.id !== id));
       if (editingId === id) setEditingId(null);
+      reportSettingsSaved();
       toast.success(res.message ?? 'Услуга удалена.');
       router.refresh();
     });

@@ -1011,7 +1011,22 @@ export function OpenShiftPane({
             </div>
 
             <div className={styles.stickyFoot}>
-              {manualLaunchStatus}
+              <div className={styles.stickyFootStatus}>
+                <span className={styles.stickyFootStatusText}>
+                  <span
+                    className={manualBlockReason ? styles.warnDot : styles.okDot}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {manualBlockReason ? manualBlockReason : manualTeamLabel}
+                  </span>
+                </span>
+                {!manualBlockReason ? (
+                  <span className={styles.stickyFootStatusMeta}>
+                    {pluralMasters(memberIds.length)}
+                  </span>
+                ) : null}
+              </div>
               <button
                 type="button"
                 className={[styles.primaryBtn, styles.launchBtn].join(' ')}

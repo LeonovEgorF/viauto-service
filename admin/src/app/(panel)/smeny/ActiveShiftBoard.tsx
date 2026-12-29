@@ -25,6 +25,7 @@ import { buildShiftTimeline } from '@/lib/shift-timeline';
 import { EmployeeAvatar } from '../brigady/EmployeeAvatar';
 import {
   addMemberToActiveShiftAction,
+  cancelActiveShiftAction,
   changeActiveShiftBrigadierAction,
   closePersonalShiftAction,
   closeShiftAction,
@@ -54,6 +55,7 @@ interface ActiveShiftBoardProps {
   workHoursRaw?: string | null;
   onShiftUpdated: (next: ShiftRecord) => void;
   onShiftClosed: (closedShift: ShiftRecord, nextHistory?: ShiftRecord[]) => void;
+  onShiftCancelled?: (shiftId: number) => void;
   absences?: StaffAbsence[];
 }
 
@@ -144,6 +146,7 @@ export function ActiveShiftBoard({
   workHoursRaw = null,
   onShiftUpdated,
   onShiftClosed,
+  onShiftCancelled,
   absences = [],
 }: ActiveShiftBoardProps) {
   const toast = useToast();
@@ -566,6 +569,27 @@ export function ActiveShiftBoard({
     });
   }
 
+  function handleCancelShift() {
+    if (boardPending || boardActionLockRef.current) return;
+    boardActionLockRef.current = true;
+    startBoardTransition(async () => {
+      try {
+        const res = await cancelActiveShiftAction(shift.id);
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        setCloseModalOpen(false);
+        toast.success('Смена отменена и не сохранена в историю');
+        onShiftCancelled?.(shift.id);
+      } catch {
+        toast.error('Не удалось отменить смену. Проверьте соединение.');
+      } finally {
+        boardActionLockRef.current = false;
+      }
+    });
+  }
+
   const mastersSubLabel =
     activeCount === 0
       ? 'нет активных мастеров'
@@ -716,6 +740,16 @@ export function ActiveShiftBoard({
     [activePlanWindow, nowMs, displayShift.work_date],
   );
 
+  const isRealOvertime = Boolean(
+    activePlanStatus?.isOvertime &&
+      activePlanWindow &&
+      shiftElapsedMin > activePlanWindow.durationMinutes,
+  );
+  const showPlanMetric = Boolean(
+    activePlanWindow && (!activePlanStatus?.isOvertime || isRealOvertime),
+  );
+  const canCancelTestShift = nowMs > 0 && shiftElapsedMin < 5;
+
   const closeTallyMembers = useMemo(() => {
     return displayShift.members
       .slice()
@@ -856,12 +890,12 @@ export function ActiveShiftBoard({
                 </span>
               </div>
 
-              {activePlanWindow && (
+              {showPlanMetric && activePlanWindow && (
                 <div
                   className={[
                     styles.asbTimeMetric,
                     styles.asbTimeMetricPlan,
-                    activePlanStatus?.isOvertime ? styles.asbTimeMetricOvertime : '',
+                    isRealOvertime ? styles.asbTimeMetricOvertime : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -869,26 +903,26 @@ export function ActiveShiftBoard({
                 >
                   <span className={styles.asbTimeMetricLabel}>
                     <span className={styles.asbTimeLabelDesktop}>
-                      {activePlanStatus?.isOvertime
+                      {isRealOvertime
                         ? 'Сверх плана (до ' + activePlanWindow.endTime + ')'
                         : 'Осталось до ' + activePlanWindow.endTime}
                     </span>
                     <span className={styles.asbTimeLabelMobile}>
-                      {activePlanStatus?.isOvertime
+                      {isRealOvertime
                         ? 'Сверх ' + activePlanWindow.endTime
                         : 'До ' + activePlanWindow.endTime}
                     </span>
                   </span>
                   <span
                     className={
-                      activePlanStatus?.isOvertime
+                      isRealOvertime
                         ? styles.asbTimeMetricValOvertime
                         : styles.asbTimeMetricValAcc
                     }
                     aria-live="off"
                   >
                     {activePlanStatus
-                      ? activePlanStatus.isOvertime
+                      ? isRealOvertime
                         ? '+' + formatShiftDurationShort(activePlanStatus.overtimeMinutes)
                         : activePlanStatus.remainingMinutes > 0
                           ? formatShiftDurationShort(activePlanStatus.remainingMinutes)
@@ -2075,6 +2109,18 @@ export function ActiveShiftBoard({
                 <span>{boardPending ? 'Закрываю…' : 'Закрыть смену'}</span>
               </button>
             </div>
+            {canCancelTestShift && (
+              <div className={styles.asbCloseDiscardWrap}>
+                <button
+                  type="button"
+                  className={styles.asbCloseDiscardBtn}
+                  disabled={boardPending}
+                  onClick={handleCancelShift}
+                >
+                  Отменить смену (не сохранять в историю)
+                </button>
+              </div>
+            )}
           </aside>
         </div>
       )}

@@ -149,6 +149,7 @@ export function AdminMobileNav({
           onClick={() => setOpen((v) => !v)}
         >
           <AdminIcon name="eshche" size={20} />
+          <span>Меню</span>
         </button>
         <main className={styles.content}>{children}</main>
       </div>

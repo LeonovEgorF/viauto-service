@@ -15,7 +15,7 @@ import { HoursFields } from './HoursFields';
 import { LegalFields } from './LegalFields';
 import { PhoneField } from './PhoneField';
 import { ProcessPreview, SitePreview } from './SettingsPreview';
-import { reportSettingsDirty, useManagedFormDirty } from './settings-dirty';
+import { reportSettingsDirty, reportSettingsSaved, useManagedFormDirty } from './settings-dirty';
 import { useToast } from './ToastProvider';
 import styles from './admin.module.css';
 
@@ -323,10 +323,21 @@ export function SiteSettingsForm({ v, isNew }: { v: SiteFormValues; isNew: boole
         </div>
         <div className={styles.setGroups}>
           <SettingsGroup
+            title="Режим работы"
+            summary={hoursSummary}
+            emptyHint="Рабочие дни и время открытия"
+            defaultOpen
+            required
+            hint="Отметьте рабочие дни и выберите время. Сезон можно задать отдельно."
+            hasError={errs.includes('hours')}
+          >
+            <HoursFields value={w('work_hours')} />
+          </SettingsGroup>
+
+          <SettingsGroup
             title="Название и заголовок"
             summary={nameSummary}
             emptyHint="Название сервиса и заголовок на главной"
-            defaultOpen
             hasError={errs.includes('name')}
           >
             <div className={styles.setGrid}>
@@ -371,17 +382,6 @@ export function SiteSettingsForm({ v, isNew }: { v: SiteFormValues; isNew: boole
               required
               hideTitle
             />
-          </SettingsGroup>
-
-          <SettingsGroup
-            title="Часы работы"
-            summary={hoursSummary}
-            emptyHint="Рабочие дни и время открытия"
-            required
-            hint="Отметьте рабочие дни и выберите время. Сезон можно задать отдельно."
-            hasError={errs.includes('hours')}
-          >
-            <HoursFields value={w('work_hours')} />
           </SettingsGroup>
 
           <SettingsGroup
@@ -528,6 +528,7 @@ export function ProcessSettingsForm({
         slot: currentRef.current.slot,
         late: currentRef.current.late.trim(),
       });
+      reportSettingsSaved();
     }
   }, [state.n, state.message, state.error]);
 

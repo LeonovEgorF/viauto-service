@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AdminIcon } from './AdminIcons';
 import {
   SETTINGS_DIRTY_EVENT,
+  SETTINGS_SAVED_EVENT,
   type SettingsDirtyDetail,
 } from './settings-dirty';
 import styles from './admin.module.css';
@@ -16,25 +17,38 @@ export function SettingsStatusBar({
   resetKey: string;
 }) {
   const [dirty, setDirty] = useState(false);
+  const [savedInSession, setSavedInSession] = useState(false);
 
   useEffect(() => {
     setDirty(false);
+    setSavedInSession(false);
   }, [resetKey]);
 
   useEffect(() => {
     function onDirtyEvent(e: Event) {
       const ce = e as CustomEvent<SettingsDirtyDetail>;
-      setDirty(Boolean(ce.detail?.dirty));
+      const nextDirty = Boolean(ce.detail?.dirty);
+      setDirty(nextDirty);
+      if (nextDirty) setSavedInSession(false);
+    }
+
+    function onSavedEvent() {
+      setDirty(false);
+      setSavedInSession(true);
     }
 
     window.addEventListener(SETTINGS_DIRTY_EVENT, onDirtyEvent);
-    return () => window.removeEventListener(SETTINGS_DIRTY_EVENT, onDirtyEvent);
+    window.addEventListener(SETTINGS_SAVED_EVENT, onSavedEvent);
+    return () => {
+      window.removeEventListener(SETTINGS_DIRTY_EVENT, onDirtyEvent);
+      window.removeEventListener(SETTINGS_SAVED_EVENT, onSavedEvent);
+    };
   }, []);
 
   return (
     <div className={styles.setStatusWrap}>
       <div className={styles.setHeadRight}>
-        {!dirty && (
+        {!dirty && savedInSession && (
           <div className={styles.setStatusOk} role="status" aria-live="polite">
             <span className={styles.setStatusDot} aria-hidden="true" />
             <span>Изменения сохранены</span>

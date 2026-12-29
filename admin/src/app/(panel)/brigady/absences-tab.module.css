@@ -1225,7 +1225,7 @@
 
   .formCol {
     position: static;
-    order: -1;
+    order: 0;
   }
 }
 

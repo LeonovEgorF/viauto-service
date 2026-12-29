@@ -1536,7 +1536,7 @@ export function ScheduleTab({
   function miniSaveButtonState(): { label: string; disabled: boolean } {
     if (pending) return { label: 'Сохраняем…', disabled: true };
     if (dayMode === 'none') {
-      return { label: 'Выберите бригаду', disabled: true };
+      return { label: 'Назначить смену', disabled: true };
     }
     if (dayMode === 'dayoff') {
       return { label: 'Отметить выходным', disabled: false };

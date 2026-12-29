@@ -474,7 +474,7 @@ textarea.input{min-height:120px;resize:none;font-size:18px;font-weight:500;line-
 .red:disabled{background:var(--s2);color:var(--t3)}
 
 /* Compact modern mobile scale (feedback 2026-12-29) */
-.app{font-size:15px;padding-top:env(safe-area-inset-top)}
+.app{position:fixed;inset:0;width:100%;max-width:560px;height:auto;min-height:0;margin:0 auto;font-size:15px;padding-top:env(safe-area-inset-top)}
 .body{padding:10px 14px 18px;gap:10px}
 .foot{padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
 .dock:has(.tabs) .foot{padding-bottom:10px}

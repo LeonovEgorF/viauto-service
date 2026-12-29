@@ -534,3 +534,9 @@ textarea.input{min-height:120px;resize:none;font-size:18px;font-weight:500;line-
 .sizecard{padding:16px 14px;border-radius:14px}
 .calli{width:46px;height:46px;border-radius:11px}
 .tab{height:52px;font-size:13px;gap:2px}
+
+/* iOS top blur clearance, compact centered tabbar, clean .seg height */
+.body{padding:24px 14px 18px}
+.seg{min-height:0}
+.tabs{padding:2px 8px calc(env(safe-area-inset-bottom) * 0.4)}
+.tab{height:46px;padding-top:2px;font-size:12px;gap:2px}

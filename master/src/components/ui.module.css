@@ -472,3 +472,65 @@ textarea.input{min-height:120px;resize:none;font-size:18px;font-weight:500;line-
 .ostep:disabled{opacity:.6}
 .phcam:disabled{opacity:.45}
 .red:disabled{background:var(--s2);color:var(--t3)}
+
+/* Compact modern mobile scale (feedback 2026-12-29) */
+.app{font-size:15px}
+.body{padding:calc(10px + env(safe-area-inset-top)) 14px 18px;gap:10px}
+.foot{padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+.dock:has(.tabs) .foot{padding-bottom:10px}
+.btn{min-height:48px;border-radius:12px;padding:8px 14px;font-size:15px;gap:8px}
+.pri,.red,.dis{min-height:52px;font-size:16px;border-radius:13px}
+.pri{box-shadow:inset 0 -3px 0 rgba(0,0,0,.16)}
+.ghost{min-height:44px;font-size:15px}
+.g2 .btn{font-size:15px;padding:8px}
+.g2 .pri{min-height:48px}
+.head{min-height:44px;gap:10px}
+.hb{width:44px;height:44px;border-radius:12px}
+.topb{height:44px;padding:0 12px;border-radius:12px;font-size:14px}
+.tt b{font-size:20px}
+.tt small{font-size:13px}
+.hero h2{font-size:26px}
+.hero p{font-size:15px;margin-top:6px}
+.bigd{font-size:44px}
+.pausebox .bigd{font-size:54px}
+.payh{padding:14px 0 6px}
+.payh small{font-size:14px}
+.payh b{font-size:54px}
+.payh b span{font-size:20px}
+.panel,.shiftp,.farbox,.role,.ghostc,.redbox{padding:14px 16px;border-radius:14px;gap:8px;font-size:15px}
+.role b{font-size:24px}
+.rolef strong{font-size:22px}
+.tile{min-height:50px;border-radius:12px;padding:8px 10px}
+.tile b{font-size:15px}
+.tile.left{min-height:54px;padding:10px 14px}
+.tile.l2{min-height:58px}
+.tile.num{min-height:66px}.tile.num b{font-size:24px}
+.tile.num2{min-height:48px}.tile.num2 b{font-size:18px}
+.tile.tall2{min-height:84px}.tile.tall2 b{font-size:16px}.tile.tall2 small{font-size:13px}
+.row,.person,.ex,.chk,.ostep,.sd,.dn{min-height:52px;border-radius:12px;padding:10px 12px;gap:10px}
+.row.tall{min-height:64px}.row.tall b{font-size:16px}
+.rt b{font-size:15px}
+.fv{min-height:46px;border-radius:11px;padding:8px 12px;font-size:16px}
+.field.huge .fv{min-height:56px;font-size:24px}
+.g2 .fv{font-size:15px;padding:8px 10px}
+.rc{height:46px;border-radius:10px;font-size:19px}
+.ctile b{font-size:14px}.ctile small{font-size:13px}
+.ctime b{font-size:22px}
+.cmid b{font-size:16px}
+.cpay{height:44px;border-radius:10px;font-size:15px}
+.pay3>button{height:44px;border-radius:10px;font-size:14px}
+.key{height:48px;border-radius:11px;font-size:23px}
+.seg>button{height:42px;font-size:14px}
+.total span{font-size:14px}.total b{font-size:26px}.total s{font-size:17px}.total em{font-size:14px}
+.stepper{height:52px;grid-template-columns:52px 1fr 52px;border-radius:12px}
+.sv{font-size:26px}.sv small{font-size:14px}
+.sq{width:42px;height:42px;border-radius:10px}
+.srch{height:46px;border-radius:11px;padding:0 12px;font-size:15px}
+.sumrow{font-size:15px}
+.cv b{font-size:28px}
+.days>button{height:54px;border-radius:10px}
+.sz>button{height:62px;border-radius:11px}.sz b{font-size:22px}
+.size{width:72px;height:56px;font-size:17px}
+.sizecard{padding:16px 14px;border-radius:14px}
+.calli{width:46px;height:46px;border-radius:11px}
+.tab{height:52px;font-size:13px;gap:2px}

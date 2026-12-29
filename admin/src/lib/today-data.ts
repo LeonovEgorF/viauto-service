@@ -10,6 +10,10 @@
 import { storeMode } from './store';
 import {
   buildStaffBoard,
+  buildBookingUrl,
+  buildDayReadiness,
+  plannedManHours,
+  type DayReadiness,
   buildTodayMonitor,
   emptyMonitorRows,
   toMinskMoment,
@@ -24,7 +28,7 @@ import {
 } from './today-monitor';
 import { listEmployees, type EmployeeRecord } from './employees-store';
 import { listBrigades, type BrigadeRecord } from './brigades-store';
-import { getActiveShift, minskWorkDate, type ShiftRecord } from './shifts-store';
+import { getActiveShift, listShiftHistory, minskWorkDate, type ShiftRecord } from './shifts-store';
 import {
   getScheduleForDate,
   listScheduleRange,
@@ -625,6 +629,9 @@ export interface TodayDataInput {
   nowMinutes?: number;
   postsCount?: number | null;
   slotMinutes?: number | null;
+  /** Закрытые смены за неделю для графика часов; null, если загрузка упала. */
+  shiftHistory?: ShiftRecord[] | null;
+  siteUrl?: string | null;
 }
 
 export interface TodayData {
@@ -636,6 +643,8 @@ export interface TodayData {
   upcomingDays: TodayUpcomingDay[];
   /** Данные блоков v7: выручка, график, шкала дня, записи и внимание. */
   monitor: TodayMonitor;
+  readiness: DayReadiness;
+  bookingUrl: string;
 }
 
 export function buildTodayData(input: TodayDataInput): TodayData {
@@ -664,14 +673,22 @@ export function buildTodayData(input: TodayDataInput): TodayData {
   signalsData.unassignedDays = findUnassignedDays(upcomingDays);
   signalsData.signals = buildTodaySignals({ ...signalsData, upcomingDays });
 
-  return {
-    todayIso: input.todayIso,
-    workingHours,
-    shift,
-    signalsData,
-    signals: signalsData.signals,
-    upcomingDays,
-    monitor: buildTodayMonitor({
+  const planWin = resolvePlannedShiftWindow({
+    dateYmd: input.todayIso,
+    workHoursRaw: input.workHoursRaw,
+    plannedStartTime:
+      shift.state === 'open' ? shift.plannedStartTime : (input.todaySchedule?.plannedStartTime ?? null),
+    plannedEndTime:
+      shift.state === 'open' ? shift.plannedEndTime : (input.todaySchedule?.plannedEndTime ?? null),
+  });
+  const planIds =
+    shift.state === 'open' && shift.isFromPreviousDay
+      ? input.todaySchedule && !input.todaySchedule.isDayOff
+        ? input.todaySchedule.memberIds
+        : []
+      : scheduledTodayIds;
+  const plannedHours = plannedManHours(planWin ? planWin.durationMinutes / 60 : 0, new Set(planIds).size);
+  const monitor = buildTodayMonitor({
       todayIso: input.todayIso,
       nowMinutes: input.nowMinutes ?? 0,
       openTime: shift.state === 'planned' && shift.isDayOff ? null : (workingHours.openTime ?? (shift.state === 'planned' && shift.isAssigned ? shift.startTime : shift.state === 'open' ? shift.plannedStartTime : null)),
@@ -680,6 +697,8 @@ export function buildTodayData(input: TodayDataInput): TodayData {
       posts: input.postsCount,
       slotMinutes: input.slotMinutes,
       staff: buildStaffBoard(shift, signalsData.absencesToday),
+      shiftHistory: input.shiftHistory,
+      plannedHours,
       base: {
         unclosedShift: signalsData.unclosedShift,
         upcomingDays: upcomingDays.map((d) =>
@@ -690,7 +709,22 @@ export function buildTodayData(input: TodayDataInput): TodayData {
         brigadesWithoutBrigadier: signalsData.brigadesWithoutBrigadier,
         absences: signalsData.absencesToday,
       },
+  });
+  return {
+    todayIso: input.todayIso,
+    workingHours,
+    shift,
+    signalsData,
+    signals: signalsData.signals,
+    upcomingDays,
+    monitor,
+    readiness: buildDayReadiness({
+      todayIso: input.todayIso,
+      timeline: monitor.timeline,
+      shift,
+      absences: signalsData.absencesToday,
     }),
+    bookingUrl: buildBookingUrl(input.siteUrl),
   };
 }
 
@@ -721,7 +755,7 @@ function minskStart(iso: string): string {
 
 /** Каждый источник читается отдельно: отсутствие таблицы или ошибка дают пустой список. */
 export async function loadMonitorRows(todayIso: string): Promise<MonitorRows> {
-  if (storeMode() !== 'supabase') return emptyMonitorRows();
+  if (storeMode() !== 'supabase') return emptyMonitorRows([], false);
   const fromIso = addCalendarDays(todayIso, -7);
   const untilIso = addCalendarDays(todayIso, 2);
   const failed: MonitorSource[] = [];
@@ -782,7 +816,7 @@ export async function loadMonitorRows(todayIso: string): Promise<MonitorRows> {
 export async function loadTodayData(now: Date = new Date()): Promise<TodayData> {
   const todayIso = minskWorkDate(now);
   const upcomingDates = nextThreeDates(todayIso);
-  const [settings, activeShift, todaySchedule, upcomingSchedule, employees, brigades, absences, monitorRows] =
+  const [settings, activeShift, todaySchedule, upcomingSchedule, employees, brigades, absences, monitorRows, shiftHistory] =
     await Promise.all([
       getSettings().catch(() => null),
       getActiveShift().catch(() => null),
@@ -794,6 +828,7 @@ export async function loadTodayData(now: Date = new Date()): Promise<TodayData> 
       loadMonitorRows(todayIso).catch(() =>
         emptyMonitorRows(['tire_cards', 'storage_cards', 'shift_cash', 'brigade_shifts', 'technical_issues']),
       ),
+      listShiftHistory(8).catch(() => null),
     ]);
 
   return buildTodayData({
@@ -809,5 +844,7 @@ export async function loadTodayData(now: Date = new Date()): Promise<TodayData> 
     nowMinutes: toMinskMoment(now)?.minutes ?? 0,
     postsCount: settings?.posts_count ?? null,
     slotMinutes: settings?.slot_minutes ?? null,
+    shiftHistory,
+    siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? null,
   });
 }

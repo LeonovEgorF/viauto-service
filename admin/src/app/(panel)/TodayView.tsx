@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { TodayData } from '@/lib/today-data';
+import { useToast } from '@/components/ToastProvider';
 import {
+  compactUpcomingDay,
   formatMoney,
   formatMoneyRounded,
   pluralWord,
@@ -46,6 +48,7 @@ export function TodayView({
   dateShort: string;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [drawer, setDrawer] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [seen, setSeen] = useState<Set<string>>(new Set());
@@ -74,15 +77,35 @@ export function TodayView({
       ? (shift.isFromPreviousDay ? 'Смена не закрыта' : 'Смена идёт') + ' · ' + shift.brigadeName
       : dayOff
         ? 'Сегодня выходной'
-        : shift.isAssigned
-          ? 'Смена не открыта · ' + shift.brigadeName
-          : 'Смена не открыта · без состава';
+        : 'Смена не открыта';
 
   const revFoot =
     rev.cards.length === 0 && tl.remainingCount === 0 && m.chart.hasHistory
       ? { label: 'Средний день за 7 дн.', value: formatMoneyRounded(m.chart.avgRevenue) + ' BYN' }
       : { label: 'В записях ' + until, value: '+' + formatMoney(tl.remainingAmount) + ' BYN' };
 
+  const noBookings = !cardsFailed && tl.bookings.length === 0;
+  const quietDay = noBookings && rev.cards.length === 0 && !m.chart.hasHistory;
+  const rd = data.readiness;
+  const copyLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(data.bookingUrl);
+      else {
+        const ta = document.createElement('textarea');
+        ta.value = data.bookingUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (!ok) throw new Error('copy');
+      }
+      toast.success('Ссылка скопирована');
+    } catch {
+      toast.error('Не удалось скопировать ссылку: ' + data.bookingUrl);
+    }
+  };
   const alerts = allAlerts ? attention : attention.slice(0, 4);
   const brigadeForDrawer = shift.state === 'open' || shift.isAssigned ? shift.brigadeName : null;
 
@@ -107,6 +130,14 @@ export function TodayView({
               />
               <span className={s.shiftStatus}>{shiftStatus}</span>
             </span>
+            {shift.state === 'planned' && !dayOff && (
+              <>
+                <span className={s.sep}>·</span>
+                <span className={s.planNote}>
+                  {shift.isAssigned ? 'по графику ' + shift.brigadeName : 'в графике нет состава'}
+                </span>
+              </>
+            )}
             {staff.all.length > 0 && (
               <>
                 <span className={s.sep}>·</span>
@@ -143,7 +174,14 @@ export function TodayView({
               </>
             )}
             <span className={s.sep}>·</span>
-            <Link href="/smeny" className={s.quietLink}>
+            <Link
+              href="/smeny"
+              className={
+                shift.state === 'planned' && !dayOff
+                  ? s.quietLink + ' ' + s.actionLink
+                  : s.quietLink
+              }
+            >
               {shift.state === 'open' || dayOff ? 'К смене →' : 'Открыть смену →'}
             </Link>
           </div>
@@ -165,10 +203,11 @@ export function TodayView({
             <span className={s.kLink}>Карточки →</span>
           </span>
           <span className={s.kValRow}>
-            <span className={s.kVal}>
+            <span className={rev.cards.length === 0 ? s.kVal + ' ' + s.kValMuted : s.kVal}>
               {formatMoney(rev.total)}
               <span className={s.kUnit}>BYN</span>
             </span>
+            {rev.cards.length === 0 && <span className={s.kZero}>0 закрытых чеков</span>}
             {rev.averageCheck > 0 && (
               <span className={s.kDelta}>
                 Ср. чек{' '}
@@ -206,10 +245,16 @@ export function TodayView({
               Карта <strong>{formatMoney(rev.card)}</strong>
             </span>
           </span>
-          <span className={s.kFoot}>
-            <span>{revFoot.label.trim()}</span>
-            <strong className={s.mono + ' ' + s.bright}>{revFoot.value}</strong>
-          </span>
+          {quietDay ? (
+            <span className={s.kFoot}>
+              <span>Сумма обновится после первой карточки</span>
+            </span>
+          ) : (
+            <span className={s.kFoot}>
+              <span>{revFoot.label.trim()}</span>
+              <strong className={s.mono + ' ' + s.bright}>{revFoot.value}</strong>
+            </span>
+          )}
         </button>
 
         <a href="#today-timeline" className={s.card + ' ' + s.kpi + ' ' + s.clickable}>
@@ -217,7 +262,7 @@ export function TodayView({
             <span className={s.kLbl}>Машины сегодня</span>
             <span className={s.pSub + ' ' + s.nowrap}>{workingHours.label}</span>
           </span>
-          <span className={s.kVal}>
+          <span className={rev.cars === 0 ? s.kVal + ' ' + s.kValMuted : s.kVal}>
             {rev.cars}
             <span className={s.kUnit}>закрыто</span>
           </span>
@@ -238,9 +283,19 @@ export function TodayView({
             </span>
           </span>
           <span className={s.kFoot}>
-            <span>Осталось на сегодня</span>
+            <span>{noBookings ? 'Записей на сегодня' : 'Осталось на сегодня'}</span>
             <strong>
-              {tl.remainingCount} {pluralWord(tl.remainingCount, 'запись', 'записи', 'записей')}
+              {noBookings
+                ? '0' +
+                  (tl.isOpen && free > 0
+                    ? ' · ' +
+                      rd.postsLabel +
+                      ' ' +
+                      pluralWord(tl.posts, 'свободен', 'свободны', 'свободны')
+                    : '')
+                : tl.remainingCount +
+                  ' ' +
+                  pluralWord(tl.remainingCount, 'запись', 'записи', 'записей')}
             </strong>
           </span>
         </a>
@@ -293,80 +348,155 @@ export function TodayView({
         <TodayTimeline
           timeline={tl}
           failed={cardsFailed}
+          emptyFree={m.emptyTimeline}
           onBooking={openBooking}
           onSlot={newBooking}
         />
 
-        <section className={s.card + ' ' + s.upCard} aria-labelledby="today-up-title">
-          <div className={s.pHead}>
-            <h2 id="today-up-title" className={s.pTitle}>
-              {upcoming.mode === 'tomorrow' ? 'На сегодня всё · завтра' : 'Ближайшие записи'}
-            </h2>
-            <button type="button" className={s.textBtn} onClick={() => newBooking(null)}>
-              + Записать
-            </button>
-          </div>
-          {upcoming.mode === 'empty' ? (
-            <div className={s.empty}>
-              <div className={s.emptyTitle}>
-                {cardsFailed ? 'Записи не загрузились' : 'Онлайн-записей пока нет'}
+        {upcoming.mode === 'empty' && !cardsFailed ? (
+          <section className={s.card + ' ' + s.readyCard} aria-labelledby="today-up-title">
+            <div>
+              <div className={s.pHead}>
+                <h2 id="today-up-title" className={s.pTitle}>
+                  Готовность к дню
+                </h2>
+                <span className={s.pSub + ' ' + s.nowrap}>{rd.bookingsLabel}</span>
               </div>
-              <div className={s.emptyText}>
-                {cardsFailed
-                  ? 'Попробуем снова через минуту.'
-                  : 'На сегодня и завтра клиентов по записи не ждём.'}
-              </div>
-            </div>
-          ) : (
-            <div className={s.upList}>
-              {upcoming.items.map((b) => (
-                <button key={b.id} type="button" className={s.upRow} onClick={() => openBooking(b)}>
-                  <span className={s.upLeft}>
-                    <span className={s.upTime}>{b.time}</span>
-                    <span className={s.upInfo}>
-                      <span className={s.upCar}>{b.typeLabel}</span>
-                      <span className={s.upSub}>
-                        <span className={s.ellipsis}>{b.clientName || 'Клиент'}</span>
-                        <span className={s.sep}>·</span>
-                        {b.storageLabel ? (
-                          <span className={s.storeNote}>{b.storageLabel}</span>
-                        ) : (
-                          <span className={s.nowrap}>{b.sourceLabel}</span>
-                        )}
-                      </span>
-                    </span>
+              <div className={s.readyList}>
+                <div className={s.readyRow}>
+                  <span className={s.rrK}>Режим работы</span>
+                  <span className={s.rrV}>
+                    <span className={tl.isOpen ? s.mono : undefined}>{rd.hoursLabel}</span>
+                    <span className={s.rrSub}> · {rd.postsLabel}</span>
                   </span>
-                  <span className={s.upRight}>
-                    <span className={s.upSum}>{formatMoney(b.amount)} BYN</span>
+                </div>
+                <Link
+                  href={rd.absences > 0 ? '/brigady?tab=absences' : '/brigady'}
+                  className={s.readyRow + ' ' + s.readyLink}
+                >
+                  <span className={s.rrK}>Персонал</span>
+                  <span className={s.rrV}>
                     <span
                       className={
-                        b.state === 'waiting'
-                          ? s.upSt + ' ' + s.upWait
-                          : b.isConfirmed
-                            ? s.upSt + ' ' + s.upOk
-                            : s.upSt
+                        s.dot6 +
+                        ' ' +
+                        (rd.absences > 0 || rd.masters === 0 ? s.dotWarn : s.dotOk) +
+                        ' ' +
+                        s.rrDot
                       }
-                    >
-                      {b.statusLabel}
-                    </span>
+                    />
+                    {rd.staffLabel}
                   </span>
-                </button>
-              ))}
+                </Link>
+                <Link href={rd.brigadeHref} className={s.readyRow + ' ' + s.readyLink}>
+                  <span className={s.rrK}>{rd.brigadeKey}</span>
+                  <span
+                    className={!rd.hasBrigade && rd.canOpenShift ? s.rrV + ' ' + s.upWait : s.rrV}
+                  >
+                    {rd.brigadeLabel}
+                  </span>
+                </Link>
+              </div>
             </div>
-          )}
-          {upcoming.mode === 'today' && upcoming.total > upcoming.items.length && (
-            <a href="#today-timeline" className={s.quietLink + ' ' + s.moreLink}>
-              Ещё {upcoming.total - upcoming.items.length} на шкале дня
-            </a>
-          )}
-        </section>
+            <div className={s.readyActions}>
+              {rd.canOpenShift && (
+                <Link href="/smeny" className={s.btnSoft + ' ' + s.btnWarm}>
+                  Открыть смену →
+                </Link>
+              )}
+              <button
+                type="button"
+                className={s.btnSoft}
+                onClick={copyLink}
+                title={data.bookingUrl}
+              >
+                Скопировать ссылку на запись
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className={s.card + ' ' + s.upCard} aria-labelledby="today-up-title">
+            <div className={s.pHead}>
+              <h2 id="today-up-title" className={s.pTitle}>
+                {upcoming.mode === 'tomorrow' ? 'На сегодня всё · завтра' : 'Ближайшие записи'}
+              </h2>
+              <button type="button" className={s.textBtn} onClick={() => newBooking(null)}>
+                + Записать
+              </button>
+            </div>
+            {upcoming.mode === 'empty' ? (
+              <div className={s.empty}>
+                <div className={s.emptyTitle}>
+                  {cardsFailed ? 'Записи не загрузились' : 'Онлайн-записей пока нет'}
+                </div>
+                <div className={s.emptyText}>
+                  {cardsFailed
+                    ? 'Попробуем снова через минуту.'
+                    : 'На сегодня и завтра клиентов по записи не ждём.'}
+                </div>
+              </div>
+            ) : (
+              <div className={s.upList}>
+                {upcoming.items.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className={s.upRow}
+                    onClick={() => openBooking(b)}
+                  >
+                    <span className={s.upLeft}>
+                      <span className={s.upTime}>{b.time}</span>
+                      <span className={s.upInfo}>
+                        <span className={s.upCar}>{b.typeLabel}</span>
+                        <span className={s.upSub}>
+                          <span className={s.ellipsis}>{b.clientName || 'Клиент'}</span>
+                          <span className={s.sep}>·</span>
+                          {b.storageLabel ? (
+                            <span className={s.storeNote}>{b.storageLabel}</span>
+                          ) : (
+                            <span className={s.nowrap}>{b.sourceLabel}</span>
+                          )}
+                        </span>
+                      </span>
+                    </span>
+                    <span className={s.upRight}>
+                      <span className={s.upSum}>{formatMoney(b.amount)} BYN</span>
+                      <span
+                        className={
+                          b.state === 'waiting'
+                            ? s.upSt + ' ' + s.upWait
+                            : b.isConfirmed
+                              ? s.upSt + ' ' + s.upOk
+                              : s.upSt
+                        }
+                      >
+                        {b.statusLabel}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {upcoming.mode === 'today' && upcoming.total > upcoming.items.length && (
+              <a href="#today-timeline" className={s.quietLink + ' ' + s.moreLink}>
+                Ещё {upcoming.total - upcoming.items.length} на шкале дня
+              </a>
+            )}
+          </section>
+        )}
       </div>
 
       <div className={s.botRow}>
         <TodayChart chart={m.chart} />
 
         <section
-          className={s.card + ' ' + s.alertCard + (attention.length ? ' ' + s.alertUp : '')}
+          className={
+            s.card +
+            ' ' +
+            s.alertCard +
+            (attention.length ? ' ' + s.alertUp : '') +
+            (m.health.length && attention.length ? ' ' + s.alertLean : '')
+          }
           aria-labelledby="today-al-title"
         >
           <div className={s.pHead + ' ' + s.alHead}>
@@ -376,20 +506,16 @@ export function TodayView({
             {attention.length > 0 && <span className={s.cnt}>{attention.length}</span>}
           </div>
           {attention.length === 0 ? (
-            <div className={s.calm}>
-              <div className={s.calmTitle}>
-                <span className={s.dot6 + ' ' + s.dotOk} />
-                Всё спокойно
+            m.health.length > 0 ? null : (
+              <div className={s.calm}>
+                <div className={s.calmTitle}>Тревожных сигналов нет</div>
+                <div className={s.emptyText}>
+                  {m.failedSources.length
+                    ? 'Часть данных не загрузилась, обновите страницу.'
+                    : 'Пробелов в графике и проблем со сменой нет.'}
+                </div>
               </div>
-              <div className={s.emptyText}>
-                {m.failedSources.length
-                  ? 'Часть данных не загрузилась, обновите страницу.'
-                  : 'Расхождений по кассе и неполадок нет, график закрыт.'}
-              </div>
-              {m.lastCashCheck && (
-                <div className={s.emptyText}>Последняя сверка: {m.lastCashCheck}</div>
-              )}
-            </div>
+            )
           ) : (
             <div className={s.alList}>
               {alerts.map((a) => (
@@ -448,24 +574,47 @@ export function TodayView({
               {allAlerts ? 'Свернуть' : 'Ещё ' + (attention.length - 4)}
             </button>
           )}
+          {m.health.length > 0 && (
+            <div className={s.health}>
+              <div className={s.okLbl}>В норме</div>
+              <div className={s.okList}>
+                {m.health.map((c) => (
+                  <div key={c.id} className={s.okRow}>
+                    <span className={s.okLeft}>
+                      <span className={s.dot6 + ' ' + s.dotOk} />
+                      <span className={s.ellipsis}>{c.label}</span>
+                    </span>
+                    <span
+                      className={c.id === 'yesterday_shift' ? s.okMeta + ' ' + s.mono : s.okMeta}
+                    >
+                      {c.meta}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div className={s.nextDays}>
-            {data.upcomingDays.map((d) => (
-              <Link
-                key={d.date}
-                href={'/grafik?day=' + d.date}
-                className={s.nextDay}
-                title={d.namesLabel || undefined}
-              >
-                <span className={s.nextDayDate}>{d.label}</span>
-                <span
-                  className={
-                    d.assigned || d.isDayOff ? s.nextDayVal : s.nextDayVal + ' ' + s.upWait
-                  }
-                >
-                  {d.isDayOff ? 'Выходной' : d.assigned ? d.brigadeName : 'Нет смены'}
-                </span>
-              </Link>
-            ))}
+            <span className={s.nextText}>
+              Ближайшие 3 дня:{' '}
+              {data.upcomingDays.map((d, i) => {
+                const c = compactUpcomingDay(d);
+                return (
+                  <Fragment key={d.date}>
+                    {i > 0 && ' · '}
+                    <span
+                      className={s.nextItem}
+                      title={d.label + (d.namesLabel ? ' · ' + d.namesLabel : '')}
+                    >
+                      <strong>{c.weekday}</strong> {c.value}
+                    </span>
+                  </Fragment>
+                );
+              })}
+            </span>
+            <Link href="/grafik" className={s.alLink}>
+              График →
+            </Link>
           </div>
         </section>
       </div>

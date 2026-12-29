@@ -4,6 +4,8 @@ import { useState } from 'react';
 import {
   cellMinutes,
   formatMoneyRounded,
+  pluralWord,
+  type EmptyTimeline,
   type TimelineCell,
   type TodayBooking,
   type TodayTimeline as Timeline,
@@ -65,11 +67,13 @@ function Cell({
 export function TodayTimeline({
   timeline: tl,
   failed,
+  emptyFree = null,
   onBooking,
   onSlot,
 }: {
   timeline: Timeline;
   failed: boolean;
+  emptyFree?: EmptyTimeline | null;
   onBooking: (b: TodayBooking) => void;
   onSlot: (t: string | null) => void;
 }) {
@@ -91,6 +95,102 @@ export function TodayTimeline({
   const shownBefore = expanded ? before : before.slice(-4);
   const shownAfter = expanded ? after : after.slice(0, 6);
   const mobileHidden = !expanded && shownBefore.length + shownAfter.length < flat.length;
+
+  if (emptyFree && !failed) {
+    const n = tl.freeSlots.length;
+    const rows = emptyFree.slots.length > 5 ? 2 : 1;
+    const cols = Math.max(1, Math.ceil(emptyFree.slots.length / rows));
+    return (
+      <section
+        className={s.card + ' ' + s.timelineCard}
+        id="today-timeline"
+        aria-labelledby="today-tl-title"
+      >
+        <div className={s.pHead}>
+          <h2 id="today-tl-title" className={s.pTitle}>
+            Шкала дня{hours}
+          </h2>
+          <span className={s.pSub + ' ' + s.nowrap}>
+            Сейчас {tl.nowTime}
+            {n > 0 && (
+              <span className={s.hideMob}>
+                {' · ' +
+                  n +
+                  ' ' +
+                  pluralWord(n, 'свободный слот', 'свободных слота', 'свободных слотов')}
+              </span>
+            )}
+          </span>
+        </div>
+        <div className={s.tlWrap}>
+          <div
+            className={s.tlAxis}
+            style={{ gridTemplateColumns: 'repeat(' + tl.axis.length + ', minmax(0, 1fr))' }}
+          >
+            {tl.axis.map((a) => (
+              <span key={a}>{a}</span>
+            ))}
+          </div>
+          <div className={s.tlStage}>
+            {emptyFree.pastRange && (
+              <div className={emptyFree.slots.length ? s.pastZone : s.pastZone + ' ' + s.pastFull}>
+                <span className={s.pastTime}>{emptyFree.pastRange}</span>
+                <span className={s.pastLbl}>Прошло</span>
+              </div>
+            )}
+            {pct !== null && emptyFree.slots.length > 0 && (
+              <div className={s.stageNow} aria-hidden="true">
+                <div
+                  className={s.nowPill}
+                  style={{
+                    left: 0,
+                    transform: emptyFree.pastRange ? 'translateX(-50%)' : 'translateX(-8px)',
+                  }}
+                >
+                  {tl.nowTime}
+                </div>
+                <div className={s.nowLine} style={{ left: 0 }} />
+              </div>
+            )}
+            {pct !== null && <div className={s.onlyMobBlock}>{nowMarker}</div>}
+            {emptyFree.slots.length > 0 && (
+              <div className={s.slotsGrid} style={{ ['--cols' as string]: cols }}>
+                {emptyFree.slots.map((w) => (
+                  <button
+                    key={w.minutes}
+                    type="button"
+                    className={s.slotTile}
+                    onClick={() => onSlot(w.time)}
+                    aria-label={'Свободное окно ' + w.time}
+                  >
+                    <span className={s.stTime}>{w.time}</span>
+                    <span className={s.stSub}>Свободно</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className={s.tlFoot}>
+          <span>{emptyFree.caption}</span>
+          <strong className={s.nowrap}>0 записей с сайта</strong>
+        </div>
+        {tl.walkIns.length > 0 && (
+          <div className={s.walkin + ' ' + s.walkinExtra}>
+            <span className={s.nowrap}>Закрыто без записи ({tl.walkIns.length})</span>
+            <div className={s.wsList}>
+              {tl.walkIns.slice(-5).map((c) => (
+                <span key={c.id}>
+                  <strong>{c.time}</strong>
+                  {[c.radius, formatMoneyRounded(c.total)].filter(Boolean).join(' · ')}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section

@@ -4,6 +4,7 @@
  * Без обращений к БД и fs, поэтому модуль безопасен и на клиенте.
  */
 
+import { round1, shiftManHours, type HistoryMemberLike } from './shift-history';
 import { addCalendarDays, formatUpcomingDayLabel, formatPrevShiftDay } from './smeny-closed';
 
 /* ---------- Форматирование ---------- */
@@ -430,8 +431,13 @@ export interface ChartDay {
   cars: number;
   bookingCars: number;
   walkInCars: number;
+  /** Сумма человеко-часов закрытых смен, как во вкладке «История» на /smeny. */
+  hours: number;
+  shifts: number;
   isToday: boolean;
 }
+
+export type ChartMode = 'hours' | 'revenue' | 'cars';
 
 export interface TodayChart {
   days: ChartDay[];
@@ -440,18 +446,60 @@ export interface TodayChart {
   forecastRevenue: number;
   forecastCars: number;
   hasHistory: boolean;
+  avgHours: number;
+  closedShifts: number;
+  plannedHours: number;
+  hoursFailed: boolean;
+  defaultMode: ChartMode;
+  hasRevenue: boolean;
+}
+
+export interface ShiftHoursLike {
+  work_date: string;
+  status: string;
+  members: HistoryMemberLike[];
+}
+
+export function formatShiftHours(v: number): string {
+  return String(round1(Number.isFinite(v) ? v : 0)).replace('.', ',') + ' ч';
+}
+
+/** Человеко-часы закрытых смен по дням, та же формула, что в «Истории» /smeny. */
+export function buildShiftHoursSeries(
+  todayIso: string,
+  shifts: ShiftHoursLike[],
+): Array<{ date: string; hours: number; shifts: number }> {
+  const out: Array<{ date: string; hours: number; shifts: number }> = [];
+  for (let i = -7; i <= 0; i++) {
+    const date = addCalendarDays(todayIso, i);
+    const list = shifts.filter((s) => s.status === 'закрыта' && s.work_date === date);
+    out.push({
+      date,
+      hours: round1(list.reduce((a, s) => a + shiftManHours(s), 0)),
+      shifts: list.length,
+    });
+  }
+  return out;
+}
+
+/** Пока выручки за 8 дней нет, по умолчанию показываем часы смен. */
+export function defaultChartMode(days: Array<Pick<ChartDay, 'revenue'>>): ChartMode {
+  return days.some((d) => d.revenue > 0) ? 'revenue' : 'hours';
 }
 
 export function buildChartSeries(
   todayIso: string,
   all: ClosedCard[],
   forecast: { revenue: number; cars: number } = { revenue: 0, cars: 0 },
+  hours: { shifts: ShiftHoursLike[] | null; planned?: number } = { shifts: [] },
 ): TodayChart {
+  const hoursSeries = buildShiftHoursSeries(todayIso, hours.shifts ?? []);
   const days: ChartDay[] = [];
   for (let i = -7; i <= 0; i++) {
     const date = addCalendarDays(todayIso, i);
     const list = all.filter((c) => c.date === date);
     const tires = list.filter((c) => c.type === 'tire');
+    const hs = hoursSeries[i + 7];
     days.push({
       date,
       label: i === 0 ? 'Сегодня' : formatChartDay(date),
@@ -459,11 +507,15 @@ export function buildChartSeries(
       cars: tires.length,
       bookingCars: tires.filter((c) => c.source === 'booking').length,
       walkInCars: tires.filter((c) => c.source === 'walk_in').length,
+      hours: hs.hours,
+      shifts: hs.shifts,
       isToday: i === 0,
     });
   }
   const active = days.filter((d) => !d.isToday && (d.revenue > 0 || d.cars > 0));
   const n = active.length || 1;
+  const worked = days.filter((d) => !d.isToday && d.hours > 0);
+  const defaultMode = defaultChartMode(days);
   return {
     days,
     avgRevenue: round2(active.reduce((a, d) => a + d.revenue, 0) / n),
@@ -471,7 +523,18 @@ export function buildChartSeries(
     forecastRevenue: round2(forecast.revenue),
     forecastCars: forecast.cars,
     hasHistory: active.length > 0,
+    avgHours: worked.length ? round1(worked.reduce((a, d) => a + d.hours, 0) / worked.length) : 0,
+    closedShifts: days.reduce((a, d) => a + d.shifts, 0),
+    plannedHours: round1(Math.max(0, hours.planned ?? 0)),
+    hoursFailed: hours.shifts === null,
+    defaultMode,
+    hasRevenue: defaultMode === 'revenue',
   };
+}
+
+/** Плановые человеко-часы на сегодня: длительность окна × число мастеров. */
+export function plannedManHours(hours: number | null | undefined, masters: number): number {
+  return hours && hours > 0 && masters > 0 ? round1(hours * masters) : 0;
 }
 
 export interface ChartGeometry {
@@ -679,6 +742,58 @@ export function pickSpreadSlots(slots: FreeSlot[], count = 3): FreeSlot[] {
     { length: count },
     (_, i) => slots[Math.round((i * (slots.length - 1)) / (count - 1))],
   );
+}
+
+export interface EmptyTimeline {
+  /** Подпись прошедшей части дня «09:00-сейчас», null до открытия. */
+  pastRange: string | null;
+  /** Не больше 10 свободных окон для сетки 2×5. */
+  slots: FreeSlot[];
+  caption: string;
+  isEnded: boolean;
+}
+
+export function postsFreeLabel(posts: number): string {
+  if (posts === 1) return 'Пост свободен';
+  return (
+    'Все ' +
+    posts +
+    ' ' +
+    pluralWord(posts, 'пост', 'поста', 'постов') +
+    ' ' +
+    pluralWord(posts, 'свободен', 'свободны', 'свободны')
+  );
+}
+
+export function buildEmptyTimeline(
+  tl: Pick<
+    TodayTimeline,
+    | 'isOpen'
+    | 'openTime'
+    | 'closeTime'
+    | 'nowMinutes'
+    | 'nowTime'
+    | 'freeSlots'
+    | 'posts'
+    | 'bookings'
+  >,
+): EmptyTimeline | null {
+  if (!tl.isOpen || tl.bookings.length > 0) return null;
+  const open = parseHm(tl.openTime) ?? 0;
+  const close = parseHm(tl.closeTime) ?? 0;
+  const isEnded = tl.nowMinutes >= close || (tl.freeSlots.length === 0 && tl.nowMinutes > open);
+  return {
+    pastRange:
+      tl.nowMinutes > open
+        ? tl.openTime + '–' + (tl.nowMinutes >= close ? tl.closeTime : tl.nowTime)
+        : null,
+    slots: pickSpreadSlots(tl.freeSlots, 10),
+    caption:
+      tl.freeSlots.length > 0
+        ? postsFreeLabel(tl.posts) + ' · нажмите на время для записи'
+        : 'Рабочий день закончился, записей не было',
+    isEnded,
+  };
 }
 
 export type TimelineCell =
@@ -1218,6 +1333,164 @@ export function buildStaffBoard(
   };
 }
 
+/* ---------- Пустые состояния ---------- */
+
+export const DEFAULT_SITE_URL = 'https://viauto-service.vercel.app';
+
+/** Публичная страница записи на сайте (/zapis), тот же адрес сайта, что в настройках. */
+export function buildBookingUrl(siteUrl?: string | null): string {
+  const raw = (siteUrl ?? '').trim();
+  let base = DEFAULT_SITE_URL;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const u = new URL(raw);
+      base = u.origin + u.pathname.replace(/\/+$/, '');
+    } catch {
+      base = DEFAULT_SITE_URL;
+    }
+  }
+  return base.replace(/\/(zapis|booking)$/, '') + '/zapis';
+}
+
+export interface DayReadiness {
+  hoursLabel: string;
+  postsLabel: string;
+  masters: number;
+  absences: number;
+  staffLabel: string;
+  brigadeKey: string;
+  brigadeLabel: string;
+  brigadeHref: string;
+  hasBrigade: boolean;
+  canOpenShift: boolean;
+  bookingsLabel: string;
+}
+
+export function buildDayReadiness(input: {
+  todayIso: string;
+  timeline: Pick<
+    TodayTimeline,
+    'isOpen' | 'openTime' | 'closeTime' | 'posts' | 'bookings' | 'remainingCount'
+  >;
+  shift:
+    | { state: 'open'; brigadeName: string; members: Array<unknown> }
+    | {
+        state: 'planned';
+        isDayOff: boolean;
+        isAssigned: boolean;
+        brigadeName: string;
+        members: Array<unknown>;
+      };
+  absences: { inServiceCount: number; absentCount: number };
+}): DayReadiness {
+  const { timeline: tl, shift } = input;
+  const masters = input.absences.inServiceCount;
+  const absences = input.absences.absentCount;
+  const isOpenShift = shift.state === 'open';
+  const assigned = shift.state === 'open' || shift.isAssigned;
+  const dayOff = shift.state === 'planned' && (shift.isDayOff || (!tl.isOpen && !shift.isAssigned));
+  const n = tl.bookings.length;
+  return {
+    hoursLabel: tl.isOpen ? tl.openTime + '–' + tl.closeTime : 'Выходной',
+    postsLabel: tl.posts + ' ' + pluralWord(tl.posts, 'пост', 'поста', 'постов'),
+    masters,
+    absences,
+    staffLabel:
+      masters +
+      ' ' +
+      pluralWord(masters, 'мастер', 'мастера', 'мастеров') +
+      ' · ' +
+      absences +
+      ' ' +
+      pluralWord(absences, 'отсутствие', 'отсутствия', 'отсутствий'),
+    brigadeKey: isOpenShift ? 'Смена идёт' : 'Бригада по графику',
+    brigadeLabel: dayOff ? 'Выходной' : assigned ? shift.brigadeName : 'Не назначена',
+    brigadeHref: isOpenShift ? '/smeny' : '/grafik?day=' + input.todayIso,
+    hasBrigade: assigned,
+    canOpenShift: !isOpenShift && !dayOff,
+    bookingsLabel: n === 0 ? '0 записей' : n + ' ' + pluralWord(n, 'запись', 'записи', 'записей'),
+  };
+}
+
+export interface HealthCheck {
+  id: 'yesterday_shift' | 'issues' | 'storage';
+  label: string;
+  meta: string;
+  href: string;
+}
+
+/** Только честно подтверждённые «В норме»: проваленная проверка или сбой загрузки скрывают строку. */
+export function buildHealthChecks(input: {
+  todayIso: string;
+  attentionCount: number;
+  unclosedShift: unknown | null;
+  shiftHistory: ShiftHoursLike[] | null;
+  issues: ActiveIssue[];
+  storageRows: StorageCardRow[];
+  posts: number;
+  failed: MonitorSource[];
+  dbConnected?: boolean;
+}): HealthCheck[] {
+  if (input.attentionCount > 1) return [];
+  const out: HealthCheck[] = [];
+  const yesterday = addCalendarDays(input.todayIso, -1);
+  if (input.shiftHistory && !input.unclosedShift) {
+    const y = input.shiftHistory.filter((s) => s.status === 'закрыта' && s.work_date === yesterday);
+    if (y.length > 0) {
+      out.push({
+        id: 'yesterday_shift',
+        label: y.length === 1 ? 'Вчерашняя смена закрыта' : 'Вчерашние смены закрыты',
+        meta: formatShiftHours(y.reduce((a, s) => a + shiftManHours(s), 0)),
+        href: '/smeny?tab=history',
+      });
+    }
+  }
+  const db = input.dbConnected !== false;
+  if (db && !input.failed.includes('technical_issues') && input.issues.length === 0) {
+    out.push({
+      id: 'issues',
+      label: 'Открытых неполадок нет',
+      meta: input.posts + ' ' + pluralWord(input.posts, 'пост', 'поста', 'постов'),
+      href: '/nepoladki',
+    });
+  }
+  if (db && !input.failed.includes('storage_cards')) {
+    const stored = input.storageRows.filter(isStored);
+    const summary = buildStorageSummary(input.todayIso, input.storageRows);
+    const allKnown = stored.every((s) =>
+      Boolean(str(s.paid_until) || str(s.storage_until) || str(s.expires_at)),
+    );
+    if (summary.overdue.length === 0 && allKnown) {
+      out.push({
+        id: 'storage',
+        label: 'Склад без просрочек',
+        meta: stored.length === 0 ? 'склад пуст' : '0 просрочек',
+        href: '/sklad',
+      });
+    }
+  }
+  return out;
+}
+
+/** Короткая сводка «Ср нет · Чт Бриг. 2». */
+export function compactUpcomingDay(d: {
+  label: string;
+  assigned: boolean;
+  isDayOff: boolean;
+  brigadeName: string;
+}): {
+  weekday: string;
+  value: string;
+} {
+  const weekday = d.label.split(',')[0].trim();
+  const value = d.isDayOff
+    ? 'выходной'
+    : d.assigned
+      ? d.brigadeName.replace(/^Бригада\s+/i, 'Бриг. ')
+      : 'нет';
+  return { weekday, value };
+}
+
 /* ---------- Итог монитора ---------- */
 
 export type MonitorSource =
@@ -1230,10 +1503,20 @@ export interface MonitorRows {
   closedShifts: ClosedShiftRow[];
   issues: TechnicalIssueRow[];
   failed: MonitorSource[];
+  /** false, если база не подключена: тогда проверки «В норме» по ней не показываем. */
+  dbConnected?: boolean;
 }
 
-export function emptyMonitorRows(failed: MonitorSource[] = []): MonitorRows {
-  return { tireCards: [], storageCards: [], shiftCash: [], closedShifts: [], issues: [], failed };
+export function emptyMonitorRows(failed: MonitorSource[] = [], dbConnected = true): MonitorRows {
+  return {
+    tireCards: [],
+    storageCards: [],
+    shiftCash: [],
+    closedShifts: [],
+    issues: [],
+    failed,
+    dbConnected,
+  };
 }
 
 export interface TodayMonitor {
@@ -1250,6 +1533,8 @@ export interface TodayMonitor {
   storage: StorageSummary;
   attention: AttentionItem[];
   failedSources: MonitorSource[];
+  emptyTimeline: EmptyTimeline | null;
+  health: HealthCheck[];
 }
 
 export function buildTodayMonitor(input: {
@@ -1262,6 +1547,8 @@ export function buildTodayMonitor(input: {
   slotMinutes?: number | null;
   staff: StaffBoard;
   base: Omit<AttentionInput, 'cashChecks' | 'issues' | 'storage'>;
+  shiftHistory?: ShiftHoursLike[] | null;
+  plannedHours?: number;
 }): TodayMonitor {
   const { rows, todayIso } = input;
   const shiftDates = new Map(rows.closedShifts.map((s) => [s.id, s.work_date]));
@@ -1283,10 +1570,13 @@ export function buildTodayMonitor(input: {
     timeline.quickSlots = [];
     for (const col of timeline.columns) col.cells = col.cells.filter((c) => c.kind !== 'free');
   }
-  const chart = buildChartSeries(todayIso, closed, {
-    revenue: timeline.remainingAmount,
-    cars: timeline.remainingCount,
-  });
+  const shiftHistory = input.shiftHistory === undefined ? [] : input.shiftHistory;
+  const chart = buildChartSeries(
+    todayIso,
+    closed,
+    { revenue: timeline.remainingAmount, cars: timeline.remainingCount },
+    { shifts: shiftHistory, planned: input.plannedHours },
+  );
   const tomorrow = buildBookingsForDate(
     addCalendarDays(todayIso, 1),
     rows.tireCards,
@@ -1318,5 +1608,17 @@ export function buildTodayMonitor(input: {
     storage,
     attention,
     failedSources: rows.failed,
+    emptyTimeline: rows.failed.includes('tire_cards') ? null : buildEmptyTimeline(timeline),
+    health: buildHealthChecks({
+      todayIso,
+      attentionCount: attention.length,
+      unclosedShift: input.base.unclosedShift,
+      shiftHistory,
+      issues,
+      storageRows: rows.storageCards,
+      posts: timeline.posts,
+      failed: rows.failed,
+      dbConnected: rows.dbConnected,
+    }),
   };
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { ShiftRecord, PersonalShiftRecord, ShiftPauseRecord } from '../shifts-store';
 import type { ShiftScheduleEntry } from '../shift-schedule-store';
 import type { StaffAbsence } from '../absences';
+import { shiftManHours } from '../shift-history';
 import {
   buildTodayAbsences,
   buildTodayData,
@@ -37,6 +38,16 @@ import {
   toMinskMoment,
   type TireCardRow,
   type StorageCardRow,
+  buildBookingUrl,
+  buildDayReadiness,
+  buildEmptyTimeline,
+  buildHealthChecks,
+  buildShiftHoursSeries,
+  compactUpcomingDay,
+  defaultChartMode,
+  formatShiftHours,
+  plannedManHours,
+  postsFreeLabel,
 } from '../today-data';
 
 const TODAY = '2026-12-28'; // понедельник
@@ -839,5 +850,157 @@ describe('v7 monitor assembly and fallback', () => {
       if (prev.key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
       else process.env.SUPABASE_SERVICE_ROLE_KEY = prev.key;
     }
+  });
+});
+
+describe('v7 smart empty states', () => {
+  const closed = (id: number, date: string, members: PersonalShiftRecord[]) =>
+    shift({ id, work_date: date, status: 'закрыта', closed_at: at(date, '20:00'), members });
+  const history = [
+    closed(1, '2026-12-21', [
+      member({ id: 1, employee_id: 1, hours: 8 }),
+      member({ id: 2, employee_id: 2, hours: 8, manual_hours: 6.5 }),
+    ]),
+    closed(2, '2026-12-27', [member({ id: 3, employee_id: 1, hours: null, workedMinutes: 300 })]),
+    closed(3, '2026-12-27', [member({ id: 4, employee_id: 2, hours: 4.25 })]),
+    shift({ id: 4, members: [member({ id: 5, employee_id: 1, hours: 10 })] }),
+    closed(5, '2026-12-20', [member({ id: 6, employee_id: 1, hours: 12 })]),
+  ];
+
+  it('builds an 8-day hours series with the History formula', () => {
+    const series = buildShiftHoursSeries(TODAY, history);
+    assert.equal(series.length, 8);
+    assert.equal(series[0].date, '2026-12-21');
+    assert.equal(series[0].hours, shiftManHours(history[0]));
+    assert.equal(series[0].hours, 14.5);
+    assert.equal(series[1].hours, 0);
+    assert.equal(series[6].shifts, 2);
+    assert.equal(series[6].hours, 9.3);
+    assert.deepEqual(series[7], { date: TODAY, hours: 0, shifts: 0 });
+
+    const chart = buildChartSeries(TODAY, [], undefined, { shifts: history, planned: 24 });
+    assert.equal(chart.closedShifts, 3);
+    assert.equal(chart.avgHours, 11.9);
+    assert.equal(chart.plannedHours, 24);
+    assert.equal(formatShiftHours(chart.avgHours), '11,9 ч');
+    assert.equal(plannedManHours(12, 2), 24);
+    assert.equal(plannedManHours(null, 2), 0);
+  });
+
+  it('defaults to hours without revenue and to revenue otherwise', () => {
+    assert.equal(defaultChartMode([{ revenue: 0 }, { revenue: 0 }]), 'hours');
+    assert.equal(defaultChartMode([{ revenue: 0 }, { revenue: 50 }]), 'revenue');
+    assert.equal(buildChartSeries(TODAY, []).defaultMode, 'hours');
+    const today = buildChartSeries(TODAY, buildClosedCards([paid({ id: 1 })]));
+    assert.equal(today.defaultMode, 'revenue');
+    assert.equal(today.hasRevenue, true);
+    const old = buildChartSeries(TODAY, buildClosedCards([paid({ id: 2, slot_at: at('2026-12-10', '10:00') })]));
+    assert.equal(old.defaultMode, 'hours');
+
+    const data = buildTodayData({ ...baseInput, shiftHistory: null });
+    assert.equal(data.monitor.chart.hoursFailed, true);
+    assert.equal(data.monitor.chart.defaultMode, 'hours');
+    const planned = buildTodayData({
+      ...baseInput,
+      todaySchedule: schedule({ workDate: TODAY, brigadeId: 10, brigadierId: 1, memberIds: [1, 2] }),
+      shiftHistory: history,
+    });
+    assert.equal(planned.monitor.chart.plannedHours, 24);
+    assert.equal(planned.monitor.chart.days[0].hours, 14.5);
+  });
+
+  it('lists only genuinely clean health checks', () => {
+    const base = {
+      todayIso: TODAY,
+      attentionCount: 1,
+      unclosedShift: null,
+      shiftHistory: history,
+      issues: [],
+      storageRows: [],
+      posts: 6,
+      failed: [],
+    };
+    const all = buildHealthChecks(base);
+    assert.deepEqual(all.map((c) => c.id), ['yesterday_shift', 'issues', 'storage']);
+    assert.equal(all[0].label, 'Вчерашние смены закрыты');
+    assert.equal(all[0].meta, '9,3 ч');
+    assert.equal(all[1].meta, '6 постов');
+    assert.deepEqual(buildHealthChecks({ ...base, attentionCount: 2 }), []);
+    assert.deepEqual(
+      buildHealthChecks({
+        ...base,
+        unclosedShift: { shiftId: 9 },
+        issues: [{ id: 1, title: 'Сбой', date: TODAY }],
+        storageRows: [storage({ id: 1, paid_until: '2026-12-01' })],
+      }),
+      [],
+    );
+    assert.deepEqual(
+      buildHealthChecks({ ...base, shiftHistory: null, failed: ['technical_issues', 'storage_cards'] }),
+      [],
+    );
+    // Без срока хранения нельзя утверждать, что просрочек нет.
+    assert.equal(buildHealthChecks({ ...base, storageRows: [storage({ id: 2 })] }).some((c) => c.id === 'storage'), false);
+    assert.deepEqual(buildHealthChecks({ ...base, dbConnected: false }).map((c) => c.id), ['yesterday_shift']);
+    assert.equal(buildHealthChecks({ ...base, shiftHistory: [] }).some((c) => c.id === 'yesterday_shift'), false);
+  });
+
+  it('builds the free-slot timeline only when there are no bookings', () => {
+    const input = { todayIso: TODAY, nowMinutes: 10 * 60 + 38, openTime: '09:00', closeTime: '21:00', rows: [], closedToday: [], posts: 6, slotMinutes: 60 };
+    const e = buildEmptyTimeline(buildTodayTimeline(input))!;
+    assert.equal(e.pastRange, '09:00–10:38');
+    assert.equal(e.slots.length, 10);
+    assert.equal(e.slots[0].time, '11:00');
+    assert.equal(e.slots[9].time, '20:00');
+    assert.equal(e.caption, 'Все 6 постов свободны · нажмите на время для записи');
+    assert.equal(postsFreeLabel(2), 'Все 2 поста свободны');
+
+    const early = buildEmptyTimeline(buildTodayTimeline({ ...input, nowMinutes: 7 * 60, slotMinutes: 30 }))!;
+    assert.equal(early.pastRange, null);
+    assert.equal(early.slots.length, 10);
+    const late = buildEmptyTimeline(buildTodayTimeline({ ...input, nowMinutes: 22 * 60 }))!;
+    assert.equal(late.pastRange, '09:00–21:00');
+    assert.equal(late.slots.length, 0);
+    assert.equal(late.isEnded, true);
+    assert.equal(buildEmptyTimeline(buildTodayTimeline({ ...input, rows: [card({ id: 1 })] })), null);
+    assert.equal(buildTodayData({ ...baseInput, monitorRows: emptyMonitorRows(['tire_cards']) }).monitor.emptyTimeline, null);
+  });
+
+  it('summarises day readiness', () => {
+    const data = buildTodayData({
+      ...baseInput,
+      postsCount: 6,
+      todaySchedule: schedule({ workDate: TODAY, brigadeId: 10, brigadierId: 1, memberIds: [1, 2] }),
+      absences: [absence({ id: 'a1', staff_id: 3, type: 'vacation', start_date: TODAY })],
+    });
+    const r = data.readiness;
+    assert.equal(r.hoursLabel, '09:00–21:00');
+    assert.equal(r.postsLabel, '6 постов');
+    assert.equal(r.staffLabel, '2 мастера · 1 отсутствие');
+    assert.equal(r.brigadeLabel, 'Бригада 1');
+    assert.equal(r.canOpenShift, true);
+    assert.equal(r.bookingsLabel, '0 записей');
+
+    const open = buildTodayData({ ...baseInput, activeShift: shift({ members: [member({ id: 1, employee_id: 1 })] }) }).readiness;
+    assert.equal(open.canOpenShift, false);
+    assert.equal(open.brigadeHref, '/smeny');
+    const off = buildTodayData({ ...baseInput, todaySchedule: schedule({ workDate: TODAY, isDayOff: true }) }).readiness;
+    assert.equal(off.brigadeLabel, 'Выходной');
+    assert.equal(off.canOpenShift, false);
+    assert.equal(buildDayReadiness({
+      todayIso: TODAY,
+      timeline: data.monitor.timeline,
+      shift: { state: 'planned', isDayOff: false, isAssigned: false, brigadeName: 'Свободный состав', members: [] },
+      absences: { inServiceCount: 7, absentCount: 0 },
+    }).brigadeLabel, 'Не назначена');
+  });
+
+  it('resolves the public booking link and compact next days', () => {
+    assert.equal(buildBookingUrl(), 'https://viauto-service.vercel.app/zapis');
+    assert.equal(buildBookingUrl('https://example.by/'), 'https://example.by/zapis');
+    assert.equal(buildBookingUrl('https://example.by/zapis'), 'https://example.by/zapis');
+    assert.equal(buildBookingUrl('javascript:alert(1)'), 'https://viauto-service.vercel.app/zapis');
+    assert.deepEqual(compactUpcomingDay({ label: 'Чт, 31 дек', assigned: true, isDayOff: false, brigadeName: 'Бригада 2' }), { weekday: 'Чт', value: 'Бриг. 2' });
+    assert.equal(compactUpcomingDay({ label: 'Ср, 30 дек', assigned: false, isDayOff: false, brigadeName: '' }).value, 'нет');
   });
 });

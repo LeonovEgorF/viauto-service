@@ -7,6 +7,21 @@
  * Все даты считаются по Europe/Minsk через minskWorkDate().
  */
 
+import { storeMode } from './store';
+import {
+  buildStaffBoard,
+  buildTodayMonitor,
+  emptyMonitorRows,
+  toMinskMoment,
+  type MonitorRows,
+  type MonitorSource,
+  type TodayMonitor,
+  type TireCardRow,
+  type StorageCardRow,
+  type ShiftCashRow,
+  type ClosedShiftRow,
+  type TechnicalIssueRow,
+} from './today-monitor';
 import { listEmployees, type EmployeeRecord } from './employees-store';
 import { listBrigades, type BrigadeRecord } from './brigades-store';
 import { getActiveShift, minskWorkDate, type ShiftRecord } from './shifts-store';
@@ -27,11 +42,14 @@ import {
 import { parseWorkHours, WEEKDAYS } from './hours';
 import { getDefaultShiftWindowForDate, resolvePlannedShiftWindow } from './shift-hours';
 import {
+  addCalendarDays,
   closedAbsenceLabel,
   formatUpcomingDayLabel,
   nextThreeDates,
   shortPersonName,
 } from './smeny-closed';
+
+export * from './today-monitor';
 
 /* ---------- Общие типы ---------- */
 
@@ -602,6 +620,11 @@ export interface TodayDataInput {
   employees: EmployeeLike[];
   brigades: TodayBuildContext['brigades'];
   absences: StaffAbsence[];
+  /** Строки для монитора v7; без них показываются честные нули. */
+  monitorRows?: MonitorRows;
+  nowMinutes?: number;
+  postsCount?: number | null;
+  slotMinutes?: number | null;
 }
 
 export interface TodayData {
@@ -611,6 +634,8 @@ export interface TodayData {
   signalsData: TodaySignalsData;
   signals: TodaySignal[];
   upcomingDays: TodayUpcomingDay[];
+  /** Данные блоков v7: выручка, график, шкала дня, записи и внимание. */
+  monitor: TodayMonitor;
 }
 
 export function buildTodayData(input: TodayDataInput): TodayData {
@@ -646,22 +671,129 @@ export function buildTodayData(input: TodayDataInput): TodayData {
     signalsData,
     signals: signalsData.signals,
     upcomingDays,
+    monitor: buildTodayMonitor({
+      todayIso: input.todayIso,
+      nowMinutes: input.nowMinutes ?? 0,
+      openTime: shift.state === 'planned' && shift.isDayOff ? null : (workingHours.openTime ?? (shift.state === 'planned' && shift.isAssigned ? shift.startTime : shift.state === 'open' ? shift.plannedStartTime : null)),
+      closeTime: workingHours.closeTime ?? (shift.state === 'planned' ? shift.endTime : shift.plannedEndTime),
+      rows: input.monitorRows ?? emptyMonitorRows(),
+      posts: input.postsCount,
+      slotMinutes: input.slotMinutes,
+      staff: buildStaffBoard(shift, signalsData.absencesToday),
+      base: {
+        unclosedShift: signalsData.unclosedShift,
+        upcomingDays: upcomingDays.map((d) =>
+          d.isDayOff || d.assigned || getDefaultShiftWindowForDate(d.date, input.workHoursRaw)
+            ? d
+            : { ...d, isDayOff: true },
+        ),
+        brigadesWithoutBrigadier: signalsData.brigadesWithoutBrigadier,
+        absences: signalsData.absencesToday,
+      },
+    }),
   };
 }
 
-/** Загружает реальные данные экрана «Сегодня». Ошибки необязательных источников не роняют экран. */
+/* ---------- Загрузка строк монитора из Supabase ---------- */
+
+const CARD_COLUMNS =
+  'id,source,is_confirmed,created_at,slot_at,status,close_result,client_id,client_name,client_phone,' +
+  'car_type,car_radius,car_brand,base_amount,total_amount,post_id,payment_method,paid_terminal,paid_cash,' +
+  'closed_at,cancelled_at,brigade_shift_id,storage_card_id';
+
+async function fetchRows<T>(tableAndQuery: string): Promise<T[]> {
+  const url = process.env.SUPABASE_URL!.replace(/\/$/, '') + '/rest/v1/' + tableAndQuery;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const res = await fetch(url, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+    headers: { apikey: key, Authorization: 'Bearer ' + key },
+  });
+  if (!res.ok) throw new Error('Supabase: ошибка запроса ' + res.status);
+  const rows: unknown = await res.json();
+  if (!Array.isArray(rows)) throw new Error('Supabase: неожиданный ответ');
+  return rows as T[];
+}
+
+function minskStart(iso: string): string {
+  return '"' + iso + 'T00:00:00+03:00"';
+}
+
+/** Каждый источник читается отдельно: отсутствие таблицы или ошибка дают пустой список. */
+export async function loadMonitorRows(todayIso: string): Promise<MonitorRows> {
+  if (storeMode() !== 'supabase') return emptyMonitorRows();
+  const fromIso = addCalendarDays(todayIso, -7);
+  const untilIso = addCalendarDays(todayIso, 2);
+  const failed: MonitorSource[] = [];
+  const safe = async <T>(source: MonitorSource, load: () => Promise<T[]>): Promise<T[]> => {
+    try {
+      return await load();
+    } catch {
+      failed.push(source);
+      return [];
+    }
+  };
+  const range = (col: string) =>
+    'and(' + col + '.gte.' + minskStart(fromIso) + ',' + col + '.lt.' + minskStart(untilIso) + ')';
+  const cardFilter =
+    '&or=' +
+    encodeURIComponent('(' + range('slot_at') + ',' + range('closed_at') + ')') +
+    '&order=id.desc&limit=1000';
+
+  const [tireCards, storageCards, shiftCash, closedShifts, issues] = await Promise.all([
+    safe<TireCardRow>('tire_cards', () =>
+      fetchRows<TireCardRow>('tire_cards?select=' + CARD_COLUMNS + ',tire_card_extras(extras(name))' + cardFilter).catch(
+        () => fetchRows<TireCardRow>('tire_cards?select=' + CARD_COLUMNS + cardFilter),
+      ),
+    ),
+    safe<StorageCardRow>('storage_cards', () =>
+      fetchRows<StorageCardRow>(
+        'storage_cards?select=*&or=' +
+          encodeURIComponent('(status.eq."шины приняты",created_at.gte.' + minskStart(fromIso) + ')') +
+          '&order=id.desc&limit=1000',
+      ),
+    ),
+    safe<ShiftCashRow>('shift_cash', () =>
+      fetchRows<ShiftCashRow>(
+        'shift_cash?select=id,brigade_shift_id,cash_amount,card_amount,entered_at&entered_at=gte.' +
+          encodeURIComponent(addCalendarDays(fromIso, -1) + 'T00:00:00+03:00') +
+          '&order=entered_at.desc&limit=500',
+      ),
+    ),
+    safe<ClosedShiftRow>('brigade_shifts', () =>
+      fetchRows<ClosedShiftRow>(
+        'brigade_shifts?select=id,work_date,status,brigade_id&status=eq.' +
+          encodeURIComponent('закрыта') +
+          '&work_date=gte.' + fromIso + '&work_date=lte.' + todayIso + '&limit=200',
+      ),
+    ),
+    safe<TechnicalIssueRow>('technical_issues', () =>
+      fetchRows<TechnicalIssueRow>(
+        'technical_issues?select=*&event_at=gte.' +
+          encodeURIComponent(fromIso + 'T00:00:00+03:00') +
+          '&order=event_at.desc&limit=50',
+      ),
+    ),
+  ]);
+  return { tireCards, storageCards, shiftCash, closedShifts, issues, failed };
+}
+
+/** Загружает реальные данные экрана «Сегодня». Ошибки источников не роняют экран. */
 export async function loadTodayData(now: Date = new Date()): Promise<TodayData> {
   const todayIso = minskWorkDate(now);
   const upcomingDates = nextThreeDates(todayIso);
-  const [settings, activeShift, todaySchedule, upcomingSchedule, employees, brigades, absences] =
+  const [settings, activeShift, todaySchedule, upcomingSchedule, employees, brigades, absences, monitorRows] =
     await Promise.all([
       getSettings().catch(() => null),
-      getActiveShift(),
+      getActiveShift().catch(() => null),
       getScheduleForDate(todayIso).catch(() => null),
       listScheduleRange(upcomingDates[0], upcomingDates[2]).catch((): ShiftScheduleEntry[] => []),
-      listEmployees(),
-      listBrigades(),
+      listEmployees().catch((): EmployeeRecord[] => []),
+      listBrigades().catch((): BrigadeRecord[] => []),
       listAbsences().catch((): StaffAbsence[] => []),
+      loadMonitorRows(todayIso).catch(() =>
+        emptyMonitorRows(['tire_cards', 'storage_cards', 'shift_cash', 'brigade_shifts', 'technical_issues']),
+      ),
     ]);
 
   return buildTodayData({
@@ -673,5 +805,9 @@ export async function loadTodayData(now: Date = new Date()): Promise<TodayData> 
     employees,
     brigades,
     absences,
+    monitorRows,
+    nowMinutes: toMinskMoment(now)?.minutes ?? 0,
+    postsCount: settings?.posts_count ?? null,
+    slotMinutes: settings?.slot_minutes ?? null,
   });
 }

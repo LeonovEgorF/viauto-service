@@ -14,6 +14,29 @@ import {
   findUnclosedShift,
   findUnassignedDays,
   type TodayBuildContext,
+  buildActiveIssues,
+  buildAttentionItems,
+  buildBookingsForDate,
+  buildCashChecks,
+  buildChartGeometry,
+  buildChartSeries,
+  buildClosedCards,
+  buildFreeSlots,
+  buildStaffBoard,
+  buildStorageSummary,
+  buildTodayRevenue,
+  buildTodayTimeline,
+  buildUpcomingBookings,
+  emptyMonitorRows,
+  filterClosedCards,
+  formatMoney,
+  loadMonitorRows,
+  pickSpreadSlots,
+  pluralWord,
+  splitPayment,
+  toMinskMoment,
+  type TireCardRow,
+  type StorageCardRow,
 } from '../today-data';
 
 const TODAY = '2026-12-28'; // понедельник
@@ -424,5 +447,397 @@ describe('today live signals', () => {
   it('crosses the month boundary for upcoming days', () => {
     const days = buildUpcomingDays('2026-12-30', [], ctx());
     assert.deepEqual(days.map((d) => d.date), ['2026-12-31', '2027-01-01', '2027-01-02']);
+  });
+});
+
+/* ---------- Монитор v7 ---------- */
+
+const at = (date: string, hm: string) => date + 'T' + hm + ':00+03:00';
+const WORK = JSON.stringify({ days: [1, 2, 3, 4, 5, 6, 7], from: '09:00', to: '21:00', season: false });
+
+function card(p: Partial<TireCardRow> & Pick<TireCardRow, 'id'>): TireCardRow {
+  return {
+    source: 'сайт',
+    is_confirmed: true,
+    slot_at: at(TODAY, '10:00'),
+    created_at: at('2026-12-20', '12:00'),
+    status: 'открыта',
+    car_type: 'Кроссовер',
+    car_radius: '18',
+    car_brand: null,
+    client_name: 'Дмитрий',
+    total_amount: 100,
+    ...p,
+  };
+}
+
+function paid(p: Partial<TireCardRow> & Pick<TireCardRow, 'id'>): TireCardRow {
+  const base = card({ status: 'закрыта', close_result: 'оплата', payment_method: 'нал', ...p });
+  return { closed_at: base.slot_at ?? at(TODAY, '12:00'), ...base, ...p, status: p.status ?? 'закрыта' };
+}
+
+function storage(p: Partial<StorageCardRow> & Pick<StorageCardRow, 'id'>): StorageCardRow {
+  return {
+    contact_name: 'Сергей',
+    contact_phone: '+375 29 111-22-33',
+    status: 'шины приняты',
+    created_at: at(TODAY, '11:00'),
+    tire_size: '18',
+    ...p,
+  };
+}
+
+const baseInput = {
+  todayIso: TODAY,
+  workHoursRaw: WORK,
+  activeShift: null,
+  todaySchedule: null,
+  upcomingSchedule: [
+    schedule({ workDate: '2026-12-29', memberIds: [1] }),
+    schedule({ workDate: '2026-12-30', memberIds: [2] }),
+    schedule({ workDate: '2026-12-31', memberIds: [3] }),
+  ],
+  employees,
+  brigades,
+  absences: [],
+};
+
+describe('v7 formatting and payments', () => {
+  it('formats money, plurals and Minsk time', () => {
+    assert.equal(formatMoney(1240), '1\u00a0240');
+    assert.equal(formatMoney(-80.5), '-80,5');
+    assert.equal(pluralWord(3, 'машина', 'машины', 'машин'), 'машины');
+    assert.equal(pluralWord(12, 'машина', 'машины', 'машин'), 'машин');
+    assert.deepEqual(toMinskMoment('2026-12-27T22:30:00Z'), { date: '2026-12-28', minutes: 90 });
+    assert.equal(toMinskMoment(null), null);
+    assert.equal(toMinskMoment('bad'), null);
+  });
+
+  it('splits cash, card and mixed payments', () => {
+    assert.deepEqual(splitPayment('нал', 60, null, null), { kind: 'cash', total: 60, cash: 60, card: 0 });
+    assert.deepEqual(splitPayment('карта', '80.00', null, null), { kind: 'card', total: 80, cash: 0, card: 80 });
+    assert.equal(splitPayment('безнал', 50, 0, 0).card, 50);
+    assert.deepEqual(splitPayment('смешанная', 115, 50, 65), { kind: 'mixed', total: 115, cash: 50, card: 65 });
+    assert.equal(splitPayment(null, 30, 0, 30).kind, 'card');
+    assert.equal(splitPayment(null, 30, null, null).kind, null);
+  });
+});
+
+describe('v7 revenue and drawer', () => {
+  const rows = [
+    paid({ id: 1, total_amount: 60 }),
+    paid({ id: 2, source: 'живая очередь', slot_at: null, closed_at: at(TODAY, '12:30'), payment_method: 'карта', total_amount: 80 }),
+    paid({ id: 3, payment_method: 'смешанная', total_amount: 115, paid_cash: 50, paid_terminal: 65, tire_card_extras: [{ extras: { name: 'Правка' } }] }),
+    paid({ id: 4, close_result: 'Не приехал' }),
+    paid({ id: 5, close_result: 'отмена' }),
+    card({ id: 6 }),
+    paid({ id: 7, slot_at: at('2026-12-27', '10:00'), total_amount: 100 }),
+  ];
+  const st = [
+    storage({ id: 9, payment_marked: true, payment_method: 'безнал', payment_amount: 80 }),
+    storage({ id: 10, payment_marked: false, payment_amount: 80 }),
+  ];
+  const all = buildClosedCards(rows, st);
+
+  it('sums only paid closed cards for today', () => {
+    const r = buildTodayRevenue(TODAY, all);
+    assert.equal(r.total, 335);
+    assert.equal(r.cash, 110);
+    assert.equal(r.card, 225);
+    assert.equal(r.cars, 3);
+    assert.equal(r.bookingCars, 2);
+    assert.equal(r.walkInCars, 1);
+    assert.equal(r.averageCheck, 85);
+    assert.equal(r.averageCheckWeek, 100);
+    assert.equal(r.averageCheckDeltaPct, -15);
+    assert.equal(r.storageCount, 1);
+    assert.equal(r.storageTotal, 80);
+    assert.equal(r.cards[0].time, '12:30');
+    assert.deepEqual(r.counts, { all: 4, cash: 1, card: 2, mixed: 1 });
+  });
+
+  it('builds drawer items and filters by payment', () => {
+    const r = buildTodayRevenue(TODAY, all);
+    const mixed = filterClosedCards(r.cards, 'mixed');
+    assert.equal(mixed.length, 1);
+    assert.equal(mixed[0].paymentLabel, 'Смеш. 50+65');
+    assert.equal(mixed[0].sourceLabel, 'По записи · Правка');
+    assert.equal(mixed[0].title, 'Кроссовер · R18');
+    assert.equal(filterClosedCards(r.cards, 'all').length, 4);
+    assert.equal(filterClosedCards(r.cards, 'cash')[0].total, 60);
+    assert.equal(filterClosedCards(r.cards, 'card').length, 2);
+    assert.deepEqual(filterClosedCards([], 'cash'), []);
+  });
+
+  it('returns honest zeros for an empty day', () => {
+    const r = buildTodayRevenue(TODAY, []);
+    assert.equal(r.total, 0);
+    assert.equal(r.averageCheck, 0);
+    assert.equal(r.averageCheckDeltaPct, null);
+    assert.deepEqual(r.cards, []);
+  });
+});
+
+describe('v7 chart series', () => {
+  it('builds 7 past days plus today', () => {
+    const all = buildClosedCards([
+      paid({ id: 1, slot_at: at('2026-12-21', '10:00'), total_amount: 200 }),
+      paid({ id: 2, slot_at: at('2026-12-27', '10:00'), total_amount: 100 }),
+      paid({ id: 3, slot_at: at('2026-12-27', '11:00'), source: 'живая очередь', total_amount: 300 }),
+      paid({ id: 4, total_amount: 50 }),
+      paid({ id: 5, slot_at: at('2026-12-20', '10:00'), total_amount: 999 }),
+    ]);
+    const c = buildChartSeries(TODAY, all, { revenue: 380, cars: 4 });
+    assert.equal(c.days.length, 8);
+    assert.equal(c.days[0].date, '2026-12-21');
+    assert.equal(c.days[0].label, 'Пн 21');
+    assert.equal(c.days[0].revenue, 200);
+    assert.equal(c.days[1].revenue, 0);
+    assert.equal(c.days[6].cars, 2);
+    assert.equal(c.days[6].walkInCars, 1);
+    assert.equal(c.days[7].isToday, true);
+    assert.equal(c.days[7].label, 'Сегодня');
+    assert.equal(c.days[7].revenue, 50);
+    assert.equal(c.days.filter((d) => d.isToday).length, 1);
+    assert.equal(c.avgRevenue, 300);
+    assert.equal(c.avgCars, 1.5);
+    assert.equal(c.forecastRevenue, 380);
+    assert.equal(c.hasHistory, true);
+  });
+
+  it('handles empty history and builds finite geometry', () => {
+    const c = buildChartSeries(TODAY, []);
+    assert.equal(c.hasHistory, false);
+    assert.equal(c.avgRevenue, 0);
+    const box = { left: 0, right: 700, top: 20, bottom: 150 };
+    const flat = buildChartGeometry(c.days.map((d) => d.revenue), 0, 0, box);
+    assert.ok(flat.points.every((p) => p.y === 150));
+    const g = buildChartGeometry([100, 300, 200], 200, 150, box);
+    assert.ok(g.forecastY >= box.top && g.forecastY < g.points[2].y);
+    assert.ok(g.line.startsWith('M 0 '));
+    assert.ok(g.area.endsWith('Z'));
+  });
+});
+
+describe('v7 bookings, timeline and free slots', () => {
+  it('finds future free slots within working hours', () => {
+    const slots = buildFreeSlots({
+      openTime: '09:00',
+      closeTime: '11:00',
+      nowMinutes: 9 * 60 + 10,
+      bookings: [{ minutes: 570 }, { minutes: 575 }, { minutes: 600 }],
+      posts: 2,
+      slotMinutes: 30,
+    });
+    assert.deepEqual(slots.map((s) => [s.time, s.free]), [['10:00', 1], ['10:30', 2]]);
+    assert.deepEqual(buildFreeSlots({ openTime: null, closeTime: null, nowMinutes: 0, bookings: [] }), []);
+    assert.deepEqual(buildFreeSlots({ openTime: '09:00', closeTime: '10:00', nowMinutes: 11 * 60, bookings: [] }), []);
+    const many = buildFreeSlots({ openTime: '09:00', closeTime: '21:00', nowMinutes: 0, bookings: [] });
+    assert.equal(many.length, 24);
+    assert.deepEqual(pickSpreadSlots(many).map((s) => s.time), ['09:00', '15:00', '20:30']);
+  });
+
+  it('classifies bookings and places the Now line', () => {
+    const tl = buildTodayTimeline({
+      todayIso: TODAY,
+      nowMinutes: 15 * 60,
+      openTime: '09:00',
+      closeTime: '21:00',
+      rows: [
+        paid({ id: 1, slot_at: at(TODAY, '09:00') }),
+        card({ id: 2, slot_at: at(TODAY, '13:30'), is_confirmed: false }),
+        card({ id: 3, slot_at: at(TODAY, '16:00'), client_phone: '375291112233', source: 'звонок' }),
+        card({ id: 4, status: 'закрыта', close_result: 'отмена' }),
+        card({ id: 5, source: 'живая очередь' }),
+        card({ id: 6, slot_at: at('2026-12-29', '10:00') }),
+      ],
+      storageRows: [storage({ id: 1, cell: 'B-14' })],
+      closedToday: [],
+    });
+    assert.equal(tl.nowPct, 50);
+    assert.equal(tl.nowTime, '15:00');
+    assert.equal(tl.axis.length, 12);
+    assert.equal(tl.columns.length, 6);
+    assert.deepEqual(tl.bookings.map((b) => b.state), ['done', 'waiting', 'upcoming']);
+    assert.equal(tl.bookings[1].statusLabel, 'Ждёт отметки');
+    assert.equal(tl.bookings[2].storageLabel, 'Склад B-14');
+    assert.equal(tl.bookings[2].sourceLabel, 'по звонку');
+    assert.equal(tl.remainingCount, 2);
+    assert.equal(tl.remainingAmount, 200);
+    assert.equal(tl.freeSlots[0].time, '15:00');
+  });
+
+  it('renders an empty timeline on a day off', () => {
+    const tl = buildTodayTimeline({ todayIso: TODAY, nowMinutes: 600, openTime: null, closeTime: null, rows: [], closedToday: [] });
+    assert.equal(tl.isOpen, false);
+    assert.equal(tl.nowPct, null);
+    assert.deepEqual(tl.freeSlots, []);
+  });
+
+  it('falls back to tomorrow for upcoming bookings', () => {
+    const now = { date: TODAY, minutes: 20 * 60 };
+    const tomorrow = buildBookingsForDate(
+      '2026-12-29',
+      [1, 2, 3, 4].map((i) => card({ id: i, slot_at: at('2026-12-29', '1' + i + ':00') })),
+      now,
+    );
+    const up = buildUpcomingBookings([], tomorrow, now.minutes);
+    assert.equal(up.mode, 'tomorrow');
+    assert.equal(up.items.length, 3);
+    assert.equal(buildUpcomingBookings([], [], 0).mode, 'empty');
+    const today = buildBookingsForDate(TODAY, [card({ id: 1, slot_at: at(TODAY, '20:30') })], now);
+    assert.equal(buildUpcomingBookings(today, tomorrow, now.minutes).mode, 'today');
+  });
+});
+
+describe('v7 attention signals', () => {
+  const shifts = [1, 2, 3, 4, 5].map((id) => ({ id, work_date: '2026-12-2' + (2 + id), status: 'закрыта' }));
+  const cardsFor = (id: number) =>
+    paid({ id, slot_at: at('2026-12-2' + (2 + id), '10:00'), brigade_shift_id: id, total_amount: 100 });
+
+  it('reconciles cash only for closed shifts', () => {
+    const cards = buildClosedCards([1, 2, 3, 4, 6].map(cardsFor));
+    const checks = buildCashChecks(
+      TODAY,
+      [...shifts, { id: 6, work_date: TODAY, status: 'открыта' }],
+      [
+        { id: 1, brigade_shift_id: 1, cash_amount: 100, card_amount: 0 },
+        { id: 2, brigade_shift_id: 2, cash_amount: 85, card_amount: 0 },
+        { id: 3, brigade_shift_id: 3, cash_amount: 80, card_amount: 20 },
+      ],
+      cards,
+    );
+    const by = Object.fromEntries(checks.map((c) => [c.shiftId, c.status]));
+    assert.deepEqual(by, { 1: 'ok', 2: 'mismatch', 3: 'mixed_up', 4: 'pending' });
+    assert.equal(checks.find((c) => c.shiftId === 2)?.diffTotal, -15);
+  });
+
+  it('keeps only active recent issues', () => {
+    const list = buildActiveIssues(TODAY, [
+      { id: 1, device: 'Пост 2', issue_type: 'Компрессор', event_at: at('2026-12-27', '10:00') },
+      { id: 2, device: 'Пост 1', issue_type: 'Старое', event_at: at('2026-12-01', '10:00') },
+      { id: 3, device: 'Пост 1', issue_type: 'Решено', event_at: at(TODAY, '10:00'), status: 'resolved' },
+    ]);
+    assert.deepEqual(list.map((i) => i.title), ['Пост 2 · Компрессор']);
+  });
+
+  it('detects overdue storage only with a real deadline', () => {
+    const s = buildStorageSummary(TODAY, [
+      storage({ id: 1 }),
+      storage({ id: 2, paid_until: '2026-12-18' }),
+      storage({ id: 3, paid_until: '2027-01-10' }),
+      storage({ id: 4, status: 'закрыта', paid_until: '2026-12-01' }),
+    ]);
+    assert.equal(s.storedCount, 3);
+    assert.deepEqual(s.overdue, [{ id: 2, name: 'Сергей', daysOverdue: 10 }]);
+  });
+
+  it('collects every signal type with links', () => {
+    const rows = emptyMonitorRows();
+    rows.tireCards = [paid({ id: 1, slot_at: at('2026-12-27', '10:00'), brigade_shift_id: 7 })];
+    rows.closedShifts = [{ id: 7, work_date: '2026-12-27', status: 'закрыта' }];
+    rows.shiftCash = [{ id: 1, brigade_shift_id: 7, cash_amount: 85, card_amount: 0 }];
+    rows.issues = [{ id: 1, device: 'Пост 2', issue_type: 'Сбой', event_at: at(TODAY, '08:00') }];
+    rows.storageCards = [storage({ id: 1, paid_until: '2026-12-20' })];
+    const data = buildTodayData({
+      ...baseInput,
+      activeShift: shift({ work_date: '2026-12-27', members: [member({ id: 1, employee_id: 1 })] }),
+      upcomingSchedule: [],
+      brigades: [{ id: 10, name: 'Бригада 1', brigadier_id: null, is_active: true, member_ids: [1, 2] }],
+      absences: [absence({ id: 'a1', staff_id: 1, type: 'vacation', start_date: TODAY })],
+      monitorRows: rows,
+      nowMinutes: 12 * 60,
+    });
+    const kinds = new Map(data.monitor.attention.map((a) => [a.kind, a]));
+    assert.equal(kinds.size, 7);
+    assert.equal(kinds.get('unclosed_shift')?.href, '/smeny');
+    assert.match(kinds.get('cash_mismatch')!.title, /касса -15 BYN/);
+    assert.equal(kinds.get('cash_mismatch')?.href, '/kassa');
+    assert.equal(kinds.get('issue')?.href, '/nepoladki');
+    assert.equal(kinds.get('storage_overdue')?.href, '/sklad');
+    assert.equal(kinds.get('unassigned_days')?.href, '/grafik?day=2026-12-29');
+    assert.equal(kinds.get('brigades_without_brigadier')?.title, 'Бригада 1 без бригадира');
+    assert.equal(kinds.get('absences_today')?.severity, 'warning');
+    assert.equal(kinds.get('absences_today')?.href, '/brigady?tab=absences');
+    assert.equal(data.monitor.attention[0].severity, 'critical');
+  });
+
+  it('ignores scheduled days off as gaps', () => {
+    const items = buildAttentionItems({
+      unclosedShift: null,
+      cashChecks: [],
+      issues: [],
+      storage: { storedCount: 0, overdue: [] },
+      upcomingDays: [{ date: '2026-12-29', label: 'Вт, 29 дек', assigned: false, isDayOff: true }],
+      brigadesWithoutBrigadier: [],
+      absences: { items: [], absentCount: 0, inServiceCount: 3, totalActiveMasters: 3 },
+    });
+    assert.deepEqual(items, []);
+  });
+});
+
+describe('v7 monitor assembly and fallback', () => {
+  it('reports active and paused staff', () => {
+    const open = buildTodayOpenShift(
+      shift({
+        members: [
+          member({ id: 1, employee_id: 1 }),
+          member({ id: 2, employee_id: 2, activePause: pause({ id: 1, personal_shift_id: 2, started_at: at(TODAY, '11:00') }) }),
+          member({ id: 3, employee_id: 3, ended_at: at(TODAY, '12:00') }),
+        ],
+      }),
+      TODAY,
+      ctx(),
+    );
+    const s = buildStaffBoard(open, { inServiceCount: 3, absentCount: 0 });
+    assert.deepEqual(s.active.map((p) => p.staffId), [1]);
+    assert.deepEqual(s.paused.map((p) => p.staffId), [2]);
+    assert.equal(s.all[0].shortName, 'Артём');
+  });
+
+  it('builds a calm empty monitor without rows', () => {
+    const data = buildTodayData({ ...baseInput, nowMinutes: 9 * 60 });
+    assert.equal(data.monitor.revenue.total, 0);
+    assert.equal(data.monitor.chart.days.length, 8);
+    assert.equal(data.monitor.upcoming.mode, 'empty');
+    assert.deepEqual(data.monitor.attention, []);
+    assert.equal(data.monitor.timeline.freeSlots.length, 24);
+    assert.equal(data.upcomingDays.length, 3);
+  });
+
+  it('does not invent free slots or cash issues when sources fail', () => {
+    const rows = emptyMonitorRows(['tire_cards']);
+    rows.closedShifts = [{ id: 1, work_date: '2026-12-27', status: 'закрыта' }];
+    rows.shiftCash = [{ id: 1, brigade_shift_id: 1, cash_amount: 100, card_amount: 0 }];
+    const data = buildTodayData({ ...baseInput, monitorRows: rows, nowMinutes: 600 });
+    assert.deepEqual(data.monitor.timeline.freeSlots, []);
+    assert.deepEqual(data.monitor.cashChecks, []);
+    assert.deepEqual(data.monitor.failedSources, ['tire_cards']);
+  });
+
+  it('catches failing Supabase queries per table', async () => {
+    const prev = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, fetch: globalThis.fetch };
+    process.env.SUPABASE_URL = 'https://example.invalid';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test';
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('/tire_cards?')) {
+        if (url.includes('tire_card_extras')) return new Response('no', { status: 400 });
+        return Response.json([card({ id: 1 })]);
+      }
+      if (url.includes('/storage_cards?')) throw new Error('network');
+      return new Response('missing', { status: 404 });
+    }) as typeof fetch;
+    try {
+      const rows = await loadMonitorRows(TODAY);
+      assert.equal(rows.tireCards.length, 1);
+      assert.deepEqual([...rows.failed].sort(), ['brigade_shifts', 'shift_cash', 'storage_cards', 'technical_issues']);
+    } finally {
+      globalThis.fetch = prev.fetch;
+      if (prev.url === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = prev.url;
+      if (prev.key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = prev.key;
+    }
   });
 });

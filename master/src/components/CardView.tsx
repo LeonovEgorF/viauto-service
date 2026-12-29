@@ -22,14 +22,24 @@ export function CardView({ id }: { id: number }) {
   return <Inner c={c} />;
 }
 
+const EDITS = ["car", "extras", "storage", "post", "promo", "pay", "more", "noshow", "cancel", "move", "multi"];
 const REASONS = ["Передумал", "Сломалась машина", "Записали дважды", "Не можем принять"];
 
-function Inner({ c }: { c: Card }) {
+function Inner({ c: live }: { c: Card }) {
   const { snap, brig, may, act, reload, toast } = useMaster();
   const router = useRouter();
   const q = useSearchParams();
   const qv = q.get("v");
-  const [view, setView] = useState(qv ?? "");
+  const [view, setViewRaw] = useState(qv ?? "");
+  const stOf = (x: Card) => snap.storage.find((y) => y.id === x.storageId && y.status === "запись на сдачу");
+  // Версия фиксируется при открытии правки, автообновление её не подменяет.
+  const [frozen, setFrozen] = useState<{ c: Card; stAmount: number } | null>(() => (qv && EDITS.includes(qv) ? { c: live, stAmount: stOf(live)?.amount ?? 0 } : null));
+  const c = frozen?.c ?? live;
+  const setView = (v: string) => {
+    if (!EDITS.includes(v)) setFrozen(null);
+    else setFrozen((f) => f ?? { c: live, stAmount: stOf(live)?.amount ?? 0 });
+    setViewRaw(v);
+  };
   const [conflict, setConflict] = useState<ApiError | null>(null);
   const list = () => router.push("/master");
   const home = () => { setView(""); if (qv) router.replace("/master/cards/" + c.id); };
@@ -45,9 +55,9 @@ function Inner({ c }: { c: Card }) {
   const st = snap.storage.find((x) => x.id === c.storageId && x.status === "запись на сдачу");
 
   if (conflict) return (
-    <Page foot={<Pri onClick={async () => { await reload(); setConflict(null); home(); }}>Открыть заново</Pri>}>
+    <Page foot={<Pri icon="refresh" onClick={async () => { await reload(); setConflict(null); home(); }}>Обновить карточку</Pri>}>
       <Mark icon="refresh" k="warnm" />
-      <Hero title="Эту машину уже изменили" sub={(conflict.who ? conflict.who + ": " + (conflict.text || "изменил карточку") + ". " : "") + "Твоя правка не сохранилась."} />
+      <Hero title="Карточку уже изменили" sub={(conflict.who ? conflict.who + ": " + (conflict.text || "изменил карточку") + ". " : "") + "Твоя правка не сохранилась."} />
     </Page>
   );
 
@@ -92,7 +102,7 @@ function Inner({ c }: { c: Card }) {
     </Page>
   );
   if (view === "promo" && !c.promo) return <PromoView c={c} onBack={home} onSave={(code) => save("card.promo", { code }, "Скидка применена")} />;
-  if (view === "pay" && brig) return <PayView c={c} stAmount={st?.amount ?? 0} onBack={home} onPay={async (p) => { if (await run("card.pay", p, "Машина закрыта")) router.replace("/master"); }} />;
+  if (view === "pay" && brig) return <PayView c={c} stAmount={frozen?.stAmount ?? st?.amount ?? 0} onBack={home} onPay={async (p) => { if (await run("card.pay", p, "Машина закрыта")) router.replace("/master"); }} />;
   if (view === "more") return (
     <Page>
       <Head title="Что сделать" sub={title} onBack={home} />

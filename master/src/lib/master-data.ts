@@ -1,16 +1,17 @@
 import { mockSeed } from "./mock";
-import { CARD_PAY, STORAGE_PAY, paymentError, readPayment } from "./payment";
-import { can, isBrigadier, type Action } from "./permissions";
+import { CARD_PAY, STORAGE_PAY, parseCash, paymentError, readPayment, storagePayFor } from "./payment";
+import { can, canClosePrevious, isBrigadier, type Action } from "./permissions";
+import { fits, lostMoveRace, lostRace, occupancy, pickPost, slotStarts, type Occupant } from "./slots";
 import { dbPhone, samePhone, validPhone } from "./phone";
 import { basePrice, cardTotal, extraAmount, isStorageExtra, parseDiscount, r2, slotsNeeded, storagePrice } from "./pricing";
 import { checkGeo, pauseMinutes, plannedMinutes, workedMinutes, type PauseChoice } from "./shift";
 import { scoreTest } from "./onboarding";
-import { memoryDb, supabaseDb, supabaseEnv, type Db, type Row } from "./supabase";
+import { DbError, memoryDb, supabaseDb, supabaseEnv, type Db, type Row } from "./supabase";
 import { addDays, at, dayOf, fromMin, hm, toMin } from "./time";
 import {
   CAR_TYPES, RADII, type BrigadeShift, type Card, type CardExtra, type CarType, type ClientInfo, type Employee,
   type Extra, type Payment, type PersonalShift, type Price, type Promo, type RedSlot, type ScheduleDay,
-  type Settings, type Snapshot, type StorageCard,
+  type PreviousDay, type Settings, type Snapshot, type StorageCard,
 } from "./types";
 
 export class UserError extends Error {
@@ -174,6 +175,14 @@ export function redSlotsOf(cards: Card[], st: Settings, now: number): RedSlot[] 
   return out;
 }
 
+const RED_QUEUE = "Поставил машину из очереди на освободившееся время";
+
+/** Открытая машина, связанная с хранением. */
+async function openLink(db: Db, sc: Row): Promise<number | null> {
+  const [a] = await db.select("tire_cards", { storage_card_id: sc.id, status: "открыта" }, { cols: "id", limit: 1 });
+  return a ? n(a.id) : null;
+}
+
 async function loadStorage(db: Db, extras: Extra[], emps: Employee[], photos: boolean, shiftId: number | null): Promise<StorageCard[]> {
   const active = await db.select("storage_cards", { status: { in: ["запись на сдачу", "шины приняты"] } }, { order: "id.desc", limit: 500 });
   // Выданные в эту смену комплекты уже «закрыта», но их оплата остаётся в кассе этой смены.
@@ -183,6 +192,8 @@ async function loadStorage(db: Db, extras: Extra[], emps: Employee[], photos: bo
   const seen = new Set(active.map((r) => n(r.id)));
   const rows = [...active, ...issued.filter((r) => !seen.has(n(r.id)))];
   const week = rows.filter((r) => r.status === "запись на сдачу" && r.source === "сайт" && Date.now() - Date.parse(r.created_at) > 7 * 86400_000);
+  const waiting = rows.filter((r) => r.status === "запись на сдачу").map((r) => r.id);
+  const links = waiting.length ? await db.select("tire_cards", { storage_card_id: { in: waiting }, status: "открыта" }, { cols: "id,storage_card_id" }) : [];
   const then = week.length ? await db.select("brigade_shifts", { work_date: { in: week.map((r) => dayOf(r.created_at)) } }) : [];
   return Promise.all(rows.map(async (r) => {
     const size = s(r.tire_size);
@@ -199,10 +210,24 @@ async function loadStorage(db: Db, extras: Extra[], emps: Employee[], photos: bo
     return {
       id: n(r.id), name: s(r.contact_name), phone: s(r.contact_phone), brand: s(r.tire_brand), size, source: r.source, status: r.status,
       amount, pay: r.payment_marked ? readPayment(r.payment_method, r.paid_cash, r.paid_terminal, amount) : null,
-      paidShiftId: nn(r.payment_brigade_shift_id), createdAt: iso(r.created_at), cardId: nn(r.tire_card_id), photos: list,
+      paidShiftId: nn(r.payment_brigade_shift_id), createdAt: iso(r.created_at), cardId: nn(r.tire_card_id), withCard: nn(links.find((l) => n(l.storage_card_id) === n(r.id))?.id), photos: list,
       thenBrigadier: emps.find((e) => e.id === n(bs?.brigadier_id))?.name ?? "",
     };
   }));
+}
+
+const isUnique = (e: unknown) => e instanceof DbError && (e.status === 409 || e.body.includes("23505"));
+
+/**
+ * Прошлые незакрытые смены. В базе может стоять индекс на одну открытую смену вообще,
+ * тогда при открытии нового дня прошлая смена откладывается: status «закрыта», но closed_at и closed_by пустые.
+ */
+async function previousShifts(db: Db, open: BrigadeShift[], today: string, st: Settings): Promise<BrigadeShift[]> {
+  const parkedRows = await db.select("brigade_shifts", { status: "закрыта", closed_at: null, closed_by: null, work_date: { lt: today } }, { order: "id.desc", limit: 20 });
+  const paid = parkedRows.length ? await db.select("shift_cash", { brigade_shift_id: { in: parkedRows.map((r) => r.id) } }, { cols: "brigade_shift_id" }) : [];
+  const settled = new Set(paid.map((r) => n(r.brigade_shift_id)));
+  const parked = parkedRows.filter((r) => !settled.has(n(r.id))).map((r) => ({ ...toShift(r, st), status: "открыта" as const }));
+  return [...open.filter((x) => x.date < today), ...parked].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 }
 
 export async function loadSnapshot(db: Db, meId: number, opts: { demo?: boolean; testMode?: boolean } = {}): Promise<Snapshot> {
@@ -216,7 +241,9 @@ export async function loadSnapshot(db: Db, meId: number, opts: { demo?: boolean;
 
   const open = (await db.select("brigade_shifts", { status: "открыта" }, { order: "id.desc", limit: 5 })).map((r) => toShift(r, st));
   const shift = open.find((x) => x.date === today) ?? null;
-  const stale = open.find((x) => x.date < today) ?? null;
+  const prevs = await previousShifts(db, open, today, st);
+  const mineStale = prevs.find((x) => canClosePrevious(me, x, shift)) ?? null;
+  const stale = mineStale ?? prevs[0] ?? null;
   const monthStart = today.slice(0, 8) + "01";
   const [personal, schedule, month, requests, absences] = await Promise.all([
     shift ? loadPersonal(db, shift.id) : Promise.resolve([] as PersonalShift[]),
@@ -246,15 +273,28 @@ export async function loadSnapshot(db: Db, meId: number, opts: { demo?: boolean;
     loadStorage(db, extras, emps, storagePhotos, shift?.id ?? null),
   ]) : [[] as Card[], [] as StorageCard[]];
 
+  let previous: PreviousDay | null = null;
+  if (mineStale) {
+    const [pc, ps, pp] = await Promise.all([
+      db.select("tire_cards", { slot_at: dayRange(mineStale.date) }).then((r) => hydrateCards(db, r, emps, postRows)),
+      loadStorage(db, extras, emps, false, mineStale.id),
+      db.select("personal_shifts", { brigade_shift_id: mineStale.id }, { cols: "employee_id" }),
+    ]);
+    previous = {
+      shift: mineStale, cards: pc, people: new Set(pp.map((x) => n(x.employee_id))).size,
+      storage: ps.filter((x) => x.paidShiftId === mineStale.id || pc.some((c) => c.storageId === x.id)),
+    };
+  }
+
   const posts = postRows.length
     ? postRows.map((p) => ({ id: n(p.id), number: n(p.number) }))
     : Array.from({ length: Math.max(3, st.posts) }, (_, i) => ({ id: null, number: i + 1 }));
 
-  const visible = emps.filter((e) => e.id === meId || (e.role === "мастер" && !e.disabled) || e.id === shift?.brigadierId || personal.some((p) => p.employeeId === e.id));
+  const visible = emps.filter((e) => e.id === meId || (e.role === "мастер" && !e.disabled) || e.id === shift?.brigadierId || e.id === stale?.brigadierId || personal.some((p) => p.employeeId === e.id));
   return {
     mode: db.mode, demo: !!opts.demo, testMode: !!opts.testMode, now: new Date(nowMs).toISOString(), today, me, settings: st,
     employees: visible.map((e) => (e.id === meId ? e : { ...e, phone: "" })),
-    shift, stale, personal, myMonth: { shifts: monthDays.size, hours: Math.round(monthHours) }, schedule,
+    shift, stale, previous, personal, myMonth: { shifts: monthDays.size, hours: Math.round(monthHours) }, schedule,
     requests: requests.map((r) => ({ id: n(r.id), requesterId: n(r.requester_id), addresseeId: nn(r.addressee_id), shiftId: n(r.brigade_shift_id), status: s(r.status), at: iso(r.requested_at) })),
     absences: absences.filter((a) => !a.end_date || a.end_date >= today).map((a) => ({ staffId: n(a.staff_id), type: a.type, start: s(a.start_date), end: a.end_date || null, status: s(a.status) })),
     cards, redSlots: brig ? redSlotsOf(cards, st, nowMs) : [], storage, storagePhotos,
@@ -295,33 +335,51 @@ export async function checkPromo(db: Db, code: string): Promise<Promo> {
   return p;
 }
 
+interface DaySlots { cap: number; list: Occupant[]; reds: Set<number>; posts: Map<number, number> }
+
+/** Все машины, которые занимают слоты дня, с полной длительностью каждой. */
+async function daySlots(db: Db, day: string): Promise<DaySlots> {
+  const [cards, red, posts] = await Promise.all([
+    db.select("tire_cards", { slot_at: dayRange(day), status: "открыта" }, { cols: "id,slot_at,source,post_id" }),
+    db.select("slots", { starts_at: dayRange(day), is_red: true }),
+    db.select("posts"),
+  ]);
+  const ids = cards.map((c) => c.id);
+  const [links, ex, catalog] = ids.length ? await Promise.all([
+    db.select("tire_card_slots", { tire_card_id: { in: ids } }, { limit: 5000 }),
+    db.select("tire_card_extras", { tire_card_id: { in: ids } }, { limit: 5000 }),
+    db.select("extras", {}, { cols: "id,duration_slots" }),
+  ]) : [[], [], []];
+  const cat = catalog.map(toExtra);
+  const online = posts.filter((p) => p.online_available);
+  const cap = Math.max(1, Math.min(online.length || 2, 2));
+  const list: Occupant[] = [];
+  const byPost = new Map<number, number>();
+  for (const c of cards) {
+    const id = n(c.id);
+    const linked = links.filter((l) => n(l.tire_card_id) === id).length;
+    if (c.source === "живая очередь" && !linked) continue;
+    const extras = ex.filter((e) => n(e.tire_card_id) === id).map((e) => ({ extraId: n(e.extra_id), amount: 0 }));
+    list.push({ id, start: toMin(hm(c.slot_at)), count: Math.max(linked, slotsNeeded(extras, cat)) });
+    byPost.set(id, n(posts.find((p) => n(p.id) === n(c.post_id))?.number));
+  }
+  return { cap, list, reds: new Set(red.map((r) => toMin(hm(r.starts_at)))), posts: byPost };
+}
+
 export async function freeSlots(db: Db, day: string, need = 1, ignoreId?: number): Promise<string[]> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) fail("Неверная дата");
   const st = await loadSettings(db);
-  const [cards, red, posts] = await Promise.all([
-    db.select("tire_cards", { slot_at: dayRange(day), status: "открыта" }, { cols: "id,slot_at,source" }),
-    db.select("slots", { starts_at: dayRange(day), is_red: true }),
-    db.select("posts", { online_available: true }),
-  ]);
-  const cap = Math.max(1, Math.min(posts.length || 2, 2));
-  const busy = new Map<number, number>();
-  for (const c of cards) {
-    if (n(c.id) === ignoreId || c.source === "живая очередь") continue;
-    const m = toMin(hm(c.slot_at));
-    busy.set(m, (busy.get(m) ?? 0) + 1);
-  }
-  const reds = new Set(red.map((r) => toMin(hm(r.starts_at))));
+  const { cap, list, reds } = await daySlots(db, day);
+  const step = st.slotMinutes;
+  const busy = occupancy(list, step, ignoreId);
   const now = Date.now();
   const out: string[] = [];
-  const step = st.slotMinutes;
   for (let m = toMin(st.open); m + step * need <= toMin(st.close); m += step) {
     if (Date.parse(at(day, fromMin(m))) < now) continue;
-    let ok = true;
-    for (let k = 0; k < need; k++) {
-      const x = m + k * step;
-      if ((busy.get(x) ?? 0) >= cap || reds.has(x)) ok = false;
-    }
-    if (ok) out.push(fromMin(m));
+    if (!fits(busy, m, need, step, cap)) continue;
+    let red = false;
+    for (let k = 0; k < need; k++) if (reds.has(m + k * step)) red = true;
+    if (!red) out.push(fromMin(m));
   }
   return out;
 }
@@ -349,6 +407,15 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
   if (!me || me.disabled) return fail("Доступ закрыт", "noaccess");
   const open = (await db.select("brigade_shifts", { status: "открыта" }, { order: "id.desc", limit: 5 })).map((r) => toShift(r, st));
   let shift = open.find((x) => x.date === today) ?? null;
+  let workDay = today;
+  const prevAction = type === "close_previous_day" || (p.prevShiftId != null && ["card.batch", "card.pay", "card.noshow"].includes(type));
+  if (prevAction) {
+    const want = n(type === "close_previous_day" ? p.shiftId : p.prevShiftId);
+    const prev = (await previousShifts(db, open, today, st)).find((x) => x.id === want) ?? fail("Эта смена уже закрыта", "conflict");
+    if (!canClosePrevious(me, prev, shift)) fail("Прошлую смену закрывает её бригадир", "forbidden");
+    shift = { ...prev, brigadierId: meId };
+    workDay = prev.date;
+  }
   const need = (a: Action) => { if (!can(me, shift, a)) fail("Это действие недоступно", "forbidden"); };
   const emp = (id: unknown) => emps.find((e) => e.id === n(id)) ?? fail("Сотрудник не найден");
   const mine = async () => (shift ? (await loadPersonal(db, shift.id)).find((x) => x.employeeId === meId && !x.end) : undefined);
@@ -361,16 +428,21 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
     const c = checkGeo(p.geo, st);
     if (!c.ok) fail(c.reason === "far" ? "Ты ещё не на месте" : "Нужна геолокация", c.reason === "far" ? "far" : "geo", { distance: c.distance });
   };
-  const endPersonal = async (ps: PersonalShift, note?: string) => {
+  const endPersonal = async (ps: PersonalShift, note?: string, endMs = nowMs) => {
+    const endIso = new Date(endMs).toISOString();
     const active = ps.pauses.find((x) => !x.end);
-    if (active) await db.update("pauses", { id: active.id }, { ended_at: now });
-    const mins = Math.max(0, (nowMs - Date.parse(ps.start)) / 60_000 - pauseMinutes(ps.pauses, nowMs));
-    const patch: Row = { ended_at: now, hours: r2(mins / 60) };
+    if (active) await db.update("pauses", { id: active.id }, { ended_at: new Date(Math.max(endMs, Date.parse(active.start))).toISOString() });
+    const mins = Math.max(0, (endMs - Date.parse(ps.start)) / 60_000 - pauseMinutes(ps.pauses, endMs));
+    const patch: Row = { ended_at: endIso, hours: r2(mins / 60) };
     if (note) patch.hours_note = [ps.note, note].filter(Boolean).join(". ");
     await db.update("personal_shifts", { id: ps.id }, patch);
   };
-  const log = (cardId: number, change_type: string, summary: string) =>
-    db.insert("tire_card_history", { tire_card_id: cardId, change_type, changed_at: now, changed_by_kind: "сотрудник", employee_id: meId, summary });
+  const claims = new Map<number, number>();
+  const log = async (cardId: number, change_type: string, summary: string) => {
+    const claim = claims.get(cardId);
+    if (claim) { claims.delete(cardId); await db.update("tire_card_history", { id: claim }, { change_type, summary }); return; }
+    await db.insert("tire_card_history", { tire_card_id: cardId, change_type, changed_at: now, changed_by_kind: "сотрудник", employee_id: meId, summary });
+  };
 
   const postId = async (num: number) => {
     const k = Math.round(n(num));
@@ -408,11 +480,20 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
     const [r] = await db.select("tire_cards", { id: n(id) }, { limit: 1 });
     if (!r) return fail("Карточка не найдена");
     const [c] = await hydrateCards(db, [r], emps, await db.select("posts"));
-    if (dayOf(c.at) !== today) fail("Карточки других дней только для просмотра");
-    if (version !== undefined && n(version) !== c.version) {
-      const h = c.history[0];
-      fail("Эту машину уже изменили", "conflict", { who: h?.who ?? "", text: h?.text ?? "" });
+    if (dayOf(c.at) !== workDay) fail("Карточки других дней только для просмотра");
+    const h = c.history[0];
+    const info = { who: h?.who ?? "", text: h?.text ?? "" };
+    if (version == null || version === "" || !Number.isFinite(Number(version))) fail("Обнови карточку и попробуй снова", "conflict", info);
+    if (Number(version) !== c.version) fail("Карточку уже изменили", "conflict", info);
+    // Занимаем следующую версию заранее: из двух одновременных правок проходит только первая.
+    const claim = await db.insert("tire_card_history", { tire_card_id: c.id, change_type: "правка", changed_at: now, changed_by_kind: "сотрудник", employee_id: meId, summary: "Изменил карточку" });
+    const cid = n(claim.id);
+    const recent = await db.select("tire_card_history", { tire_card_id: c.id }, { cols: "id", order: "id.desc", limit: 20 });
+    if (recent.some((x) => n(x.id) > c.version && n(x.id) < cid)) {
+      await db.remove("tire_card_history", { id: cid });
+      fail("Карточку уже изменили", "conflict", info);
     }
+    claims.set(c.id, cid);
     return c;
   };
   const openCard = async () => {
@@ -429,21 +510,42 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
     const r = await db.insert("clients", { phone: dbPhone(phone), name: name || null, created_at: now, online_booking_blocked: false });
     return { id: n(r.id), name };
   };
-  const occupy = async (cardId: number, start: string, count: number) => {
+  /** Освобождает слоты карточки. Слот остаётся занятым, если на нём стоит другая открытая машина. */
+  const freeLinked = async (cardId: number, red: boolean) => {
     const old = await db.select("tire_card_slots", { tire_card_id: cardId });
-    for (const o of old) await db.update("slots", { id: o.slot_id }, { is_busy: false });
-    if (old.length) await db.remove("tire_card_slots", { tire_card_id: cardId });
-    for (let i = 0; i < count; i++) {
-      const a = new Date(Date.parse(start) + i * st.slotMinutes * 60_000).toISOString();
+    if (!old.length) return 0;
+    await db.remove("tire_card_slots", { tire_card_id: cardId });
+    const rows = await db.select("slots", { id: { in: old.map((o) => o.slot_id) } });
+    const days = new Map<string, DaySlots>();
+    for (const sl of rows) {
+      const d = dayOf(sl.starts_at);
+      if (!days.has(d)) days.set(d, await daySlots(db, d));
+      const busy = occupancy(days.get(d)!.list, st.slotMinutes, cardId);
+      const still = (busy.get(toMin(hm(sl.starts_at))) ?? 0) > 0;
+      await db.update("slots", { id: sl.id }, { is_busy: still, is_red: still ? false : red });
+    }
+    return old.length;
+  };
+  const occupy = async (cardId: number, start: string, count: number) => {
+    await freeLinked(cardId, false);
+    for (const a of slotStarts(start, count, st.slotMinutes)) {
       const [ex] = await db.select("slots", { starts_at: a }, { limit: 1 });
       const slot = ex ?? await db.insert("slots", { starts_at: a, ends_at: new Date(Date.parse(a) + st.slotMinutes * 60_000).toISOString(), is_busy: true, is_red: false });
       if (ex) await db.update("slots", { id: ex.id }, { is_busy: true, is_red: false });
       await db.insert("tire_card_slots", { tire_card_id: cardId, slot_id: slot.id });
     }
   };
-  const release = async (cardId: number, red: boolean) => {
-    for (const o of await db.select("tire_card_slots", { tire_card_id: cardId })) await db.update("slots", { id: o.slot_id }, { is_busy: false, is_red: red });
+  const release = async (c: Card, red: boolean) => {
+    const had = await freeLinked(c.id, red);
+    // Запись с сайта могла прийти без связей со слотами: красный слот всё равно должен быть виден.
+    if (!had && red && c.source !== "живая очередь") {
+      const { extras } = await catalog();
+      await occupy(c.id, c.at, slotsNeeded(c.extras, extras));
+      await freeLinked(c.id, true);
+    }
   };
+  const holdsSlot = async (c: Card) => c.source !== "живая очередь" || (await db.select("tire_card_slots", { tire_card_id: c.id }, { limit: 1 })).length > 0;
+  const durationOf = async (c: Card, extras: CardExtra[] = c.extras) => slotsNeeded(extras, (await catalog()).extras);
   const deleteStorage = async (id: number) => {
     await db.update("tire_cards", { storage_card_id: id }, { storage_card_id: null });
     if (db.mode === "supabase") {
@@ -472,7 +574,7 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       if (sc && sc.status === "запись на сдачу") {
         const { extras } = await catalog();
         const amount = sc.payment_amount != null ? n(sc.payment_amount) : storagePrice(s(sc.tire_size), extras);
-        const sp: Payment = stPay ?? (pay.method === "mixed" ? { method: "cash", cash: amount, card: 0 } : { method: pay.method, cash: pay.method === "cash" ? amount : 0, card: pay.method === "card" ? amount : 0 });
+        const sp: Payment = stPay ?? storagePayFor(pay, amount);
         const e2 = paymentError(sp, amount);
         if (e2) fail("Хранение: " + e2);
         await db.update("storage_cards", { id: sc.id }, {
@@ -485,13 +587,13 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       status: "закрыта", close_result: "оплата", payment_method: CARD_PAY[pay.method], paid_cash: pay.cash, paid_terminal: pay.card,
       closed_by: meId, closed_at: now, brigade_shift_id: shift!.id, is_confirmed: true,
     });
-    await release(c.id, false);
+    await release(c, false);
     await log(c.id, "закрытие", "Закрыл с оплатой: " + CARD_PAY[pay.method]);
   };
   const markNoShow = async (c: Card) => {
     await db.update("tire_cards", { id: c.id }, { status: "закрыта", close_result: "Не приехал", closed_by: meId, closed_at: now, brigade_shift_id: shift!.id });
     await noShow(c, "Не приехал");
-    await release(c.id, true);
+    await release(c, true);
     await dropLinkedStorage(c);
     await log(c.id, "неявка", "Отметил: не приехал");
   };
@@ -500,6 +602,35 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
     const free = await freeSlots(db, day, need, ignore);
     if (!free.includes(time)) fail("Это время уже заняли. Выбери другое", "slot");
     return at(day, time);
+  };
+  const checkRed = async (when: string, count: number, ignore?: number) => {
+    if (!when || dayOf(when) !== today) fail("Неверное время");
+    const { cap, list } = await daySlots(db, today);
+    if (!fits(occupancy(list, st.slotMinutes, ignore), toMin(hm(when)), count, st.slotMinutes, cap)) fail("Это время уже заняли. Выбери другое", "slot");
+  };
+  const freePost = async (when: string, count: number, fallback: number, ignore?: number) => {
+    const { list, posts } = await daySlots(db, dayOf(when));
+    return pickPost(list, posts, toMin(hm(when)), count, st.slotMinutes, fallback, ignore);
+  };
+  const slotPost = (when: string) => 1 + (Math.floor(toMin(hm(when)) / st.slotMinutes) % 2);
+  const raced = async (id: number, when: string, count: number, move = false) => {
+    const { cap, list } = await daySlots(db, dayOf(when));
+    const me = { id, start: toMin(hm(when)), count };
+    return (move ? lostMoveRace : lostRace)(list, me, st.slotMinutes, cap);
+  };
+  const slotTaken = () => fail("Это время уже заняли. Выбери другое", "slot");
+  /** Переставляет карточку на время и откатывает, если его одновременно занял кто-то другой. */
+  const relocate = async (c: Card, when: string, count: number, patch: Row) => {
+    const held = await holdsSlot(c);
+    const post = await freePost(when, count, c.post <= 2 ? c.post : slotPost(when), c.id);
+    await db.update("tire_cards", { id: c.id }, { slot_at: when, post_id: await postId(post), ...patch });
+    await occupy(c.id, when, count);
+    if (await raced(c.id, when, count, true)) {
+      await freeLinked(c.id, false);
+      await db.update("tire_cards", { id: c.id }, { slot_at: c.at, post_id: await postId(c.post), brigade_shift_id: c.shiftId });
+      if (held) await occupy(c.id, c.at, await durationOf(c));
+      slotTaken();
+    }
   };
   const savePhotos = async (list: unknown) => {
     const arr = (Array.isArray(list) ? list : []).slice(0, 2) as string[];
@@ -516,6 +647,7 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
   };
   const text = (v: unknown, max = 80) => s(v).trim().slice(0, max);
 
+  try {
   switch (type) {
     /* Онбординг */
     case "onb.photo": {
@@ -544,14 +676,33 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       need("shift.start");
       geo();
       if (!shift) {
-        if (open.length) fail("Прошлая смена бригады ещё не закрыта. Её должен закрыть бригадир или владелец", "stale");
         const [plan] = await loadSchedule(db, today, today, st);
         const brig = plan?.brigadierId != null ? emps.find((e) => e.id === plan.brigadierId) : undefined;
-        const r = await db.insert("brigade_shifts", {
+        const row = {
           work_date: today, brigadier_id: brig && brig.onboardingDone && !brig.disabled ? brig.id : null, status: "открыта",
           started_at: now, opened_by: meId, planned_start_time: plan?.start ?? st.open, planned_end_time: plan?.end ?? st.close,
-        });
-        shift = toShift(r, st);
+        };
+        const todayOpen = async () => (await db.select("brigade_shifts", { status: "открыта", work_date: today }, { order: "id.desc", limit: 1 })).map((r) => toShift(r, st))[0];
+        try {
+          shift = toShift(await db.insert("brigade_shifts", row), st);
+        } catch (e) {
+          if (!isUnique(e)) throw e;
+          shift = (await todayOpen()) ?? null;
+          if (!shift) {
+            const old = (await db.select("brigade_shifts", { status: "открыта", work_date: { lt: today } })).map((r) => n(r.id));
+            if (!old.length) throw e;
+            for (const id of old) await db.update("brigade_shifts", { id, status: "открыта" }, { status: "закрыта", closed_at: null, closed_by: null });
+            try {
+              shift = toShift(await db.insert("brigade_shifts", row), st);
+            } catch (e2) {
+              shift = isUnique(e2) ? (await todayOpen()) ?? null : null;
+              if (!shift) {
+                for (const id of old) await db.update("brigade_shifts", { id, closed_at: null }, { status: "открыта" }).catch(() => {});
+                throw e2;
+              }
+            }
+          }
+        }
       }
       if (await mine()) return {};
       await db.insert("personal_shifts", { employee_id: meId, brigade_shift_id: shift.id, work_date: today, started_at: now, opened_by_brigadier_no_geo: false });
@@ -632,19 +783,28 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       } else await db.update("brigade_requests", { id: rq.id }, { status: "отклонён" });
       return {};
     }
-    case "day.close": {
+    case "day.close":
+    case "close_previous_day": {
       need("day.close");
-      const left = await db.select("tire_cards", { slot_at: dayRange(today), status: "открыта" }, { cols: "id" });
+      const left = await db.select("tire_cards", { slot_at: dayRange(workDay), status: "открыта" }, { cols: "id" });
       if (left.length) fail("Остались открытые машины: " + left.length);
-      const cash = r2(n(p.cash)), card = r2(n(p.card));
-      if (cash < 0 || card < 0 || p.cash == null || p.card == null) fail("Введи наличные и безнал");
+      const cash = parseCash(p.cash), card = parseCash(p.card);
+      if (cash == null || card == null) return fail("Введи наличные и безнал");
       const row = { cash_amount: cash, card_amount: card, entered_by: meId, entered_at: now, comment: text(p.comment, 500) || null };
       const [ex] = await db.select("shift_cash", { brigade_shift_id: shift!.id }, { limit: 1 });
       if (ex) await db.update("shift_cash", { id: ex.id }, row);
       else await db.insert("shift_cash", { brigade_shift_id: shift!.id, ...row });
-      for (const ps of await loadPersonal(db, shift!.id)) if (!ps.end) await endPersonal(ps);
+      const prev = type === "close_previous_day";
+      for (const ps of await loadPersonal(db, shift!.id)) {
+        if (ps.end) continue;
+        if (!prev) { await endPersonal(ps); continue; }
+        // Прошлый день закрывают позже: часы считаем до планового конца той смены.
+        const planned = Date.parse(at(workDay, shift!.plannedEnd));
+        const endMs = Math.min(nowMs, Math.max(planned, Date.parse(ps.start)));
+        await endPersonal(ps, "Смена закрыта вместе с прошлым днём", endMs);
+      }
       await db.update("brigade_shifts", { id: shift!.id }, { status: "закрыта", closed_at: now, closed_by: meId });
-      return {};
+      return { shiftId: shift!.id };
     }
 
     /* Карточки */
@@ -657,15 +817,15 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       const base = basePrice(prices, t, r, now);
       const call = p.source === "звонок";
       let when = now;
-      let count = 1;
+      const count = slotsNeeded(ex, extras);
+      const red = !call && !!p.slotAt;
       if (call) {
         if (!validPhone(s(p.phone))) fail("Введи телефон клиента");
-        count = slotsNeeded(ex, extras);
         when = await checkSlot(s(p.day), s(p.time), count);
-      } else if (p.slotAt) {
+      } else if (red) {
         need("cards.pay");
         when = iso(p.slotAt);
-        if (dayOf(when) !== today) fail("Неверное время");
+        await checkRed(when, count);
       }
       let client: { id: number; name: string } | null = null;
       if (p.phone) {
@@ -677,7 +837,7 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
         const [car] = await db.select("client_cars", { id: n(p.carId), client_id: client.id }, { limit: 1 });
         carId = car ? n(car.id) : null;
       }
-      const post = call ? 1 + (toMin(hm(when)) / st.slotMinutes) % 2 : 3;
+      const post = call || red ? await freePost(when, count, slotPost(when)) : 3;
       const row = await db.insert("tire_cards", {
         source: call ? "звонок" : "живая очередь", is_confirmed: true, created_at: now, slot_at: when, status: "открыта",
         client_id: client?.id ?? null, client_name: client?.name || null, client_phone: client ? dbPhone(s(p.phone)) : null,
@@ -686,8 +846,16 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
         created_by: meId, brigade_shift_id: dayOf(when) === today ? shift!.id : null,
       });
       for (const e of ex) await db.insert("tire_card_extras", { tire_card_id: row.id, extra_id: e.extraId, amount: e.amount });
-      if (call) await occupy(n(row.id), when, count);
-      await log(n(row.id), "создание", call ? "Записал по звонку" : "Создал карточку из очереди");
+      if (call || red) {
+        await occupy(n(row.id), when, count);
+        if (await raced(n(row.id), when, count)) {
+          await freeLinked(n(row.id), red);
+          await db.remove("tire_card_extras", { tire_card_id: row.id });
+          await db.remove("tire_cards", { id: row.id });
+          slotTaken();
+        }
+      }
+      await log(n(row.id), "создание", call ? "Записал по звонку" : red ? RED_QUEUE : "Создал карточку из очереди");
       return { id: n(row.id) };
     }
     case "card.car": {
@@ -709,6 +877,7 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       await db.remove("tire_card_extras", { tire_card_id: c.id });
       for (const e of ex) await db.insert("tire_card_extras", { tire_card_id: c.id, extra_id: e.extraId, amount: e.amount });
       await db.update("tire_cards", { id: c.id }, { total_amount: cardTotal(c.base, ex, c.promo?.percent) });
+      if (await holdsSlot(c)) await occupy(c.id, c.at, slotsNeeded(ex, extras));
       await log(c.id, "допы", "Изменил доп. услуги");
       return {};
     }
@@ -741,8 +910,7 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       const { extras } = await catalog();
       const count = slotsNeeded(c.extras, extras);
       const when = await checkSlot(s(p.day), s(p.time), count, c.id);
-      await db.update("tire_cards", { id: c.id }, { slot_at: when, brigade_shift_id: dayOf(when) === today ? shift!.id : null });
-      await occupy(c.id, when, count);
+      await relocate(c, when, count, { brigade_shift_id: dayOf(when) === today ? shift!.id : null });
       await log(c.id, "перенос", "Перенёс с " + hm(c.at) + " на " + s(p.day).slice(8) + "." + s(p.day).slice(5, 7) + " " + s(p.time));
       return {};
     }
@@ -750,9 +918,9 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       need("cards.pay");
       const c = await openCard();
       const when = iso(p.slotAt);
-      if (dayOf(when) !== today) fail("Неверное время");
-      await db.update("tire_cards", { id: c.id }, { slot_at: when });
-      await occupy(c.id, when, 1);
+      const count = await durationOf(c);
+      await checkRed(when, count, c.id);
+      await relocate(c, when, count, {});
       await log(c.id, "перенос", "Поставил на освободившееся время " + hm(when));
       return {};
     }
@@ -767,7 +935,7 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       });
       const late = !!p.called && c.source !== "живая очередь" && nowMs >= Date.parse(c.at) - st.lateCancel * 60_000;
       if (late) await noShow(c, "поздняя отмена");
-      await release(c.id, late);
+      await release(c, late);
       await dropLinkedStorage(c);
       await log(c.id, "отмена", "Отменил: " + reason);
       return {};
@@ -790,10 +958,20 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       for (const it of items) {
         const c = await getCard(it.id, it.version);
         if (c.status !== "открыта") fail("Одна из машин уже закрыта", "conflict");
-        if (!it.noshow) { const e = paymentError(it.pay, c.total); if (e) fail(e); }
+        if (list.some(([x]) => x.id === c.id)) fail("Машина отмечена дважды");
+        if (!it.noshow) {
+          const e = paymentError(it.pay, c.total); if (e) fail(e);
+          if (it.storagePay && c.storageId) {
+            const [sc] = await db.select("storage_cards", { id: c.storageId }, { limit: 1 });
+            if (sc && sc.status === "запись на сдачу") {
+              const amount = sc.payment_amount != null ? n(sc.payment_amount) : storagePrice(s(sc.tire_size), (await catalog()).extras);
+              const e2 = paymentError(it.storagePay, amount); if (e2) fail("Хранение: " + e2);
+            }
+          }
+        }
         list.push([c, it]);
       }
-      for (const [c, it] of list) it.noshow ? await markNoShow(c) : await payCard(c, it.pay);
+      for (const [c, it] of list) it.noshow ? await markNoShow(c) : await payCard(c, it.pay, it.storagePay ?? undefined);
       return {};
     }
     case "card.reopen": {
@@ -803,6 +981,12 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       if (c.shiftId && c.shiftId !== shift!.id) fail("Карточка из закрытой смены");
       await db.update("tire_cards", { id: c.id }, { status: "открыта", close_result: null, payment_method: null, paid_cash: null, paid_terminal: null, closed_by: null, closed_at: null, cancel_reason: null, cancelled_by: null, cancelled_at: null });
       await db.remove("client_no_shows", { tire_card_id: c.id });
+      let held = c.source !== "живая очередь";
+      if (!held) {
+        const h = await db.select("tire_card_history", { tire_card_id: c.id }, { cols: "summary" });
+        held = h.some((x) => s(x.summary) === RED_QUEUE || /^(Поставил на освободившееся время|Перенёс с )/.test(s(x.summary)));
+      }
+      if (held) await occupy(c.id, c.at, await durationOf(c));
       await log(c.id, "открытие", "Открыл карточку снова");
       return {};
     }
@@ -816,6 +1000,8 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
       if (p.id) {
         const [sc] = await db.select("storage_cards", { id: n(p.id) }, { limit: 1 });
         if (!sc || sc.status !== "запись на сдачу") fail("Карточка хранения уже изменена");
+        const linked = await openLink(db, sc);
+        if (linked) fail("Это хранение оплачивается вместе с машиной", "linked", { cardId: linked });
         amount = sc.payment_amount != null ? n(sc.payment_amount) : storagePrice(s(sc.tire_size), extras);
         const e = paymentError(pay, amount); if (e) fail(e);
         const photos = await savePhotos(p.photos);
@@ -861,6 +1047,7 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
         for (const e of rest) await db.insert("tire_card_extras", { tire_card_id: c.id, extra_id: e.extraId, amount: e.amount });
       }
       await db.update("tire_cards", { id: c.id }, { storage_card_id: sc.id, total_amount: cardTotal(c.base, rest, c.promo?.percent) });
+      if (rest.length !== c.extras.length && await holdsSlot(c)) await occupy(c.id, c.at, slotsNeeded(rest, extras));
       await log(c.id, "хранение", "Добавил хранение шин");
       return { id: sc.id };
     }
@@ -915,4 +1102,7 @@ export async function act(ctx: Ctx, type: string, p: Row = {}): Promise<Row> {
     }
   }
   return fail("Неизвестное действие");
+  } finally {
+    for (const id of claims.values()) await db.remove("tire_card_history", { id }).catch(() => {});
+  }
 }

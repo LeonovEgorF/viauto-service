@@ -3,7 +3,8 @@ import { body, errorResponse, isTest, json, withSession } from "@/lib/api";
 import { findEmployeeByInvite, findEmployeeByPhone, liveDb, loadSettings, mainDb, toEmployee } from "@/lib/master-data";
 import { DEMO_IDS } from "@/lib/mock";
 import { maskPhone, validPhone } from "@/lib/phone";
-import { COOKIE, createPending, getPending, markConfirmed, pending, wasConfirmed } from "@/lib/session";
+import { approveLoginRequest, consumeLoginRequest, createLoginRequest, getLoginRequest } from "@/lib/login-requests";
+import { COOKIE } from "@/lib/session";
 import { askLogin, botLink, botReady, realChat } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
@@ -50,24 +51,22 @@ export async function POST(req: NextRequest) {
       if (!validPhone(phone)) return json({ error: "Введи номер полностью" }, 400);
       const r = await findEmployeeByPhone(db, phone);
       if (!r || r.is_disabled) return json({ error: "Доступ закрыт", code: "noaccess" }, 403);
-      const p = createPending(Number(r.id));
-      if (botReady() && realChat(r.telegram_id)) p.sent = await askLogin(r.telegram_id, p.token);
-      return json({ token: p.token, masked: maskPhone(phone), sent: p.sent, bot: botLink(), canTest: test });
+      const token = await createLoginRequest(db, Number(r.id));
+      const sent = botReady() && realChat(r.telegram_id) ? await askLogin(r.telegram_id, token) : false;
+      return json({ token, masked: maskPhone(phone), sent, bot: botLink(), canTest: test });
     }
     if (b.op === "check" || b.op === "test") {
       const token = String(b.token ?? "");
-      const p = getPending(token);
-      // Токен уже использован успешным подтверждением: параллельный опрос не должен показывать ложное «время вышло».
-      if (!p && wasConfirmed(token)) return json({ ok: true, confirmed: true });
+      const p = await getLoginRequest(db, token);
       if (!p) return json({ error: "Время подтверждения вышло. Введи номер снова", code: "expired" }, 410);
+      // Токен уже использован успешным подтверждением: параллельный опрос не должен показывать ложное «время вышло».
+      if (p.status === "used") return json({ ok: true, confirmed: true });
       if (b.op === "test") {
         if (!test) return json({ error: "Тестовое подтверждение выключено" }, 403);
-        p.approved = true;
-      }
-      if (!p.approved) return json({ ok: false });
-      pending().delete(p.token);
-      markConfirmed(p.token);
-      return withSession(req, json({ ok: true }), p.id, false);
+        await approveLoginRequest(db, token, p.employeeId);
+      } else if (p.status !== "approved") return json({ ok: false });
+      if (!(await consumeLoginRequest(db, token))) return json({ ok: true, confirmed: true });
+      return withSession(req, json({ ok: true }), p.employeeId, false);
     }
     return json({ error: "Неизвестное действие" }, 400);
   } catch (e) { return errorResponse(e); }

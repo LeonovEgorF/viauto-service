@@ -35,6 +35,38 @@ export function readPayment(method: string | null, cash: unknown, card: unknown,
   return { method: m, cash: c, card: k };
 }
 
+/** Сумма кассы, введённая вручную. Пустое поле не считается нулём. */
+export function parseCash(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? r2(v) : null;
+  if (typeof v !== "string") return null;
+  const t = v.trim().replace(",", ".");
+  if (!/^\d+(\.\d{0,2})?$/.test(t)) return null;
+  return r2(Number(t));
+}
+export const cashReady = (cash: unknown, card: unknown) => parseCash(cash) != null && parseCash(card) != null;
+
+/** Хранение, которое оплачивается вместе с машиной. */
+export function linkedStorage(c: Pick<Card, "storageId">, storage: StorageCard[]): StorageCard | null {
+  if (!c.storageId) return null;
+  return storage.find((s) => s.id === c.storageId && s.status === "запись на сдачу") ?? null;
+}
+export function storagePayFor(pay: Payment, amount: number, mixedMethod: "cash" | "card" = "cash"): Payment {
+  return makePayment(pay.method === "mixed" ? mixedMethod : pay.method, amount);
+}
+export type BatchMark = { pay: Payment; storagePay?: Payment } | { noshow: true };
+export function batchTotals(cards: Card[], storage: StorageCard[], marks: Record<number, BatchMark>) {
+  let cars = 0, st = 0, count = 0;
+  for (const c of cards) {
+    const m = marks[c.id];
+    if (!m) continue;
+    count++;
+    if (!("pay" in m)) continue;
+    cars += c.total;
+    st += linkedStorage(c, storage)?.amount ?? 0;
+  }
+  return { count, cars: r2(cars), storage: r2(st), total: r2(cars + st) };
+}
+
 export function cashSummary(cards: Card[], storage: StorageCard[], shiftId: number | null) {
   const paid = cards.filter((c) => c.status === "закрыта" && c.result === "оплата" && c.pay);
   const st = storage.filter((s) => s.pay && shiftId != null && s.paidShiftId === shiftId);

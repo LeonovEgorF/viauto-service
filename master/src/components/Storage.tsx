@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { digits, showPhone, telHref } from "@/lib/phone";
 import { money, storagePrice } from "@/lib/pricing";
 import { addDays, dayMonth, dayOf } from "@/lib/time";
@@ -7,7 +8,7 @@ import { RADII, type StorageCard } from "@/lib/types";
 import { Page, Top } from "./chrome";
 import { Icon } from "./icons";
 import { readImage } from "./media";
-import { NeedShift, PayChoice, payLabel, PhoneField, usePay } from "./shared";
+import { CarRow, NeedShift, PayChoice, payLabel, PhoneField, usePay } from "./shared";
 import { useMaster } from "./store";
 import { Btn, Check, Col, cx, Empty, Field, G3, Ghost, Head, Lbl, Note, Pri, s, Seg, Tile, Total } from "./ui";
 
@@ -16,6 +17,7 @@ const PROFILES = [35, 40, 45, 50, 55, 60, 65, 70, 75];
 
 export function Storage() {
   const { snap, my, brig, act, toast } = useMaster();
+  const router = useRouter();
   const [tab, setTab] = useState<"wait" | "in">("wait");
   const [find, setFind] = useState("");
   const [view, setView] = useState("");
@@ -24,10 +26,23 @@ export function Storage() {
   const home = () => { setView(""); setSel(null); };
   const cur = snap.storage.find((x) => x.id === sel);
   const when = (iso: string) => { const d = dayOf(iso); return d === snap.today ? "сегодня" : d === addDays(snap.today, -1) ? "вчера" : dayMonth(d); };
-  const old = (x: StorageCard) => x.status === "запись на сдачу" && x.source === "сайт" && Date.now() - Date.parse(x.createdAt) > 7 * 86400_000;
+  const old = (x: StorageCard) => !x.withCard && x.status === "запись на сдачу" && x.source === "сайт" && Date.now() - Date.parse(x.createdAt) > 7 * 86400_000;
 
   if (view === "new") return <NewStorage onBack={home} onDone={() => { home(); setTab("in"); toast("Шины приняты", true); }} />;
   if (cur && cur.status === "запись на сдачу") {
+    if (cur.withCard) {
+      const car = snap.cards.find((c) => c.id === cur.withCard);
+      return (
+        <Page foot={car ? <Pri onClick={() => router.push("/master/cards/" + car.id)}>Открыть карточку машины</Pri> : <Btn onClick={home}>К списку</Btn>}>
+          <Head title="Вместе с машиной" onBack={home} />
+          <Item x={cur} sub="Вместе с машиной" />
+          <Total label="Хранение" value={cur.amount} />
+          {car ? <><Lbl>Машина</Lbl><CarRow c={car} onClick={() => router.push("/master/cards/" + car.id)} /></>
+            : <Note kind="info">Машина записана на другой день. Хранение примут вместе с ней.</Note>}
+          <Note kind="info">Эти шины принимаются и оплачиваются вместе с машиной.</Note>
+        </Page>
+      );
+    }
     if (old(cur) && brig && view !== "accept") return (
       <Page foot={<>
         <Pri onClick={async () => { const r = await act("storage.week", { id: cur.id, found: true }); if (r.ok) { home(); toast("Шины оставлены", true); } }}>Шины есть, оставить</Pri>
@@ -71,7 +86,7 @@ export function Storage() {
       <Seg items={[["wait", "Ждём " + wait.length], ["in", "У нас " + inn.length]]} value={tab} onChange={setTab} />
       {!shown.length ? <Empty icon="store" t={f ? "Ничего не нашли" : tab === "wait" ? "Никого не ждём" : "На хранении пусто"} /> : (
         <Col>{shown.map((x) => <Item key={x.id} x={x} onClick={() => setSel(x.id)}
-          sub={old(x) ? "Больше недели · " + when(x.createdAt) : x.status === "запись на сдачу" ? (x.source === "мультикарточка" ? "Вместе с переобувкой" : "Записался " + when(x.createdAt)) : "Принято " + when(x.createdAt)} />)}</Col>
+          sub={x.withCard && x.status === "запись на сдачу" ? "Вместе с машиной" : old(x) ? "Больше недели · " + when(x.createdAt) : x.status === "запись на сдачу" ? "Записался " + when(x.createdAt) : "Принято " + when(x.createdAt)} />)}</Col>
       )}
     </Page>
   );
@@ -148,7 +163,7 @@ function NewStorage({ onBack, onDone }: { onBack: () => void; onDone: () => void
 function Accept({ x, onBack, onDone }: { x: StorageCard; onBack: () => void; onDone: () => void }) {
   const { act } = useMaster();
   const [photos, setPhotos] = useState<string[]>([]);
-  return <PayStorage x={x} amount={x.amount} sub={x.source === "сайт" ? "Запись с сайта" : "Вместе с переобувкой"} onBack={onBack}
+  return <PayStorage x={x} amount={x.amount} sub={x.source === "сайт" ? "Запись с сайта" : "Запись на сдачу"} onBack={onBack}
     extra={<Photos list={photos} setList={setPhotos} />}
     onSave={async (pay) => { const r = await act("storage.accept", { id: x.id, pay, photos }); if (r.ok) onDone(); }} />;
 }

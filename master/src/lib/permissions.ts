@@ -24,6 +24,13 @@ export function can(me: Pick<Employee, "id" | "onboardingDone" | "disabled">, sh
   return true;
 }
 
+/** Прошлую незакрытую смену закрывает её бригадир (п. 108). Если бригадира у неё не было, может бригадир сегодняшнего дня. */
+export function canClosePrevious(me: Pick<Employee, "id" | "onboardingDone" | "disabled">, prev: BrigadeShift | null, today: BrigadeShift | null): boolean {
+  if (!prev || me.disabled || !me.onboardingDone) return false;
+  if (prev.brigadierId != null) return prev.brigadierId === me.id;
+  return isBrigadier(me, today);
+}
+
 export function canEditCard(card: Pick<Card, "status">, cardDay: string, today: string): boolean {
   return card.status === "открыта" && cardDay === today;
 }

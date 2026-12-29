@@ -37,30 +37,3 @@ export function testModeFor(host: string | null, env: Record<string, string | un
   const h = (host ?? "").replace(/:\d+$/, "");
   return h === "localhost" || h === "127.0.0.1" || h === "[::1]";
 }
-
-export interface Pending { token: string; id: number; created: number; approved: boolean; sent: boolean }
-const gp = globalThis as unknown as { __viautoPending?: Map<string, Pending> };
-export const pending = () => (gp.__viautoPending ??= new Map());
-export function createPending(id: number): Pending {
-  const m = pending();
-  for (const [k, v] of m) if (Date.now() - v.created > 10 * 60_000) m.delete(k);
-  const p = { token: randomBytes(16).toString("hex"), id, created: Date.now(), approved: false, sent: false };
-  m.set(p.token, p);
-  return p;
-}
-export function getPending(token: string): Pending | null {
-  const p = pending().get(token);
-  return p && Date.now() - p.created < 10 * 60_000 ? p : null;
-}
-
-const gc = globalThis as unknown as { __viautoConfirmed?: Map<string, number> };
-const confirmedTokens = () => (gc.__viautoConfirmed ??= new Map());
-export function markConfirmed(token: string) {
-  const m = confirmedTokens();
-  for (const [k, t] of m) if (Date.now() - t > 10 * 60_000) m.delete(k);
-  m.set(token, Date.now());
-}
-export function wasConfirmed(token: string): boolean {
-  const t = confirmedTokens().get(token);
-  return t != null && Date.now() - t < 10 * 60_000;
-}

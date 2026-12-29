@@ -44,3 +44,27 @@ export function chapterAt(sec: number): number {
   }
   return CHAPTERS.length - 1;
 }
+
+export interface TestMistake { q: string; answer: string; right: string; why: string }
+export interface TestReview { at: string; mistakes: TestMistake[] }
+type KV = Pick<Storage, "getItem" | "setItem">;
+export const reviewKey = (mode: string, id: number) => "viauto.test." + mode + "." + id;
+
+export function buildReview(answers: number[], at = new Date().toISOString()): TestReview {
+  return {
+    at,
+    mistakes: scoreTest(answers).wrong.map((i) => {
+      const q = QUESTIONS[i];
+      return { q: q.q, answer: q.options[answers[i]] ?? "", right: q.options[q.right], why: q.why };
+    }),
+  };
+}
+export function saveReview(kv: KV, key: string, r: TestReview) {
+  try { kv.setItem(key, JSON.stringify(r)); } catch { /* хранилище браузера недоступно */ }
+}
+export function loadReview(kv: KV, key: string): TestReview | null {
+  try {
+    const r = JSON.parse(kv.getItem(key) ?? "null") as TestReview | null;
+    return r && Array.isArray(r.mistakes) ? r : null;
+  } catch { return null; }
+}

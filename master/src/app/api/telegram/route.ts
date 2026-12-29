@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { body, json } from "@/lib/api";
 import { act, findEmployeeByPhone, mainDb } from "@/lib/master-data";
-import { getPending } from "@/lib/session";
+import { approveLoginRequest } from "@/lib/login-requests";
 import { tg } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +21,7 @@ export async function POST(req: NextRequest) {
       let text = "Не получилось";
       if (emp && !emp.is_disabled) {
         if (kind === "login") {
-          const p = getPending(a);
-          if (p && p.id === Number(emp.id)) { p.approved = true; text = "Вход подтверждён"; }
+          if (await approveLoginRequest(db, a, Number(emp.id))) text = "Вход подтверждён";
         } else if (kind === "brig") {
           await act({ db, meId: Number(emp.id), testMode: false }, "brigade.answer", { id: Number(b), approve: a === "1" });
           text = a === "1" ? "Роль передана" : "Отказано";

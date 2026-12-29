@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CHAPTERS, QUESTIONS, STEPS, VIDEO_TOTAL, canOpenStep, chapterAt, nextStep, scoreTest, type Progress, type Step } from "@/lib/onboarding";
+import { CHAPTERS, QUESTIONS, STEPS, VIDEO_TOTAL, buildReview, canOpenStep, chapterAt, nextStep, reviewKey, saveReview, scoreTest, type Progress, type Step } from "@/lib/onboarding";
 import { showPhone } from "@/lib/phone";
 import { plural } from "@/lib/time";
 import { Page } from "./chrome";
@@ -84,7 +84,7 @@ export function Onboarding() {
   if (view === "video") return <Video onBack={back} onDone={() => { localStorage.setItem(vkey, "1"); setVideo(true); back(); }} />;
   if (view === "test") return <Test onBack={back} onFinish={async (answers) => {
     const r = await act("onb.finish", { answers, video: true });
-    if (r.ok) { setErrors(r.result.errors); setView("done"); }
+    if (r.ok) { saveReview(localStorage, reviewKey(snap.mode, me.id), buildReview(answers)); setErrors(r.result.errors); setView("done"); }
   }} />;
 
   return (

@@ -1,16 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { cashSummary } from "@/lib/payment";
+import { cashReady, cashSummary, parseCash } from "@/lib/payment";
 import { money, r2 } from "@/lib/pricing";
 import { activePause, checkGeo, currentShift, CUSTOM_MAX, CUSTOM_MIN, dayMinutes, pauseMinutes, pauseState, workedMinutes, type PauseChoice } from "@/lib/shift";
 import { addDays, dayLabel, dayMonth, dur, durLong, hm, monthIn, plural, stopwatch } from "@/lib/time";
-import type { Absence, Employee } from "@/lib/types";
+import type { Absence, Employee, PreviousDay } from "@/lib/types";
 import { Batch } from "./Batch";
 import { Page, Top } from "./chrome";
 import { Icon } from "./icons";
 import { getPosition } from "./media";
-import { carsWord, num } from "./shared";
+import { carsWord } from "./shared";
 import { useMaster, useNow } from "./store";
 import { Avatar, Btn, Col, cx, Dot, Empty, Field, G2, Ghost, Head, Hero, Lbl, Mark, Note, Person, Pri, Row, s, Stat3, Stepper, Tile } from "./ui";
 
@@ -192,6 +192,20 @@ export function Shift() {
     );
   }
 
+  const prev = snap.previous;
+  if (prev && (view === "prev" || view === "prevcash")) {
+    const left = prev.cards.some((c) => c.status === "открыта");
+    if (left) return <Batch key={prev.shift.id} prevShiftId={prev.shift.id} title="Закрыть прошлый день" onBack={home} onDone={() => setView("prevcash")} />;
+    return <Cash key={prev.shift.id} prev={prev} onBack={home} onDone={setDone} />;
+  }
+  const prevNote = prev ? (
+    <div className={s.panel} data-testid="prev-day">
+      <div className={s.lead}>Прошлый день не закрыт</div>
+      <div className={s.mut}>{dayLabel(prev.shift.date)}. Закрой оставшиеся машины и кассу. Новый день можно начинать и без этого.</div>
+      <Btn onClick={() => setView("prev")}>Закрыть прошлый день</Btn>
+    </div>
+  ) : snap.stale ? <Note kind="warn" icon="warn"><b>Прошлая смена не закрыта.</b> {dayLabel(snap.stale.date)}. Её должен закрыть бригадир или владелец.</Note> : null;
+
   if (brig && view === "close") {
     if (open.length) return <Batch title="Закрыть день" onBack={home} onDone={() => setView("cash")} />;
     return <Cash onBack={home} onDone={setDone} />;
@@ -249,7 +263,7 @@ export function Shift() {
     return (
       <Page tab={2} foot={startBtn(worked ? "Начать смену снова" : isB ? "Начать смену бригадиром" : off ? "Начать смену с ними" : "Начать смену")}>
         <Top />
-        {snap.stale && <Note kind="warn" icon="warn"><b>Прошлая смена не закрыта.</b> {dayLabel(snap.stale.date)}. Её должен закрыть бригадир или владелец.</Note>}
+        {prevNote}
         {isB ? (
           <div className={s.role}>
             <span className={s.rolek}>Сегодня ты бригадир</span>
@@ -284,6 +298,7 @@ export function Shift() {
     return (
       <Page tab={2} foot={<Pri onClick={() => setView("close")}>Закрыть день</Pri>}>
         <Top title="Смена" status={my ? "Бригадир" : "Бригадир · личная смена закончена"} />
+        {prev && prevNote}
         {incoming.map((r) => {
           const e = emp(r.requesterId);
           return (
@@ -326,6 +341,7 @@ export function Shift() {
   return (
     <Page tab={2} foot={<Btn onClick={() => setView("end")}>Закончить смену</Btn>}>
       <Top title="Смена" />
+      {prev && prevNote}
       <Stat3 items={[[dur(dayMinutes(snap.personal, me.id, now)), "сегодня"], [snap.myMonth.shifts, plural(snap.myMonth.shifts, "смена", "смены", "смен") + " в " + monthIn(snap.today)], [snap.myMonth.hours, plural(snap.myMonth.hours, "час", "часа", "часов") + " в " + monthIn(snap.today)]]} />
       <div className={s.brig} data-testid="brig">
         <div className={s.brigh}>
@@ -396,43 +412,49 @@ function Member({ e, onBack }: { e: Employee; onBack: () => void }) {
   );
 }
 
-function Cash({ onBack, onDone }: { onBack: () => void; onDone: (d: { cars: number; total: number; people: number; diff: number }) => void }) {
+function Cash({ onBack, onDone, prev }: { onBack: () => void; onDone: (d: { cars: number; total: number; people: number; diff: number }) => void; prev?: PreviousDay }) {
   const { snap, act } = useMaster();
   const router = useRouter();
-  const sum = cashSummary(snap.cards, snap.storage, snap.shift?.id ?? null);
-  const [cash, setCash] = useState(String(sum.cash));
-  const [card, setCard] = useState(String(sum.card));
+  const sum = prev ? cashSummary(prev.cards, prev.storage, prev.shift.id) : cashSummary(snap.cards, snap.storage, snap.shift?.id ?? null);
+  const [cash, setCash] = useState("");
+  const [card, setCard] = useState("");
   const [comment, setComment] = useState("");
-  const dc = r2(num(cash) - sum.cash), dk = r2(num(card) - sum.card);
+  const vc = parseCash(cash), vk = parseCash(card);
+  const ready = cashReady(cash, card);
+  const dc = vc == null ? 0 : r2(vc - sum.cash), dk = vk == null ? 0 : r2(vk - sum.card);
   const diff = r2(dc + dk);
-  const bad = dc !== 0 || dk !== 0;
-  const field = (label: string, v: string, set: (x: string) => void, d: number, exp: number) => (
+  const bad = ready && (dc !== 0 || dk !== 0);
+  const field = (label: string, v: string, set: (x: string) => void, val: number | null, d: number, exp: number) => (
     <label className={s.cashf}>
       <div className={s.fl}>{label} · по карточкам {money(exp)}</div>
       <div className={s.cv}>
-        <input inputMode="decimal" value={v} onChange={(e) => set(e.target.value.replace(/[^\d.,]/g, ""))} aria-label={label} />
-        {d ? <span className={s.badc}>{d > 0 ? "+" : "−"}{money(Math.abs(d))}</span> : <span className={s.okc}><Icon n="check" s={20} />сошлось</span>}
+        <input inputMode="decimal" value={v} placeholder="Сумма" onChange={(e) => set(e.target.value.replace(/[^\d.,]/g, ""))} aria-label={label} />
+        {val == null ? null : d ? <span className={s.badc}>{d > 0 ? "+" : "−"}{money(Math.abs(d))}</span> : <span className={s.okc}><Icon n="check" s={20} />сошлось</span>}
       </div>
     </label>
   );
   return (
-    <Page foot={<Pri disabled={!cash || !card} onClick={async () => {
-      const people = new Set(snap.personal.map((p) => p.employeeId)).size;
-      const r = await act("day.close", { cash: num(cash), card: num(card), comment });
+    <Page foot={<Pri disabled={!ready} onClick={async () => {
+      if (vc == null || vk == null) return;
+      const people = prev ? prev.people : new Set(snap.personal.map((p) => p.employeeId)).size;
+      const r = prev
+        ? await act("close_previous_day", { shiftId: prev.shift.id, cash: vc, card: vk, comment })
+        : await act("day.close", { cash: vc, card: vk, comment });
       if (r.ok) onDone({ cars: sum.cars, total: sum.total, people, diff: diff || dc || dk });
-    }}>{bad ? "Закрыть день с разницей" : "Закрыть день"}</Pri>}>
-      <Head title="Касса дня" sub="Все машины закрыты" onBack={onBack} />
+    }}>{!ready ? "Введи обе суммы" : bad ? "Закрыть день с разницей" : "Закрыть день"}</Pri>}>
+      <Head title={prev ? "Касса прошлого дня" : "Касса дня"} sub={prev ? dayLabel(prev.shift.date) + " · все машины закрыты" : "Все машины закрыты"} onBack={onBack} />
       <div>
         <div className={s.sumrow}><span>Машины · {sum.cars}</span><b>{money(sum.carsTotal)}</b></div>
         <div className={s.sumrow}><span>Хранение · {sum.storage}</span><b>{money(sum.storageTotal)}</b></div>
         <div className={cx(s.sumrow)}><span>По карточкам</span><b>{money(sum.total)} BYN</b></div>
       </div>
-      {field("Наличные", cash, setCash, dc, sum.cash)}
-      {field("Безнал", card, setCard, dk, sum.card)}
+      {field("Наличные", cash, setCash, vc, dc, sum.cash)}
+      {field("Безнал", card, setCard, vk, dk, sum.card)}
+      {!ready && <Note kind="info">Пересчитай деньги и впиши, сколько получилось. Если ничего нет, поставь 0.</Note>}
       {bad ? <>
         <Note kind="bad" icon="warn">{diff < 0 ? "В кассе на " + money(-diff) + " BYN меньше." : diff > 0 ? "В кассе на " + money(diff) + " BYN больше." : "Наличные и безнал не сходятся."} Владелец увидит разницу в кассе.</Note>
         <Field label="Что случилось (не обязательно)" value={comment} onChange={setComment} max={500} />
-      </> : <Row icon="plus" t="Все машины внесены?" sub="Забыл одну, добавь сейчас" onClick={() => router.push("/master/cards/new")} />}
+      </> : !prev && <Row icon="plus" t="Все машины внесены?" sub="Забыл одну, добавь сейчас" onClick={() => router.push("/master/cards/new")} />}
     </Page>
   );
 }

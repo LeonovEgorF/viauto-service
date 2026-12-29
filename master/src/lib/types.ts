@@ -85,6 +85,8 @@ export interface StorageCard {
   paidShiftId: number | null;
   createdAt: string;
   cardId: number | null;
+  /** Открытая машина, вместе с которой оплачивается это хранение. */
+  withCard?: number | null;
   photos: string[];
   thenBrigadier: string;
 }
@@ -150,6 +152,8 @@ export interface Snapshot {
   employees: Employee[];
   shift: BrigadeShift | null;
   stale: BrigadeShift | null;
+  /** Данные прошлой незакрытой смены для её бригадира. */
+  previous: PreviousDay | null;
   personal: PersonalShift[];
   myMonth: { shifts: number; hours: number };
   schedule: ScheduleDay[];
@@ -163,5 +167,7 @@ export interface Snapshot {
   extras: Extra[];
   posts: Post[];
 }
+
+export interface PreviousDay { shift: BrigadeShift; cards: Card[]; storage: StorageCard[]; people: number }
 
 export interface ClientInfo { id: number; name: string; phone: string; noShows: number; cars: GarageCar[] }

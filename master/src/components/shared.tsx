@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { makePayment, paymentError, splitMixed } from "@/lib/payment";
 import { digits, fmtPhone, samePhone } from "@/lib/phone";
 import { cardTotal, extraAmount, isStorageExtra, money, r2 } from "@/lib/pricing";
-import { addDays, dayNum, hm, plural, weekday } from "@/lib/time";
+import { addDays, dayLabel, dayNum, hm, plural, weekday } from "@/lib/time";
 import type { Card, CardExtra, Extra, Payment, PayMethod } from "@/lib/types";
 import { Page, Top } from "./chrome";
 import { CarIcon, Icon } from "./icons";
@@ -60,9 +60,15 @@ export function CarBadge({ c }: { c: Pick<Card, "carType"> }) {
 
 export function NeedShift({ tab }: { tab: 0 | 1 }) {
   const router = useRouter();
+  const prev = useMaster().snap.previous;
   return (
     <Page tab={tab} foot={<Pri onClick={() => router.push("/master/shift")}>Перейти к смене</Pri>}>
       <Top />
+      {prev && <div className={s.panel}>
+        <div className={s.lead}>Прошлый день не закрыт</div>
+        <div className={s.mut}>{dayLabel(prev.shift.date)}. Закрой оставшиеся машины и кассу.</div>
+        <Btn onClick={() => router.push("/master/shift?v=prev")}>Закрыть прошлый день</Btn>
+      </div>}
       <Empty icon="lock" t="Сначала начни смену" sub="Машины дня и хранение видны после начала смены." />
     </Page>
   );

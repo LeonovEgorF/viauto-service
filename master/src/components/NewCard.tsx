@@ -93,7 +93,7 @@ export function NewCard() {
   if (step === "phone") return (
     <Page foot={<><Pri disabled={phone.length !== 9} onClick={() => create(true)}>Создать</Pri><Btn onClick={() => create(false)}>Без телефона</Btn></>}>
       <Head title="Телефон клиента" sub={type + " · R" + radius + " · " + money(total) + " BYN"} onBack={() => setStep("car")} />
-      <Note kind="info">Спроси клиента, оставит ли номер. Ему придёт ссылка на запись и акции.</Note>
+      <Note kind="info">Спроси клиента, оставит ли номер. Так его будет проще найти в следующий раз.</Note>
       <div className={s.field + " " + s.huge}>
         <div className={s.fl}>Телефон</div>
         <div className={s.fv}><span>{fmtPhone(phone)}{phone.length < 9 && <span className={s.caret} />}</span></div>
@@ -105,7 +105,7 @@ export function NewCard() {
   return (
     <Page foot={<><Total label={extras.length ? "Итого" : "Шиномонтаж"} value={total} old={extras.length ? base : undefined} />
       <Pri onClick={() => setStep(call ? "time" : "phone")}>{call ? "Выбрать время" : "Дальше"}</Pri></>}>
-      <Head title={call ? "Запись по звонку" : "Новая машина"} sub={call ? undefined : slot ? "На " + hm(slot) + " · пост 3" : "Пост 3"} onBack={call ? () => setStep("client") : exit} />
+      <Head title={call ? "Запись по звонку" : "Новая машина"} sub={call ? undefined : slot ? "На " + hm(slot) : "Пост 3"} onBack={call ? () => setStep("client") : exit} />
       {call && <Steps i={2} n={3} />}
       <CarGrid value={type} onChange={(t) => { setType(t); setCarId(null); }} price={(t) => basePrice(snap.prices, t, radius)} />
       <RadGrid value={radius} onChange={(r) => { setRadius(r); setCarId(null); }} />

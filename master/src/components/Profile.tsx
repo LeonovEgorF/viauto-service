@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DEMO_IDS } from "@/lib/mock";
-import { QUESTIONS } from "@/lib/onboarding";
+import { QUESTIONS, loadReview, reviewKey, type TestReview } from "@/lib/onboarding";
 import { showPhone, telHref } from "@/lib/phone";
 import { addDays, dayMonth, dayNum, monthIn, plural, weekday } from "@/lib/time";
 import type { Absence } from "@/lib/types";
@@ -84,10 +84,31 @@ export function Profile() {
 }
 
 function Help({ onBack }: { onBack: () => void }) {
-  const { act, toast } = useMaster();
+  const { act, toast, snap, me } = useMaster();
   const [open, setOpen] = useState(0);
   const [write, setWrite] = useState(false);
   const [text, setText] = useState("");
+  const [review, setReview] = useState<TestReview | null>(null);
+  const [showReview, setShowReview] = useState(false);
+  const rkey = reviewKey(snap.mode, me.id);
+  useEffect(() => { setReview(loadReview(localStorage, rkey)); }, [rkey]);
+  if (showReview && review) return (
+    <Page>
+      <Head title="Разбор теста" sub={review.mistakes.length ? review.mistakes.length + " " + plural(review.mistakes.length, "ошибка", "ошибки", "ошибок") : "Без ошибок"} onBack={() => setShowReview(false)} />
+      {!review.mistakes.length ? <Empty icon="check" t="Все ответы верные" /> : (
+        <Col sm>
+          {review.mistakes.map((m) => (
+            <div key={m.q} className={s.faq}>
+              <b>{m.q}</b>
+              <p>Твой ответ: {m.answer}</p>
+              <p>Правильно: {m.right}</p>
+              <p>{m.why}</p>
+            </div>
+          ))}
+        </Col>
+      )}
+    </Page>
+  );
   if (write) return (
     <Page foot={<Pri disabled={!text.trim()} onClick={async () => { const r = await act("support.send", { text }); if (r.ok) { toast("Сообщение отправлено", true); setText(""); setWrite(false); } }}>Отправить</Pri>}>
       <Head title="Поддержка" onBack={() => setWrite(false)} />
@@ -97,6 +118,7 @@ function Help({ onBack }: { onBack: () => void }) {
   return (
     <Page foot={<Btn onClick={() => setWrite(true)}>Написать в поддержку</Btn>}>
       <Head title="Помощь" onBack={onBack} />
+      {review && <Row icon="check" t="Разбор теста" sub={review.mistakes.length ? review.mistakes.length + " " + plural(review.mistakes.length, "ошибка", "ошибки", "ошибок") : "Без ошибок"} onClick={() => setShowReview(true)} />}
       <Col sm>
         {FAQ.map(([t, a], i) => open === i
           ? <div key={t} className={s.faq}><b>{t}</b><p>{a}</p></div>

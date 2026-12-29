@@ -90,7 +90,7 @@ function Inner({ c: live }: { c: Card }) {
   );
 
   if (view === "car") return <EditCar c={c} onBack={home} onSave={(p) => save("card.car", p, "Машина изменена")} />;
-  if (view === "extras") return <ExtrasPicker base={c.base} value={c.extras} percent={c.promo?.percent} onBack={home} onDone={(extras) => save("card.extras", { extras }, "Доп. услуги сохранены")} onStorage={c.storageId ? undefined : () => setView("storage")} />;
+  if (view === "extras") return <ExtrasPicker base={c.base} value={c.extras} percent={c.promo?.percent} onBack={home} onDone={(extras) => save("card.extras", { extras }, "Доп. услуги сохранены")} onStorage={c.storageId ? undefined : () => setView("storage")} storage={{ linked: !!c.storageId, amount: c.storageId ? snap.storage.find((x) => x.id === c.storageId)?.amount : storagePrice("R" + c.radius, snap.extras) }} />;
   if (view === "storage") return <LinkStorage c={c} onBack={home} onSave={(p) => save("storage.link", p, "Хранение добавлено")} />;
   if (view === "post") return (
     <Page>

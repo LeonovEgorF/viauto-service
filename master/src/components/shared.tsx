@@ -91,8 +91,9 @@ export function PhoneField({ label = "Телефон", value, onChange }: { labe
 }
 
 /* ---------- Доп. услуги ---------- */
-export function ExtrasPicker({ base, value, onDone, onBack, percent = 0, onStorage }: {
+export function ExtrasPicker({ base, value, onDone, onBack, percent = 0, onStorage, storage }: {
   base: number; value: CardExtra[]; onDone: (v: CardExtra[]) => void; onBack: () => void; percent?: number; onStorage?: () => void;
+  storage?: { linked: boolean; amount?: number };
 }) {
   const { snap } = useMaster();
   const [list, setList] = useState<CardExtra[]>(value);
@@ -100,26 +101,37 @@ export function ExtrasPicker({ base, value, onDone, onBack, percent = 0, onStora
   const set = (id: number, amount: number | null) => setList((l) => [...l.filter((x) => x.extraId !== id), ...(amount == null ? [] : [{ extraId: id, amount }])]);
   if (edit) return <ExtraDetail x={edit} current={list.find((e) => e.extraId === edit.id)} onBack={() => setEdit(null)}
     onSave={(a) => { set(edit.id, a); setEdit(null); }} />;
-  const cat = snap.extras.filter((x) => !isStorageExtra(x) || onStorage || list.some((e) => e.extraId === x.id));
+  // Хранение привязывается отдельной карточкой и не зависит от справочника доп. услуг.
+  const cat = snap.extras.filter((x) => !isStorageExtra(x) || (!storage && list.some((e) => e.extraId === x.id)));
   return (
     <Page foot={<><Total label="Итого" value={cardTotal(base, list, percent)} old={base} /><Pri onClick={() => onDone(list)}>Готово</Pri></>}>
       <Head title="Доп. услуги" onBack={onBack} />
-      {!cat.length && <Empty t="Доп. услуг нет" />}
+      {!cat.length && !storage && <Empty t="Доп. услуг нет" />}
       <Col>
         {cat.map((x) => {
           const cur = list.find((e) => e.extraId === x.id);
-          const storage = isStorageExtra(x) && !!onStorage && !cur;
           const complex = x.unit === "wheel" || x.from;
           const wheels = cur && x.unit === "wheel" && !x.from ? Math.round(cur.amount / x.price) : 0;
           return (
             <button type="button" key={x.id} className={cx(s.ex, cur && s.on)} aria-pressed={!!cur}
-              onClick={() => storage ? onStorage!() : complex ? setEdit(x) : set(x.id, cur ? null : x.price)}>
+              onClick={() => complex ? setEdit(x) : set(x.id, cur ? null : x.price)}>
               <span className={s.box}>{cur && <Icon n="check" s={22} />}</span>
-              <span className={s.rt}><b>{x.name}</b><small>{storage ? "отдельная карточка хранения" : wheels ? wheels + " " + plural(wheels, "колесо", "колеса", "колёс") : x.unit === "wheel" ? "за колесо" : "за комплект"}</small></span>
+              <span className={s.rt}><b>{x.name}</b><small>{wheels ? wheels + " " + plural(wheels, "колесо", "колеса", "колёс") : x.unit === "wheel" ? "за колесо" : "за комплект"}</small></span>
               <span className={s.exp}>{cur ? money(cur.amount) : (x.from ? "от " : "") + money(x.price)}</span>
             </button>
           );
         })}
+        {storage && (
+          <button type="button" className={cx(s.ex, storage.linked && s.on)} data-testid="link-storage"
+            aria-pressed={storage.linked} disabled={storage.linked} onClick={onStorage}>
+            <span className={s.box}>{storage.linked && <Icon n="check" s={22} />}</span>
+            <span className={s.rt}>
+              <b>{storage.linked ? "Хранение шин" : "+ Хранение шин"}</b>
+              <small>{storage.linked ? "Уже добавлено к машине" : "Отдельная карточка хранения"}</small>
+            </span>
+            {storage.amount != null && <span className={s.exp}>{money(storage.amount)}</span>}
+          </button>
+        )}
       </Col>
     </Page>
   );

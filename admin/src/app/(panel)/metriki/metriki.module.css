@@ -1,0 +1,974 @@
+/* Экран «Метрики» v1: спокойный графит на токенах admin-tokens.css. */
+
+.page {
+  --warn: #d9a441;
+  --bad: #d8736c;
+  --hair: color-mix(in srgb, var(--line) 75%, transparent);
+  --card-grad: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--s1) 70%, var(--s2)) 0%,
+    color-mix(in srgb, var(--s1) 70%, var(--bg)) 100%
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 20px 30px 26px;
+  overflow-x: clip;
+  font-family: var(--ui);
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--t1);
+}
+.page h1,
+.page h2,
+.page p {
+  margin: 0;
+}
+.page button:focus-visible,
+.page a:focus-visible,
+.chartWrap:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--acc) 60%, transparent);
+  outline-offset: 2px;
+}
+
+.ok {
+  --tone: var(--ok);
+  color: var(--ok);
+}
+.bad {
+  --tone: var(--bad);
+  color: var(--bad);
+}
+.warn {
+  --tone: var(--warn);
+  color: var(--warn);
+}
+.idle {
+  --tone: var(--t3);
+  color: var(--t2);
+}
+
+/* Шапка */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.head {
+  min-width: 0;
+}
+.pageTitle {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--t1);
+  letter-spacing: -0.02em;
+}
+.page .pageSub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.toolbar[aria-busy='true'] .seg {
+  opacity: 0.75;
+}
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--s1);
+  border: 1px solid var(--hair);
+}
+.segBtn {
+  height: 32px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--t2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+.segBtn:hover {
+  color: var(--t1);
+}
+.segOn {
+  background: var(--s2);
+  color: var(--t1);
+  font-weight: 600;
+}
+.range {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.dateCell {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--line2);
+  background: var(--s1);
+  min-width: 0;
+}
+.dateCell:focus-within,
+.dateOn {
+  border-color: color-mix(in srgb, var(--acc) 45%, transparent);
+}
+.dateLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding-left: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.dateTag {
+  font-size: 12px;
+  color: var(--t3);
+}
+.dateInput {
+  width: 86px;
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--t1);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.dateInput::placeholder {
+  color: var(--t3);
+}
+.calBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 100%;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--t3);
+  cursor: pointer;
+}
+.calBtn:hover,
+.dateOn .calBtn {
+  color: var(--t1);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line2);
+  background: var(--s1);
+  color: var(--t1);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn:hover {
+  background: var(--s2);
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.page .rangeError {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--bad);
+}
+
+.cal {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  z-index: 30;
+  width: 300px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line2);
+  background: var(--s1);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+.calHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.calTitle {
+  font-size: 13px;
+  font-weight: 600;
+}
+.calNav {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: var(--s2);
+  color: var(--t1);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+.calNav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.calGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.calWeek {
+  text-align: center;
+  font-size: 11px;
+  color: var(--t3);
+  padding: 4px 0;
+}
+.calDay {
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--t1);
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.calDay:hover:not(:disabled) {
+  background: var(--s3);
+}
+.calDay:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.calOut {
+  color: var(--t3);
+}
+.calToday {
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+.calMid {
+  background: var(--s2);
+}
+.calEdge,
+.calEdge:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--acc) 18%, transparent);
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.page .notice {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line2);
+  background: var(--s1);
+  color: var(--warn);
+  font-size: 12.5px;
+}
+
+/* Карточки */
+
+.card {
+  min-width: 0;
+  background: var(--card-grad);
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+.pHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.pTitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--t1);
+}
+.pSub {
+  font-size: 12px;
+  color: var(--t3);
+}
+.pHead > .pSub {
+  text-align: right;
+  flex-shrink: 0;
+}
+.split {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.none {
+  font-size: 12.5px;
+  color: var(--t3);
+}
+
+/* KPI */
+
+.kpi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.kpiCard {
+  display: flex;
+  flex-direction: column;
+}
+.kLbl {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t2);
+  margin-bottom: 8px;
+}
+.kVal {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 25px;
+  font-weight: 600;
+  color: var(--t1);
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.kMuted {
+  color: var(--t2);
+}
+.kVal span {
+  display: inline-block;
+  font-size: 13px;
+  color: var(--t3);
+  font-weight: 500;
+  margin-left: 4px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.qBar {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+  margin: 11px 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.qa,
+.qb,
+.qc {
+  border-radius: 999px;
+}
+.qa {
+  background: color-mix(in srgb, var(--t1) 36%, transparent);
+}
+.qb {
+  background: color-mix(in srgb, var(--ok) 65%, transparent);
+}
+.qc {
+  background: color-mix(in srgb, var(--acc) 62%, transparent);
+}
+.kMeta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 11.5px;
+  color: var(--t3);
+}
+.kMeta > span,
+.kFoot > * {
+  white-space: nowrap;
+}
+.kMeta strong {
+  font-family: var(--mono);
+  color: var(--t2);
+  font-weight: 500;
+}
+.kFoot {
+  margin-top: auto;
+  position: relative;
+  padding-top: 8px;
+  border-top: 1px solid var(--hair);
+  font-size: 11.5px;
+  color: var(--t3);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.kVal + .kFoot,
+.kMeta + .kFoot {
+  margin-top: 9px;
+}
+.kpiCard .kMeta {
+  margin-bottom: 9px;
+}
+.kpiCard .kMeta + .kFoot {
+  margin-top: auto;
+}
+.kFoot strong {
+  color: var(--t2);
+  font-weight: 500;
+}
+.kFoot strong.warn {
+  color: var(--warn);
+}
+
+/* График */
+
+.mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.chartCard {
+  display: flex;
+  flex-direction: column;
+}
+.chartHead {
+  margin-bottom: 6px;
+}
+.toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--hair);
+  background: rgba(0, 0, 0, 0.25);
+}
+.tBtn {
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--t3);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tBtn:hover {
+  color: var(--t1);
+}
+.tOn {
+  background: var(--s2);
+  color: var(--t1);
+}
+.chartWrap {
+  position: relative;
+  flex: 1;
+  min-height: 176px;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+.chartSvg {
+  display: block;
+  width: 100%;
+  height: 176px;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.gridLine {
+  stroke: rgba(255, 255, 255, 0.035);
+  stroke-width: 1;
+}
+.avgLine {
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+}
+.cursor {
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+}
+.line {
+  fill: none;
+  stroke: var(--acc);
+  stroke-opacity: 0.9;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.pt {
+  fill: var(--s1);
+  stroke: var(--acc);
+  stroke-width: 1.8;
+}
+.ptLast {
+  fill: var(--acc);
+  stroke: var(--acc);
+  stroke-width: 1.8;
+}
+.valText {
+  paint-order: stroke;
+  stroke: var(--s1);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  fill: var(--t2);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  pointer-events: none;
+}
+.dayText {
+  fill: var(--t3);
+  font-family: var(--ui);
+  font-size: 11px;
+  pointer-events: none;
+}
+.textOn {
+  fill: var(--t1);
+}
+.tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line2);
+  background: var(--s2);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+.tipDay {
+  font-size: 11px;
+  color: var(--t2);
+}
+.tipVal {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Списки */
+
+.kvList {
+  display: flex;
+  flex-direction: column;
+}
+.kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12.5px;
+}
+.kvTight {
+  padding: 6px 0;
+}
+.kvList .kv:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.kvFlat {
+  padding: 3px 0;
+  border-bottom: none;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.k {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--t2);
+}
+.kText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.v {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--t1);
+  font-weight: 500;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.vSm {
+  font-size: 12px;
+}
+.v.idle {
+  color: var(--t2);
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--tone, var(--t3));
+}
+.more {
+  margin-top: 6px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--t2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.more:hover {
+  color: var(--t1);
+}
+.cashFoot {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--hair);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--t3);
+  text-decoration: none;
+}
+.cashFoot:hover {
+  color: var(--t2);
+}
+.cashFoot strong {
+  font-family: var(--mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Нижние колонки */
+
+.bot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.barList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.barTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+.barName {
+  min-width: 0;
+  color: var(--t1);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.barVal {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--t2);
+  white-space: nowrap;
+}
+.track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--t1) 34%, transparent);
+}
+.lead {
+  background: color-mix(in srgb, var(--acc) 72%, transparent);
+}
+.page .types {
+  margin-top: 9px;
+  font-size: 11.5px;
+  color: var(--t3);
+}
+.sub {
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid var(--hair);
+}
+.subLbl {
+  font-size: 11.5px;
+  color: var(--t3);
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--t3);
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--hair);
+}
+.table td {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12.5px;
+  color: var(--t1);
+}
+.table tbody tr:last-child td {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.table .r {
+  text-align: right;
+  padding-left: 10px;
+  white-space: nowrap;
+}
+.table .tm {
+  color: var(--t2);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.table .tc {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+/* Пусто */
+
+.empty {
+  padding: 52px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line2);
+  color: var(--t2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.emptyTitle {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--t1);
+}
+.emptySub {
+  font-size: 13px;
+  color: var(--t2);
+  max-width: 440px;
+}
+
+@media (max-width: 1240px) {
+  .page {
+    padding: 18px 20px 24px;
+  }
+  .seg {
+    height: auto;
+  }
+  .segBtn,
+  .dateCell,
+  .btn,
+  .tBtn,
+  .calNav {
+    height: 44px;
+  }
+  .calBtn,
+  .calNav {
+    width: 44px;
+  }
+  .calBtn {
+    height: 44px;
+    margin: -1px 0;
+  }
+  .dateLabel {
+    height: 44px;
+  }
+  .cal {
+    top: 58px;
+  }
+  .more,
+  .cashFoot {
+    min-height: 44px;
+  }
+  .chartHead {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 1080px) {
+  .page {
+    padding: 16px 18px 28px;
+    gap: 14px;
+  }
+  .kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .mid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .bot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .teamCard {
+    grid-column: 1 / -1;
+  }
+  .toolbar {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 12px 14px 24px;
+    gap: 12px;
+  }
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .head {
+    padding-right: 104px;
+    min-height: 40px;
+  }
+  .pageTitle {
+    font-size: 22px;
+  }
+  .toolbar {
+    width: 100%;
+  }
+  .seg {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 4px;
+    gap: 4px;
+  }
+  .segBtn {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  .range {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dateTag {
+    width: 18px;
+  }
+  .dateInput {
+    width: 100%;
+    font-size: 13px;
+  }
+  .range .btn,
+  .page .rangeError {
+    grid-column: 1 / -1;
+  }
+  .cal {
+    left: 0;
+    right: 0;
+    width: auto;
+    padding: 10px 6px;
+  }
+  .calGrid {
+    gap: 0;
+  }
+  .calDay {
+    height: 44px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .kpi,
+  .bot {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .bot {
+    gap: 12px;
+  }
+  .kVal {
+    font-size: 23px;
+  }
+  .pHead {
+    flex-wrap: wrap;
+  }
+  .toggle {
+    width: 100%;
+  }
+  .tBtn {
+    flex: 1;
+  }
+  .empty {
+    padding: 36px 18px;
+  }
+  .table .r {
+    padding-left: 8px;
+  }
+}

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "Приложение мастера ВиАвто-Сервис",
   manifest: "/manifest.webmanifest",
   applicationName: "ВиАвто",
-  appleWebApp: { capable: true, title: "ВиАвто", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "ВиАвто", statusBarStyle: "black" },
   icons: { icon: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }], apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }] },
   other: { "apple-mobile-web-app-capable": "yes", "mobile-web-app-capable": "yes" },
   formatDetection: { telephone: false },
